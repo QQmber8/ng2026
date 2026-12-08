@@ -1,0 +1,16 @@
+{
+  "name": "ng2026",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Family New Year party game: host screen + phone buzzers over MQTT",
+  "scripts": {
+    "test": "node --test \"tests/*.test.mjs\"",
+    "test:net": "node tests/net.integration.mjs",
+    "serve": "python -m http.server 8080 --bind 127.0.0.1"
+  },
+  "devDependencies": {
+    "mqtt": "^5.17.0",
+    "qrcode-generator": "^2.0.4"
+  }
+}
