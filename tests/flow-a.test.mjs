@@ -58,9 +58,11 @@ test('hold: scoreboard / lobby / P each send <rid>/hold once; released only when
   assert.deepEqual(g.log(), ['hold:true', 'hold:false']);
   g.remote({ type: 'game/pause', on: true });                    // remote «Пауза игры»
   assert.deepEqual(g.log().slice(-1), ['hold:true']);
-  g.do({ type: 'rx/next' });                                     // a round command un-pauses first, then moves
-  assert.deepEqual(g.log().slice(-2), ['hold:false', 'next']);
+  g.do({ type: 'rx/next' });                                     // final-fix2 3: the first round command only lifts the pause
+  assert.deepEqual(g.log().slice(-1), ['hold:false']);
   assert.equal(g.s.paused, false);
+  g.do({ type: 'rx/next' });                                     // the next one moves
+  assert.deepEqual(g.log().slice(-1), ['next']);
   g.do({ type: 'game/pause' });
   g.do({ type: 'screen/go', screen: 'lobby' });                  // leaving to the lobby ends the pause, the hold stays
   assert.equal(g.s.paused, false);

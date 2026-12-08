@@ -386,6 +386,13 @@ export const SHOW_R3_OLD = false;
 // Rounds the lobby neither shows nor starts. The lobby card is the only way a round starts (the remote cannot send
 // round/start, ROUND_CHAIN has no round 3, a saved game on a hidden round opens in the lobby — app.js begin).
 export const HIDDEN_ROUNDS = new Set([...(SHOW_CROC ? [] : ['r3c']), ...(SHOW_R3_OLD ? [] : ['r3t', 'r3k', 'r3w'])]);
+// app.js begin: a game saved with a hidden round as the current one (also when left in the lobby) forgets it as the
+// current round — else S from the lobby would tick it under the scoreboard (final-fix2 6). Its state and points stay.
+export function dropHiddenRound(s) {
+  if (!s || !HIDDEN_ROUNDS.has(s.roundId)) return s;
+  const screen = s.screen === 'round' || s.screen === 'scores' ? 'lobby' : s.screen;
+  return { ...s, roundId: null, screen, paused: false };
+}
 const PAIR = Object.entries(ROUND_CHAIN).filter(([from]) => from !== 'r0'); // [['r2', 'r5']]: one lobby card; r0 -> r1 is only «Space goes on», both keep their cards
 const chainedIds = new Set(PAIR.map(([, to]) => to));
 function pairOf(S, id) {
@@ -595,7 +602,8 @@ export function keyHints(S) {
   const to = pairOf(S, id);
   if (to && isDone(S, id)) own = [`Пробел — ${isDone(S, to) ? 'в лобби' : 'ставки'}`, ...own.filter((h) => keyOf(h) !== 'Пробел')];
   else if (!ROUND_CHAIN[id] && isDone(S, id)) own = ['Пробел — в лобби', ...own.filter((h) => keyOf(h) !== 'Пробел')]; // flow-A: a finished round's Space
-  const shell = [st.paused ? 'P — продолжить' : 'P — пауза', ...(MUSIC_ROUNDS.has(id) ? ['R — повтор'] : []), 'S — счёт', 'Esc — лобби', 'H — скрыть'];
+  if (st.paused) own = []; // final-fix2 3: under the pause every round key only resumes — the round's own hints would mislead
+  const shell = [st.paused ? 'P / Пробел / Enter — продолжить' : 'P — пауза', ...(MUSIC_ROUNDS.has(id) ? ['R — повтор'] : []), 'S — счёт', 'Esc — лобби', 'H — скрыть'];
   const named = new Set(own.map(keyOf));
   return own.concat(shell.filter((h) => !named.has(keyOf(h)))).filter((h) => typeof h === 'string' && h);
 }
@@ -638,7 +646,7 @@ export function renderTopbar(el, S) {
   const c = connInfo(S.net);
   el.innerHTML = `<span class="ttl">${esc(r ? r.title : '')}</span>
     <div class="chips"${hideSc ? ' style="visibility:hidden"' : ''}>${st.teams.map((t) => `<span class="chip${prev[t.id] !== undefined && prev[t.id] !== sc[t.id] ? ' bump' : ''}" style="--c:${color(t.color)}"><i></i><span class="nm">${esc(t.name)}</span><span class="pt" data-v="${sc[t.id] || 0}">${num(sc[t.id] || 0)}</span></span>`).join('')}</div>
-    ${st.paused ? '<span class="pill paused" title="P — продолжить">⏸ ПАУЗА</span>' : ''}${st.live ? '<span class="pill live" title="живой режим: ответы ставит ведущий">ЖИВОЙ</span>' : ''}
+    ${st.paused ? '<span class="pill paused" title="P, Пробел или Enter — продолжить">⏸ ПАУЗА</span>' : ''}${st.live ? '<span class="pill live" title="живой режим: ответы ставит ведущий">ЖИВОЙ</span>' : ''}
     <span class="conn ${c.cls}" title="${esc(c.text)}"><span class="dot ${c.cls}"></span>${esc(c.cls === 'bad' ? (st.live ? 'нет связи' : 'телефоны не на связи (L)') : c.short)}</span>`;
 }
 

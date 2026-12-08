@@ -577,6 +577,7 @@ export function createCaptain({ room, els, send, getState, info }) {
   function render() {
     const s = getState();
     const i = info();
+    if (picking && team && !teamSwitchOpen(s)) picking = false; // a «Напой» turn started while the list was open
     noteView(s);
     const t = s ? teamById(s, team) : null;
     document.body.style.setProperty('--team', t && !picking ? safeColor(t.color) : '#F2C14E');
@@ -590,7 +591,7 @@ export function createCaptain({ room, els, send, getState, info }) {
     }
     put(
       els.foot,
-      s && validTeam(s) && !picking
+      s && validTeam(s) && !picking && teamSwitchOpen(s)
         ? `<button class="link" data-act="change">сменить команду</button><span class="room">комната ${esc(room)}</span>`
         : `<span class="room">комната ${esc(room)}</span>`,
     );
@@ -615,7 +616,7 @@ export function createCaptain({ room, els, send, getState, info }) {
         break;
       }
       case 'change':
-        picking = true;
+        if (teamSwitchOpen(s)) picking = true;
         break;
       case 'cancel-pick':
         picking = false;
@@ -727,3 +728,10 @@ const DIAL_SVG = (() => {
 <circle cx="100" cy="102" r="9.5" class="dial-hub"/><circle cx="100" cy="102" r="3.2" fill="#0A0F1E"/>
 <rect x="0" y="103.5" width="200" height="3" rx="1.5" class="dial-base"/></svg>`;
 })();
+
+// «сменить команду» is hidden while a «Напой» turn is on and its song is still secret (rules screen, hum, 30 s, steal):
+// a phone switched to the humming team would show that team's song (final-fix2 9). After the reveal it is back.
+export function teamSwitchOpen(s) {
+  const hr = s && s.hostRemote;
+  return !(s && s.roundId === 'r1' && hr && hr.view === 'music2' && hr.mode === 'hum' && ['card', 'hum', 'humGo', 'humSteal'].includes(hr.phase));
+}

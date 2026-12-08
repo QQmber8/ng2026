@@ -175,7 +175,7 @@ function hostPause(src) {
 }
 function onPauseChange(on, moved) {
   pm.pauseChange(on, moved, state.screen);
-  toast(on ? '⏸ Пауза · P — продолжить' : '▶ Игра продолжается');
+  toast(on ? '⏸ Пауза · P, Пробел или Enter — продолжить' : '▶ Игра продолжается');
 }
 
 // ---------- network ----------
@@ -259,9 +259,8 @@ function begin(s) {
     state = reduce(state, { type: 'screen/go', screen: 'lobby' }, ctx());
   }
   // a game saved on a round that is hidden from the lobby now (screens.HIDDEN_ROUNDS, review-fix2 1) opens in the lobby
-  if (screens.HIDDEN_ROUNDS.has(state.roundId) && (state.screen === 'round' || state.screen === 'scores')) {
-    state = reduce(state, { type: 'screen/go', screen: 'lobby' }, ctx());
-  }
+  // with no current round, also when it was saved in the lobby (final-fix2 6: nothing ticks it under the scoreboard)
+  state = screens.dropHiddenRound(state);
   persist();
   connect();
   // F5 reopens this game; keep the rehearsal switch ?net=off if it was there

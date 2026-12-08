@@ -10,6 +10,9 @@ export const title = 'Итоги';
 export const usesPhones = false;
 export const keys = { ' ': 'fin/next', 'Enter': 'fin/next' };
 export const STEP_GUARD_MS = 700;
+// state.js round/start: opened from the lobby (or anywhere but its own screen) it starts over — standings are taken
+// again at the first Space, so points given after an earlier reveal count (final-fix2 1)
+export const freshOnOpen = true;
 
 export function init() {
   return { v: 1, phase: 'reveal', rows: null, shown: 0, at: null };

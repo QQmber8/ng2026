@@ -18,7 +18,10 @@ export const DEFAULT_SEATS = 2;
 export const MAX_SEATS = 6;           // per team
 export const DEFAULT_LIVES = 2;
 export const MAX_LIVES = 3;
-export const STEP_GUARD_MS = 700;     // a second Space within this time is ignored (no skipped rules / seat)
+export const STEP_GUARD_MS = 700;
+// after the last «−жизнь» the winner screen stays this long: a habitual Space (r4/next) is absorbed instead of going
+// to the lobby (final-fix2 2)
+export const FINAL_GUARD_MS = 3000;     // a second Space within this time is ignored (no skipped rules / seat)
 const HIST_MAX = 300;
 const PHONE_TEXT = 'Только неправильные ответы — смотрите на экран';
 
@@ -103,7 +106,7 @@ export function questionAt(rs, k) {
 
 const teamOfSeat = (rs, seat) => (rs.seats.find(s => s.seat === seat) || {}).team;
 
-function finish(rs) {
+function finish(rs, now) {
   // exactly one seat left: +3 winner, +2 last eliminated, +1 the one before
   const win = remaining(rs)[0].seat;
   const second = rs.outs[rs.outs.length - 1];
@@ -111,7 +114,7 @@ function finish(rs) {
   const awards = [{ team: teamOfSeat(rs, win), pts: 3, note: `бита: победа, место ${win}` },
     { team: teamOfSeat(rs, second), pts: 2, note: `бита: 2-е, место ${second}` }];
   if (third != null) awards.push({ team: teamOfSeat(rs, third), pts: 1, note: `бита: 3-е, место ${third}` });
-  return { rs: { ...rs, phase: 'final', result: { winner: win, second, third, awards } }, score: awards.map(a => ({ ...a })) };
+  return { rs: { ...rs, phase: 'final', at: Number.isFinite(now) ? now : null, result: { winner: win, second, third, awards } }, score: awards.map(a => ({ ...a })) };
 }
 
 // take back one history entry: a life change {seat, was} (turn and question stay),
@@ -197,7 +200,7 @@ export function reduce(rs, action, ctx = {}) {
         life: { ...(rs.life || {}), [seat]: was - 1 },
         outs: was <= 1 ? rs.outs.concat([seat]) : rs.outs,
       };
-      return was <= 1 && remaining(next).length === 1 ? finish(next) : { rs: next, score: [] };
+      return was <= 1 && remaining(next).length === 1 ? finish(next, now) : { rs: next, score: [] };
     }
     if (t === 'undo') {
       // Z / remote «Вернуть»: the last life (or elimination) comes back; nothing to undo on the
@@ -209,6 +212,10 @@ export function reduce(rs, action, ctx = {}) {
     return none;
   }
 
+  // a changed rs (`taps`), so the shell does not take the press as «next on a finished round» -> lobby
+  if (rs.phase === 'final' && t === 'next' && rs.at != null && Number.isFinite(now) && now - rs.at >= 0 && now - rs.at < FINAL_GUARD_MS) {
+    return { rs: { ...rs, taps: (rs.taps || 0) + 1 }, score: [] };
+  }
   if (rs.phase === 'final' && t === 'undo' && rs.hist.length) {
     // take back the last elimination and the points it gave
     const score = rs.result.awards.map(a => ({ team: a.team, pts: -a.pts, note: `отмена: ${a.note}` }));

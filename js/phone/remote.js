@@ -575,6 +575,9 @@ export function createRemote({ room, hostKey, els, send, getState, info }) {
     const backLabel = s.back === 'round' ? '← К раунду' : s.back === 'lobby' ? '← В лобби' : '← Назад';
     if (inRound) nextBtn = !isBat && !crocShow ? btn('next', hr.view === 'finale' ? (hr.phase === 'done' ? 'В лобби ▶' : 'Следующее место ▶') : nextLabel, { type: `${rid}/next` }, 'btn-gold btn-xl') : '';
     else if (s.screen === 'scores') nextBtn = btn('toround', backLabel, { type: 'screen/back' }, 'btn-gold btn-xl'); // where the host was: the lobby stays the lobby
+    // final-fix2 3: under the game pause the first round press only lifts it — say so, and make the big button that press
+    const pausedHere = inRound && !!s.paused;
+    if (pausedHere) nextBtn = `${btn('resume', '▶ Продолжить игру', { type: 'game/pause', on: false }, 'btn-gold btn-xl')}<p class="mute">⏸ Пауза — время стоит. Первое нажатие любой кнопки раунда только снимает паузу.</p>`;
     // the round's own replay (r1 / r2): it respects the game pause and the round's clip; generic music/replay only elsewhere
     const replay = (rid === 'r1' || rid === 'r2') && inRound ? { type: `${rid}/replay` } : { type: 'music/replay' };
     // «↻ Повтор музыки» only while a round with music (r1 songs, r2 clips) is on the TV: in the lobby an
@@ -605,7 +608,7 @@ export function createRemote({ room, hostKey, els, send, getState, info }) {
       ${nextBtn}
       <div class="grid2">
         ${musicRound ? btn('replay', '↻ Повтор музыки', replay, 'btn-ghost') : ''}
-        ${pauseOn ? btn('pause', s.paused ? '▶ Продолжить игру' : '⏸ Пауза игры', { type: 'game/pause', on: !s.paused }, 'btn-ghost', !!s.paused) : ''}
+        ${pauseOn && !pausedHere ? btn('pause', s.paused ? '▶ Продолжить игру' : '⏸ Пауза игры', { type: 'game/pause', on: !s.paused }, 'btn-ghost', !!s.paused) : ''}
         ${finHide ? '' : btn('scores', scoresOn ? backLabel : 'Счёт', scoresAct, 'btn-ghost', scoresOn)}
         ${btn('live', `Живой режим: ${s.live ? 'вкл' : 'выкл'}`, { type: 'live/toggle' }, 'btn-ghost', !!s.live)}
         ${lobbyBtn}

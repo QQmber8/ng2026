@@ -273,7 +273,7 @@ body.is-round #fx { display: none; }
 
 /* flow-A 08.12: «пауза игры» (P / remote) over the round; the finale card in the lobby */
 body.is-paused #stage { filter: saturate(.3) brightness(.5); transition: filter .25s; }
-body.is-paused #game::after { content: '⏸ Пауза · P — продолжить'; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 20; padding: calc(var(--u) * 28) calc(var(--u) * 64); border-radius: calc(var(--u) * 36); background: rgba(10, 15, 32, .92); border: calc(var(--u) * 4) solid var(--gold); color: var(--gold); font-weight: 800; font-size: calc(var(--u) * 84); white-space: nowrap; box-shadow: 0 0 calc(var(--u) * 80) rgba(242, 193, 78, .35); pointer-events: none; }
+body.is-paused #game::after { content: '⏸ Пауза · P, Пробел или Enter — продолжить'; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 20; padding: calc(var(--u) * 28) calc(var(--u) * 64); border-radius: calc(var(--u) * 36); background: rgba(10, 15, 32, .92); border: calc(var(--u) * 4) solid var(--gold); color: var(--gold); font-weight: 800; font-size: calc(var(--u) * 56); white-space: nowrap; box-shadow: 0 0 calc(var(--u) * 80) rgba(242, 193, 78, .35); pointer-events: none; }
 .tb .pill.paused { color: var(--gold); }
 .rcard.fin { border-color: rgba(242, 193, 78, .55); background: linear-gradient(160deg, rgba(242, 193, 78, .16), rgba(242, 193, 78, .03)); }
 .rcard.fin .n::before { content: '🏆 '; }

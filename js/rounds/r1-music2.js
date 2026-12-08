@@ -35,6 +35,7 @@ export const keys = {
 };
 
 export const STEP_GUARD_MS = 700;      // next / right / wrong this soon after the previous step: a double press, ignored
+export const AU_STEAL_GUARD_MS = 1500; // auction «Кто знает?»: Space this soon after the music stopped is the «стоп» reflex
 export const EARLY_MS = 1500;          // Space may skip a playing chorus / close the bids only after this
 export const CARD_MS = 3000;           // block title card and joker card
 export const TIE_MS = 300;             // presses within this of the first one are shown as 2nd / 3rd
@@ -348,7 +349,8 @@ function closeBids(rs, now, ctx) {
   return { ...rs, phase: 'bids', at: now, phaseAt: now, winner, secs, bidMode: live ? 'live' : 'phones' };
 }
 
-// not a guarded step: the host may give the verdict the moment the music stops
+// not a guarded step: the host may give the verdict the moment the music stops (Enter / N in auAnswer); Space in
+// auSteal waits AU_STEAL_GUARD_MS (from phaseAt) so the «стоп» Space that met a natural end never skips «Кто знает?»
 function auStop(rs, now, natural) {
   return { ...rs, phase: rs.winner ? 'auAnswer' : 'auSteal', phaseAt: now, natural };
 }
@@ -392,7 +394,9 @@ function next(rs, now, ctx) {
     case 'bid': return ctx.live || now - rs.phaseAt >= EARLY_MS ? { rs: closeBids(rs, now, ctx), score: [] } : NONE(rs);
     case 'bids': return { rs: playCmd({ ...rs, phase: 'auPlay', at: now, phaseAt: now, playAt: now, natural: false, playedMs: 0, runFrom: null }, it.start, rs.secs), score: [] };
     case 'auPlay': return { rs: cmd(auStop(rs, now, false), { op: 'pause' }), score: [] };
-    case 'auSteal': return { rs: reveal(rs, now, rs.verdict || 'wrong'), score: [] };
+    case 'auSteal':
+      if (now - (rs.phaseAt || 0) >= 0 && now - (rs.phaseAt || 0) < AU_STEAL_GUARD_MS) return NONE(rs);   // final-fix2 8
+      return { rs: reveal(rs, now, rs.verdict || 'wrong'), score: [] };
     case 'hum': return { rs: { ...rs, phase: 'humGo', at: now, phaseAt: now, deadline: now + HUM_MS }, score: [] };  // the hummer is ready
     case 'humGo': return NONE(rs);                                // a verdict is needed: Enter / N (or the time runs out)
     case 'humSteal': return { rs: reveal(rs, now, 'none'), score: [] };   // nobody shouted the right answer
@@ -424,8 +428,8 @@ function right(rs, now, ctx) {
     const r = give({ ...rs, awarded: [...rs.awarded, rs.first] }, rs.first, LINE_PTS);
     return { rs: reveal(r, now, 'right'), score: [{ team: rs.first, pts: LINE_PTS, note: note(rs) }] };
   }
-  if (rs.phase === 'humGo') {
-    // «Напой»: the own team guessed within 30 s
+  if (rs.phase === 'humGo' || (rs.phase === 'humSteal' && rs.verdict === 'time')) {
+    // «Напой»: the own team guessed within 30 s — or just as the time ran out (final-fix2 5: Enter on humSteal 'time')
     const team = humTeamOf(rs, ctx);
     if (!team) return { rs: reveal(rs, now, 'right'), score: [] };
     return { rs: reveal(give(rs, team, HUM_PTS), now, 'right'), score: [{ team, pts: HUM_PTS, note: note(rs, ' · напели') }] };
@@ -612,8 +616,11 @@ function freeze(rs, why, on, now) {
   }
   if (!any && rs.away != null) {
     const d = Math.max(0, now - rs.away);
-    const r = { ...rs, away: null, awayBy: by, phaseAt: (rs.phaseAt || 0) + d, playAt: (rs.playAt || 0) + d };
-    if (rs.phase === 'bid' || rs.phase === 'humGo') r.deadline = rs.deadline + d;
+    // only what began before the freeze moves (final-fix2 7): a phase opened while frozen (Space on the round before
+    // render reported away:false) keeps its fresh 30 s instead of gaining the whole scoreboard time
+    const before = (v) => (v || 0) <= rs.away;
+    const r = { ...rs, away: null, awayBy: by, phaseAt: before(rs.phaseAt) ? (rs.phaseAt || 0) + d : rs.phaseAt, playAt: before(rs.playAt) ? (rs.playAt || 0) + d : rs.playAt };
+    if ((rs.phase === 'bid' || rs.phase === 'humGo') && before(rs.phaseAt)) r.deadline = rs.deadline + d;
     return { rs: r, score: [] };
   }
   return { rs: { ...rs, awayBy: by }, score: [] };
@@ -624,7 +631,9 @@ export function reduce(rs, action, ctx = {}) {
   if (!rs || !action || typeof action.type !== 'string' || !action.type.startsWith('r1/')) return NONE(rs);
   const t = action.type.slice(3);
   const now = Number(ctx && ctx.now) || 0;
-  const guarded = t === 'next' || t === 'right' || t === 'wrong';
+  // Enter on «time is up» (humSteal 'time') is no double press: the step before it was the clock, not the host
+  const lateHum = t === 'right' && rs.phase === 'humSteal' && rs.verdict === 'time';
+  const guarded = (t === 'next' || t === 'right' || t === 'wrong') && !lateHum;
   if (guarded && rs.at != null && now - rs.at >= 0 && now - rs.at < STEP_GUARD_MS) return NONE(rs);
   switch (t) {
     case 'next': return next(rs, now, ctx);

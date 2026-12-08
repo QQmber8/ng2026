@@ -149,24 +149,25 @@ test('B (<rid>/bed) does not lift the game pause; keyboard and remote alike', ()
   assert.equal(g.s.paused, false, 'a real step still un-pauses');
 });
 
-test('a remote round press the round ignores keeps the pause (same as the key); it is still acknowledged', () => {
+// final-fix2 3 replaces review-fix2 7: under the pause the first round press (keyboard or remote, one the round
+// would take or not) only lifts the pause; it is acknowledged
+test('paused: the first round press only lifts the pause (keyboard and remote, taken or ignored by the round)', () => {
   const g = game();
   g.do({ type: 'round/start', id: 'rx' });
   g.do({ type: 'rx/next' }); g.do({ type: 'rx/next' });
   assert.equal(g.s.rounds.rx.phase, 'end');
+  for (const press of [(a) => g.do(a), (a) => g.remote(a)]) {
+    g.do({ type: 'game/pause' });
+    const log0 = g.s.rounds.rx.log.slice();
+    const c0 = g.s.ctlSeq;
+    press({ type: 'rx/next' });
+    assert.equal(g.s.paused, false);
+    assert.deepEqual(g.s.rounds.rx.log.slice(log0.length), ['hold:false'], 'only the hold release, no step');
+    assert.ok(g.s.ctlSeq > c0, 'acknowledged: the remote unlocks');
+  }
   g.do({ type: 'game/pause' });
-  const log0 = g.s.rounds.rx.log.slice();
-  const k0 = g.s;
-  g.do({ type: 'rx/next' });                                   // keyboard: ignored by the round
-  assert.equal(g.s, k0, 'keyboard: no change at all');
-  const c0 = g.s.ctlSeq;
-  g.remote({ type: 'rx/next' });                               // remote: ignored by the round
-  assert.equal(g.s.paused, true);
-  assert.deepEqual(g.s.rounds.rx.log, log0, 'no hold off / on sent');
-  assert.equal(g.s.held.rx, true);
-  assert.ok(g.s.ctlSeq > c0, 'acknowledged: the remote unlocks');
-  g.remote({ type: 'rx/zzz' });                                // a press the round knows nothing about
-  assert.equal(g.s.paused, true);
+  g.remote({ type: 'rx/zzz' });                                // a press the round knows nothing about: same
+  assert.equal(g.s.paused, false);
 });
 
 test('«Итоги»: tied places open together (3 / 3 / 1 → last, then both winners); «победители» on the remote', () => {

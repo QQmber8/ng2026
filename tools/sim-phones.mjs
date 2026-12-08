@@ -86,6 +86,8 @@ function startCaptain(i) {
   const done = new Set(); // view:qid already answered
   let lastShown = '';
   let wasUp = false;
+  // like a real phone (js/phone/app.js pings every 10 s): a lost hello heals; 4 s here to keep e2e fast
+  setInterval(() => { if (wasUp) link.send({ team, kind: 'ping', payload: {} }); }, 4000);
   const link = createLink({
     room, role: 'phone', deviceId, secret, brokers, mqttLib: mqtt,
     onStatus: ({ connected, total }) => {

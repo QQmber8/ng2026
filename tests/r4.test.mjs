@@ -180,8 +180,9 @@ test('elimination order and points 3/2/1 (by order of elimination, lives 2), emi
   assert.equal(r4.done(rs), true);
   assert.deepEqual(score.map(s => [s.team, s.pts]), [['t3', 3], ['t1', 2], ['t2', 1]]);
   assert.deepEqual(rs.result.winner, 6);
+  // past FINAL_GUARD_MS (a Space within it only bumps `taps`: tests/final-fix2.test.mjs)
   for (const t of ['r4/next', 'r4/out', 'r4/tick', 'r4/count', 'r4/lives', 'r4/hold']) {
-    const r = go(rs, t, { seat: 6, team: 't1', n: 3, on: true });
+    const r = go(rs, t, { seat: 6, team: 't1', n: 3, on: true }, ctx(teams3, rs.at + r4.FINAL_GUARD_MS));
     assert.deepEqual(r.score, [], `${t} after final gives no points`);
     assert.equal(r.rs, rs, `${t} after final changes nothing`);
   }

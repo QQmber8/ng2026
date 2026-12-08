@@ -213,6 +213,10 @@ wait_js "__ng.state.paused === true && __ng.state.rounds.r1.away != null && docu
 shot r1-paused
 key p
 wait_js "!__ng.state.paused && __ng.state.rounds.r1.away == null" 3 && ok "P again -> resumed" || bad "P resume"
+# final-fix2 3: under the pause the first Space only lifts it (the practice stays on the TV)
+key p
+wait_js "__ng.state.paused === true" 3 && key Space
+wait_js "!__ng.state.paused && __ng.state.rounds.r1.away == null" 3 && [ "$(js "__ng.state.rounds.r1.phase")" = "practice" ] && ok "P, then Space -> only resumed (still the practice)" || bad "Space under the pause: $(js "JSON.stringify([__ng.state.paused, __ng.state.rounds.r1.phase])")"
 # music-visual: one «Напой» turn — jump to the hum block's rules screen in the state (the turn itself needs no music)
 js "(() => { const r = __ng.state.rounds.r1, n = Date.now(), i = r.items.findIndex((x) => x.mode === 'hum'); Object.assign(r, { phase: 'card', i, b: r.blocks.findIndex((b) => i >= b.from && i <= b.to), at: n, phaseAt: n, cardUntil: 0, presses: [], locked: [], deadline: 0, verdict: null }); return i; })()" >/dev/null
 sleep 0.8; key Space
@@ -237,7 +241,7 @@ wait_js "__ng.state.rounds.fin.phase === 'done' && !!document.querySelector('.rb
 sleep 1.5; shot finale
 sleep 0.8; key Space
 wait_js "__ng.state.screen === 'lobby'" 3 && ok "Space on the finished «Итоги» -> lobby" || bad "finale end -> $(js "__ng.state.screen")"
-[ -z "$(${B} console --errors 2>/dev/null | grep -i '\[error\]' | grep -v 'favicon')" ] && ok "no console errors" || { bad "console errors:"; "$B" console --errors 2>/dev/null | grep -i '\[error\]' | head -5; }
+[ -z "$(${B} console --errors 2>/dev/null | grep -i '\[error\]' | grep -v 'favicon' | grep -viE 'youtube|googlevideo|doubleclick|pagead|google\.com|gstatic|compute-pressure|ytimg')" ] && ok "no console errors" || { bad "console errors:"; "$B" console --errors 2>/dev/null | grep -i '\[error\]' | head -5; "$B" network 2>/dev/null > "$WORK/network.log"; echo "network log: $WORK/network.log"; }
 
 # ---- copy screenshots into the repo
 cp -f host-*.png "$REPO/tests/shots/" 2>/dev/null

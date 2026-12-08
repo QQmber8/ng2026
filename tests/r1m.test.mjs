@@ -482,7 +482,8 @@ test('singalong: no points, Space ends the round; summary state', () => {
   let rs = toAuction();
   ({ rs } = run(rs, [[{ type: 'r1/tick' }, 33600], [{ type: 'r1/next' }, 34400]]));
   ({ rs } = run(rs, [[{ type: 'r1/stopped', tok: R.runTok(rs) }, 40000]]));
-  ({ rs } = run(rs, [[{ type: 'r1/next' }, 41000], [{ type: 'r1/next' }, 42000], [{ type: 'r1/tick' }, 45100]]));
+  // «Кто знает?» holds Space for AU_STEAL_GUARD_MS after the music stopped (final-fix2 8)
+  ({ rs } = run(rs, [[{ type: 'r1/next' }, 41600], [{ type: 'r1/next' }, 42400], [{ type: 'r1/tick' }, 45100]]));
   assert.equal(rs.phase, 'card');                               // «Поём все» rules: the song starts only on Space
   assert.equal(rs.mcmd.op, 'fade');
   ({ rs } = run(rs, [[{ type: 'r1/next' }, 45100]]));

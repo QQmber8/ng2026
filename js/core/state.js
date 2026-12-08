@@ -33,6 +33,9 @@ const CHAIN_GUARD_MS = 1000; // a double Space on the last reveal must not skip 
 // … nor the chained round's first screen: for this long after a chain step (state.chainAt) every
 // keyboard / remote action of the new round is ignored (r1 intro, r5 rules screen stay on screen).
 export const CHAIN_START_GUARD_MS = 1000;
+// final-fix2 3: the round command that only lifted the game pause (state.resumeAt) — a second press this soon is the
+// same reflex (double Space), not a step
+export const RESUME_GUARD_MS = 700;
 
 function finalRevealPending(state) {
   const rs = state.rounds ? state.rounds[state.roundId] : null;
@@ -186,6 +189,17 @@ function applyRound(state, id, action, ctx, seq) {
   return next;
 }
 
+// The action of a host-remote press that counts: the host key, an action the remote may send, and fresh — a stale
+// press (or the same press delivered twice: the remote saw a state older than the last control action) is null.
+function hostPress(state, msg, ctx) {
+  if (!msg || msg.key == null || msg.key !== state.hostKey) return null;
+  const p = msg.payload;
+  const inner = p && p.action;
+  if (!inner || typeof inner.type !== 'string' || !hostActionAllowed(inner.type, ctx)) return null;
+  if (!Number.isFinite(p.seq) || p.seq < (state.ctlSeq || 0)) return null;
+  return inner;
+}
+
 function applyPhoneIn(state, msg, ctx, seq) {
   if (!msg || typeof msg !== 'object' || typeof msg.kind !== 'string') return null;
   const now = ctx && typeof ctx.now === 'number' ? ctx.now : 0;
@@ -203,18 +217,12 @@ function applyPhoneIn(state, msg, ctx, seq) {
   }
 
   if (msg.kind === 'host') {
-    if (msg.key == null || msg.key !== state.hostKey) return null;
-    const p = msg.payload;
-    const inner = p && p.action;
-    if (!inner || typeof inner.type !== 'string' || !hostActionAllowed(inner.type, ctx)) return null;
-    // Stale press (or the same press delivered twice): the remote saw a state older than the last
-    // control action. Dropped with no change.
-    if (!Number.isFinite(p.seq) || p.seq < (state.ctlSeq || 0)) return null;
+    const inner = hostPress(state, msg, ctx);
+    if (!inner) return null;
     const r = remoteActionLive(state, inner.type) ? step(state, inner, ctx, seq) : null;
     // A fresh press that changed nothing (round debounce, wrong phase, round not on screen) is still
     // acknowledged: seq and ctlSeq go up, so the remote unlocks at once and a repeat of it is stale.
-    // `ignored`: reduce then keeps the game pause, like the same key on the keyboard (review-fix2 7).
-    return r ? { next: r.next, control: true } : { next: { ...state }, control: true, ignored: true };
+    return r ? { next: r.next, control: true } : { next: { ...state }, control: true };
   }
 
   // Captain renames the team: only from a phone registered (hello/ping) as a captain of that team.
@@ -274,6 +282,13 @@ function chainGuarded(state, id, type, ctx) {
   return now - state.chainAt >= 0 && now - state.chainAt < CHAIN_START_GUARD_MS;
 }
 
+// Within RESUME_GUARD_MS of a round command that only lifted the pause: the next keyboard / remote round command.
+function resumeGuarded(state, type, ctx) {
+  if (!Number.isFinite(state.resumeAt) || isAuto(type) || type.endsWith('/bed')) return false;
+  const now = ctx && typeof ctx.now === 'number' ? ctx.now : 0;
+  return now - state.resumeAt >= 0 && now - state.resumeAt < RESUME_GUARD_MS;
+}
+
 // -> {next, control} or null when nothing changes. `seq` is the seq the new state will get.
 function step(state, action, ctx, seq) {
   const type = action.type;
@@ -316,7 +331,10 @@ function step(state, action, ctx, seq) {
       if (!round) break;
       let rounds = state.rounds;
       let held = state.held;
-      if (rounds[id] === undefined) {
+      // a round with `freshOnOpen` («Итоги») starts over whenever it is opened from elsewhere (final-fix2 1): the
+      // standings of an earlier reveal must not come back after the scores changed
+      const reopen = rounds[id] !== undefined && round.freshOnOpen === true && !(state.roundId === id && state.screen === 'round');
+      if (rounds[id] === undefined || reopen) {
         const rs = safe(() => round.init(ctx.content ? ctx.content[id] : undefined), undefined);
         if (rs === undefined) break;
         rounds = { ...rounds, [id]: rs };
@@ -383,7 +401,7 @@ function step(state, action, ctx, seq) {
     default: {
       const id = roundIdOf(type);
       if (id && id === state.roundId) {
-        if (chainGuarded(state, id, type, ctx)) break;
+        if (chainGuarded(state, id, type, ctx) || resumeGuarded(state, type, ctx)) break;
         next = applyRound(state, id, action, ctx, seq);
         if (!next && type === `${id}/next`) next = chainStep(state, id, ctx, seq);
       }
@@ -396,13 +414,17 @@ export function reduce(state, action, ctx) {
   if (!state || !action || typeof action.type !== 'string') return state;
   const seq = state.seq + 1;
   const c = ctx || {};
-  // a round command (keyboard / remote) while paused un-pauses first, so the round leaves its hold before it moves
-  // (a phase opened during the hold must not get the held time added to its deadline)
-  const base = state.paused && isRoundCommand(state, action) ? syncHold({ ...state, paused: false }, c, seq) : state;
-  const r = step(base, action, c, seq);
+  // final-fix2 3: while paused, the first round command (Space / Enter / N / digits…, the remote's «Дальше» or any of
+  // its round buttons) ONLY lifts the pause — a reflex Space must not close an open question or reveal a playing song
+  if (state.paused && isRoundCommand(state, action)) {
+    if (action.type === 'phone/in' && !hostPress(state, action.msg, c)) return state;
+    const now = typeof c.now === 'number' ? c.now : 0;
+    const next = syncHold({ ...state, paused: false, resumeAt: now }, c, seq);
+    return { ...next, seq, ctlSeq: seq };
+  }
+  const r = step(state, action, c, seq);
   if (!r) return state;
-  // a remote round press the round ignored: acknowledged (seq / ctlSeq), but the pause and the hold stay (review-fix2 7)
-  let next = r.ignored && base !== state ? { ...state } : r.next;
+  let next = r.next;
   // the pause ends when the round leaves the TV for anything but the scoreboard (lobby, setup…)
   if (next.paused && !(next.screen === 'round' || next.screen === 'scores')) next = { ...next, paused: false };
   next = syncHold(next, c, seq);
