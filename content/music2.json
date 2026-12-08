@@ -1,0 +1,273 @@
+{
+  "version": 2,
+  "note": "Timing: start/stopAt are for the main id (yt). altStarts = start for that alt, measured by loudness-envelope cross-correlation with the main upload (tools/music2-offsets.mjs); for line items shift stopAt by the same delta (altStart - start). Ids in altTimingUnverified: offset not measured reliably (correlation < 0.85 or measurement failed) — playable fallback, but the moment may be off by seconds; for line items prefer the main id. timingSource says where each main timing comes from.",
+  "items": [
+    {
+      "id": "c1",
+      "mode": "chorus",
+      "title": "Отпусти и забудь",
+      "artist": "Анна Бутурлина (м/ф «Холодное сердце»)",
+      "year": 2013,
+      "lang": "ru",
+      "yt": "TByZMs6rBwU",
+      "alts": [
+        "Hu1Ynl2rRos",
+        "oTK9fLz2lpU"
+      ],
+      "start": 57.9,
+      "dur": 10,
+      "after": 12,
+      "level": "kids",
+      "timingSource": "LRCLIB 26128458 (223 s = video 223 s): «Отпусти и забудь» 58.86",
+      "altStarts": {
+        "Hu1Ynl2rRos": 59.2,
+        "oTK9fLz2lpU": 68.3
+      },
+      "altTimingUnverified": [
+        "oTK9fLz2lpU"
+      ]
+    },
+    {
+      "id": "c2",
+      "mode": "chorus",
+      "title": "Daddy Cool",
+      "artist": "Boney M.",
+      "year": 1976,
+      "lang": "en",
+      "yt": "PhSp_-dyjCg",
+      "alts": [
+        "-vW8x9H7Xe8",
+        "IYhz-aiaC9U"
+      ],
+      "start": 57.2,
+      "dur": 10,
+      "after": 12,
+      "level": "old",
+      "timingSource": "LRCLIB 16591477 + 30066313 (209 s, video 210 s): «Daddy, Daddy Cool» 58.18/58.19; Most replayed peak 59–69 s",
+      "altTimingUnverified": [
+        "-vW8x9H7Xe8",
+        "IYhz-aiaC9U"
+      ]
+    },
+    {
+      "id": "c3",
+      "mode": "chorus",
+      "title": "Байдың қызын аламын",
+      "artist": "Алмат Асыланбек",
+      "year": 2018,
+      "lang": "kz",
+      "yt": "Y2YDCCnIwU0",
+      "alts": [
+        "u9F70muMF_k",
+        "InNp_3iWZjU"
+      ],
+      "start": 28,
+      "dur": 10,
+      "after": 12,
+      "level": "young",
+      "timingUnverified": true,
+      "timingSource": "no synced lyrics anywhere (LRCLIB has only the Сапог version); start from the YouTube Most replayed peak 29–36 s — check by ear",
+      "altStarts": {
+        "u9F70muMF_k": 27.2,
+        "InNp_3iWZjU": 28.3
+      },
+      "altTimingUnverified": [
+        "InNp_3iWZjU"
+      ]
+    },
+    {
+      "id": "c4",
+      "mode": "chorus",
+      "title": "Арлекино",
+      "artist": "Алла Пугачёва",
+      "year": 1975,
+      "lang": "ru",
+      "yt": "yxR0XBdkBX4",
+      "alts": [
+        "ADcO6lW4Gc8",
+        "6pZv1yfUGFU"
+      ],
+      "start": 56.2,
+      "dur": 10,
+      "after": 12,
+      "level": "old",
+      "timingSource": "LRCLIB 19293886 (272 s = video 272 s): «Ах, Арлекино, Арлекино!» 57.25; Most replayed peak 60–71 s (alt ADcO6lW4Gc8)",
+      "altTimingUnverified": [
+        "ADcO6lW4Gc8",
+        "6pZv1yfUGFU"
+      ]
+    },
+    {
+      "id": "l1",
+      "mode": "line",
+      "title": "Миллион алых роз",
+      "artist": "Алла Пугачёва",
+      "year": 1982,
+      "lang": "ru",
+      "yt": "At3Qo9n4_Uc",
+      "alts": [
+        "kA4S0RvMMGs",
+        "kbqwD7A2rUQ"
+      ],
+      "start": 53.4,
+      "stopAt": 65.9,
+      "prevLine": "Миллион, миллион, миллион алых роз",
+      "answerLine": "Из окна, из окна, из окна видишь ты",
+      "resume": 8,
+      "level": "all",
+      "timingSource": "LRCLIB 9809548 (354 s = video 354 s): «Целое море цветов» 54.39, «Миллион…» 60.57, «Из окна…» 66.55 (LRCLIB 22695923: 66.64)",
+      "altTimingUnverified": [
+        "kbqwD7A2rUQ"
+      ]
+    },
+    {
+      "id": "l2",
+      "mode": "line",
+      "title": "Зымыран",
+      "artist": "Мирас Жугунусов",
+      "year": 2022,
+      "lang": "kz",
+      "yt": "-lUQDUOTJ2A",
+      "alts": [
+        "DdO7km4KC_Q",
+        "kBz12X7pAHQ"
+      ],
+      "start": 54.8,
+      "stopAt": 72.6,
+      "prevLine": "Қолымнан ұста, ұшам десең алысқа",
+      "answerLine": "Сезім — зымыран құлаштайды ғарышқа",
+      "resume": 8,
+      "level": "young",
+      "timingSource": "LRCLIB 6917069 (212 s = video 212 s): «Сендіріп бағыма…» 55.75, «Қолымнан ұста…» 67.95, «Сезім — зымыран…» 73.22",
+      "altTimingUnverified": [
+        "DdO7km4KC_Q",
+        "kBz12X7pAHQ"
+      ]
+    },
+    {
+      "id": "l3",
+      "mode": "line",
+      "title": "Кабы не было зимы",
+      "artist": "м/ф «Зима в Простоквашино»",
+      "year": 1984,
+      "lang": "ru",
+      "yt": "IBCpjABO-L8",
+      "alts": [
+        "RF-WRB2vhQ0",
+        "F_kpicExVC4"
+      ],
+      "start": 68.3,
+      "stopAt": 87.7,
+      "prevLine": "Кабы не было зимы в городах и сёлах",
+      "answerLine": "Никогда б не знали мы этих дней весёлых",
+      "resume": 7,
+      "level": "all",
+      "timingSource": "manual Russian captions of this video: «Кабы не было зимы, а всё время лето» 69.28, «Кабы не было зимы / В городах и сёлах» 85.04, «Никогда б не знали мы…» 88.32; clip ends 95.06",
+      "altTimingUnverified": [
+        "RF-WRB2vhQ0",
+        "F_kpicExVC4"
+      ]
+    },
+    {
+      "id": "a1",
+      "mode": "auction",
+      "title": "Дарите женщинам цветы",
+      "artist": "Jazzdauren",
+      "year": 2024,
+      "lang": "ru",
+      "yt": "u45EgHyKq_U",
+      "alts": [
+        "Y5E-xyTLhMg",
+        "viQ8Tdg8eEw"
+      ],
+      "start": 5.7,
+      "dur": 5,
+      "after": 12,
+      "level": "all",
+      "timingSource": "LRCLIB 8089095 (178 s, video 177 s): first line «Дарите женщинам цветы» 5.81",
+      "altStarts": {
+        "Y5E-xyTLhMg": 6.3,
+        "viQ8Tdg8eEw": 5.7
+      },
+      "altTimingUnverified": [
+        "Y5E-xyTLhMg",
+        "viQ8Tdg8eEw"
+      ]
+    },
+    {
+      "id": "a2",
+      "mode": "auction",
+      "title": "Last Christmas",
+      "artist": "Wham!",
+      "year": 1984,
+      "lang": "en",
+      "yt": "E8gmARGvPlI",
+      "alts": [
+        "T0T9GyM28tg",
+        "IPtNMeBPStc"
+      ],
+      "start": 17.3,
+      "dur": 5,
+      "after": 12,
+      "level": "all",
+      "timingSource": "LRCLIB 6447021 (278 s = this official video 278 s): «Last Christmas I gave you my heart» 17.41",
+      "altStarts": {
+        "T0T9GyM28tg": 17.2,
+        "IPtNMeBPStc": 17.4
+      },
+      "altTimingUnverified": [
+        "IPtNMeBPStc"
+      ]
+    },
+    {
+      "id": "a3",
+      "mode": "auction",
+      "title": "Мальчик хочет в Тамбов",
+      "artist": "Мурат Насыров",
+      "year": 1997,
+      "lang": "ru",
+      "yt": "MkSeISwUbV4",
+      "alts": [
+        "lvZxukEVSYE",
+        "mWBsYBXYJC4"
+      ],
+      "start": 17.9,
+      "dur": 5,
+      "after": 12,
+      "level": "all",
+      "timingSource": "LRCLIB 1124823 (215 s = video 215.5 s): «Мальчик хочет в Тамбов» 18.00; Most replayed peak 17–24 s",
+      "altStarts": {
+        "lvZxukEVSYE": 17.8,
+        "mWBsYBXYJC4": 17.8
+      }
+    },
+    {
+      "id": "s1",
+      "mode": "singalong",
+      "title": "Три белых коня",
+      "artist": "Лариса Долина",
+      "year": 1982,
+      "lang": "ru",
+      "yt": "xj72qxfib_E",
+      "alts": [
+        "eRB45a3gCb4",
+        "jWiKX6wE9fY"
+      ],
+      "start": 34.5,
+      "dur": 55,
+      "lrclib": {
+        "track_name": "Три белых коня",
+        "artist_name": "Лариса Долина",
+        "duration": 137
+      },
+      "timingSource": "LRCLIB /api/get with these params returns 19938059 (136.9 s = video 137 s): chorus «И уносят меня» 35.51, 2nd chorus «Декабрь, январь и февраль» 81.34, then music until 95.8",
+      "altStarts": {
+        "eRB45a3gCb4": 34.7
+      },
+      "altTimingUnverified": [
+        "eRB45a3gCb4",
+        "jWiKX6wE9fY"
+      ]
+    }
+  ]
+}

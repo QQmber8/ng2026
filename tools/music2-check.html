@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>ng2026 — проверка музыки v2 (припевы, строчки)</title>
+<style>
+  body { font: 16px/1.4 system-ui, sans-serif; background: #111; color: #eee; margin: 16px; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  table { border-collapse: collapse; width: 100%; } td, th { padding: 4px 6px; border-bottom: 1px solid #333; text-align: left; vertical-align: top; }
+  button { font: inherit; padding: 2px 8px; margin: 1px; background: #333; color: #eee; border: 1px solid #555; border-radius: 4px; cursor: pointer; }
+  button.play { background: #2d5; color: #000; font-weight: 600; } button.resume { background: #fc3; color: #000; }
+  select { font: inherit; background: #222; color: #eee; }
+  .mode { font-weight: 700; } .chorus { color: #6cf; } .line { color: #fc3; } .freeze { color: #f8a; } .singalong { color: #8f8; }
+  .num { font-variant-numeric: tabular-nums; min-width: 3.5em; display: inline-block; text-align: center; }
+  .lines { color: #bbb; font-size: 14px; } .ans { color: #fc3; }
+  .warn { color: #f96; font-size: 13px; } .ok { color: #5c5; } .bad { color: #f66; } .changed { background: #533; }
+  #bar { position: sticky; top: 0; background: #111; padding: 6px 0; border-bottom: 1px solid #444; z-index: 2; }
+  #player { width: 480px; height: 270px; } textarea { width: 100%; height: 260px; background: #000; color: #9f9; font: 12px monospace; }
+</style>
+</head>
+<body>
+<h1>Проверка музыки v2: припев, «продолжи строчку», «Замри», «Поём все»</h1>
+<p class="lines">Нажмите ▶ — фрагмент играет с <b>start</b> столько, сколько <b>dur</b>; у «продолжи строчку» — до <b>stopAt</b>, потом кнопка «дальше» играет <b>resume</b> секунд.
+Не с того места — двигайте кнопками ±; исправленный JSON внизу, его копировать в <code>content/music2.json</code>.
+Запасной ролик выбирается в списке; у него своё начало (<code>altStarts</code>), если записано. Открывать через <b>http://localhost</b>, не 127.0.0.1.</p>
+<div id="bar"><div id="player"></div> <span id="now">—</span> <button id="stop">■ стоп</button> <label><input type="checkbox" id="mute"> без звука</label></div>
+<table><thead><tr><th>#</th><th>что</th><th>ролик</th><th>start</th><th>dur / stopAt</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+<h2>Исправленный JSON</h2>
+<p id="changes" class="warn">изменений нет</p>
+<textarea id="out" readonly></textarea>
+<h2 id="autoh" hidden>Автопроверка</h2>
+<p id="status"></p>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const r1 = (x) => Math.round(x * 10) / 10;
+const params = new URLSearchParams(location.search);
+const AUTO = params.get('auto') === '1';
+const state = (window.__state = { done: false, startedAt: new Date().toISOString(), results: [], lrclib: null });
+window.__json = () => JSON.stringify(state).replace(/[\u0080-￿]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+
+let data, orig, player, ready, timer = null;
+const chosen = {}; // item id -> selected video id
+
+const apiReady = new Promise((res) => { window.onYouTubeIframeAPIReady = res; });
+const tag = document.createElement('script'); tag.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(tag);
+
+function startFor(it, vid) { return vid !== it.yt && it.altStarts && it.altStarts[vid] != null ? it.altStarts[vid] : it.start; }
+function stopFor(it, vid) {
+  if (it.mode !== 'line') return null;
+  if (vid !== it.yt && it.altStopAts && it.altStopAts[vid] != null) return it.altStopAts[vid];
+  return it.stopAt + (startFor(it, vid) - it.start); // same shift as the start
+}
+
+function render() {
+  const tb = $('rows'); tb.innerHTML = '';
+  data.items.forEach((it, i) => {
+    const vid = chosen[it.id] || it.yt;
+    const ids = [it.yt, ...(it.alts || [])];
+    const o = orig.items[i];
+    const tr = document.createElement('tr');
+    const opts = ids.map((x) => `<option value="${x}" ${x === vid ? 'selected' : ''}>${x}${x === it.yt ? ' (основной)' : ''}${it.altStarts && it.altStarts[x] != null ? ' @' + it.altStarts[x] : ''}${(it.altTimingUnverified || []).includes(x) ? ' (время не проверено)' : ''}</option>`).join('');
+    const st = startFor(it, vid);
+    const stChanged = it.start !== o.start || JSON.stringify(it.altStarts || {}) !== JSON.stringify(o.altStarts || {});
+    let second = '';
+    if (it.mode === 'line') {
+      const sa = stopFor(it, vid);
+      second = `stopAt <button data-a="stop" data-d="-0.5">−0,5</button><span class="num ${it.stopAt !== o.stopAt ? 'changed' : ''}">${r1(sa)}</span><button data-a="stop" data-d="0.5">+0,5</button>
+        <div class="lines">…${esc(it.prevLine)}<br><span class="ans">→ ${esc(it.answerLine)}</span></div>`;
+    } else {
+      second = `dur <span class="num">${it.dur}</span>`;
+    }
+    const lvl = it.level ? ` · ${it.level}` : '';
+    tr.innerHTML = `<td>${esc(it.id)}</td>
+      <td><span class="mode ${it.mode}">${it.mode}</span>${lvl}<br>${esc(it.title)} — ${esc(it.artist)}${it.year ? ' (' + it.year + ')' : ''}${it.timingUnverified ? '<div class="warn">время не подтверждено — проверить на слух</div>' : ''}</td>
+      <td><select data-a="vid">${opts}</select></td>
+      <td><button data-a="start" data-d="-1">−1</button><button data-a="start" data-d="-0.5">−0,5</button><span class="num ${stChanged ? 'changed' : ''}">${r1(st)}</span><button data-a="start" data-d="0.5">+0,5</button><button data-a="start" data-d="1">+1</button></td>
+      <td>${second}</td>
+      <td><button class="play" data-a="play">▶</button>${it.mode === 'line' ? '<button class="resume" data-a="resume">дальше ▶</button>' : ''}</td>`;
+    tr.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) act(i, b.dataset.a, +b.dataset.d); });
+    tr.querySelector('select').addEventListener('change', (e) => { chosen[it.id] = e.target.value; render(); });
+    tb.appendChild(tr);
+  });
+  const out = JSON.parse(JSON.stringify(data));
+  $('out').value = JSON.stringify(out, null, 2);
+  const ch = [];
+  data.items.forEach((it, i) => {
+    const o = orig.items[i];
+    if (it.start !== o.start) ch.push(`${it.id} start ${o.start} → ${it.start}`);
+    if (it.stopAt !== o.stopAt) ch.push(`${it.id} stopAt ${o.stopAt} → ${it.stopAt}`);
+    for (const k of Object.keys(it.altStarts || {})) if ((o.altStarts || {})[k] !== it.altStarts[k]) ch.push(`${it.id} altStarts.${k} ${(o.altStarts || {})[k]} → ${it.altStarts[k]}`);
+    for (const k of Object.keys(it.altStopAts || {})) if ((o.altStopAts || {})[k] !== it.altStopAts[k]) ch.push(`${it.id} altStopAts.${k} ${(o.altStopAts || {})[k]} → ${it.altStopAts[k]}`);
+  });
+  $('changes').textContent = ch.length ? 'Изменено: ' + ch.join('; ') : 'изменений нет';
+}
+
+function act(i, a, d) {
+  const it = data.items[i];
+  const vid = chosen[it.id] || it.yt;
+  const isAlt = vid !== it.yt && it.altStarts && it.altStarts[vid] != null;
+  if (a === 'start') {
+    if (isAlt) it.altStarts[vid] = r1(it.altStarts[vid] + d); else it.start = r1(it.start + d);
+    render(); play(it, vid, 'play'); return;
+  }
+  if (a === 'stop') {
+    if (vid !== it.yt && it.altStopAts && it.altStopAts[vid] != null) it.altStopAts[vid] = r1(it.altStopAts[vid] + d); else it.stopAt = r1(it.stopAt + d);
+    render(); play(it, vid, 'play'); return;
+  }
+  if (a === 'play' || a === 'resume') play(it, vid, a);
+}
+
+function stopPlayback() { if (timer) clearInterval(timer); timer = null; if (player && player.pauseVideo) player.pauseVideo(); }
+
+function play(it, vid, how) {
+  stopPlayback();
+  const st = startFor(it, vid);
+  const sa = stopFor(it, vid);
+  const from = how === 'resume' ? sa : st;
+  const until = how === 'resume' ? sa + (it.resume || 8) : it.mode === 'line' ? sa : st + (it.dur || 10);
+  if ($('mute').checked) player.mute(); else player.unMute();
+  player.loadVideoById({ videoId: vid, startSeconds: from });
+  timer = setInterval(() => {
+    const t = player.getCurrentTime ? player.getCurrentTime() : 0;
+    $('now').textContent = `${it.id} ${vid}: ${t.toFixed(2)} с (стоп на ${until.toFixed(1)})`;
+    if (t >= until) { player.pauseVideo(); clearInterval(timer); timer = null; $('now').textContent += ' — остановлено'; }
+  }, 50);
+}
+
+// One id: load muted at `at`, wait for PLAYING, read time/duration/title.
+function probe(vid, at) {
+  return new Promise((resolve) => {
+    let done = false, t0 = Date.now();
+    const finish = (r) => { if (done) return; done = true; player.removeEventListener && 0; clearInterval(iv); resolve(r); };
+    window.__probeErr = (code) => finish({ ok: false, error: code });
+    player.mute();
+    player.loadVideoById({ videoId: vid, startSeconds: at });
+    const iv = setInterval(() => {
+      const s = player.getPlayerState();
+      const t = player.getCurrentTime();
+      if (s === 1 && t >= at - 0.5 && Date.now() - t0 > 1500) {
+        const vd = player.getVideoData();
+        finish({ ok: true, error: null, landedAt: +t.toFixed(2), duration: +player.getDuration().toFixed(2), title: vd.title, author: vd.author });
+      }
+      if (Date.now() - t0 > 20000) finish({ ok: false, error: 'timeout state ' + s });
+    }, 100);
+  });
+}
+
+async function auto() {
+  $('autoh').hidden = false;
+  const tr = []; let n = 0, total = 0;
+  for (const it of data.items) total += 1 + (it.alts || []).length;
+  for (const it of data.items) {
+    const res = { id: it.id, mode: it.mode, title: it.title, ids: {} };
+    for (const vid of [it.yt, ...(it.alts || [])]) {
+      const at = startFor(it, vid);
+      const r = await probe(vid, at);
+      r.start = at;
+      if (it.mode === 'line') r.stopAt = stopFor(it, vid);
+      res.ids[vid] = r;
+      n++; $('status').textContent = `${n} / ${total}`;
+    }
+    state.results.push(res);
+    tr.push(`${it.id} ${it.title}: ` + Object.entries(res.ids).map(([k, r]) => `${k} ${r.ok ? 'ok @' + r.landedAt + ' / ' + r.duration : 'ERR ' + r.error}`).join(' | '));
+  }
+  const sing = data.items.find((x) => x.mode === 'singalong');
+  if (sing && sing.lrclib) {
+    const q = new URLSearchParams({ track_name: sing.lrclib.track_name, artist_name: sing.lrclib.artist_name, duration: sing.lrclib.duration });
+    try {
+      const j = await (await fetch('https://lrclib.net/api/get?' + q)).json();
+      const lines = (j.syncedLyrics || '').split('\n').filter((l) => /^\[\d/.test(l));
+      const inWindow = lines.filter((l) => { const m = l.match(/^\[(\d+):(\d+\.\d+)\]/); const t = +m[1] * 60 + +m[2]; return t >= sing.start && t <= sing.start + sing.dur; });
+      state.lrclib = { id: j.id, synced: !!j.syncedLyrics, duration: j.duration, lines: lines.length, linesInWindow: inWindow.length };
+    } catch (e) { state.lrclib = { error: String(e) }; }
+  }
+  state.done = true; state.finishedAt = new Date().toISOString();
+  const bad = state.results.flatMap((r) => Object.values(r.ids)).filter((r) => !r.ok).length;
+  $('status').innerHTML = `готово: ${n} id, не играют: ${bad}<br>` + tr.map(esc).join('<br>') + (state.lrclib ? '<br>LRCLIB: ' + esc(JSON.stringify(state.lrclib)) : '');
+}
+
+(async () => {
+  data = await (await fetch('../content/music2.json', { cache: 'no-store' })).json();
+  orig = JSON.parse(JSON.stringify(data));
+  render();
+  await apiReady;
+  ready = new Promise((res) => {
+    player = new YT.Player('player', {
+      width: 480, height: 270,
+      playerVars: { playsinline: 1, controls: 1, rel: 0, origin: location.origin },
+      events: { onReady: res, onError: (e) => { if (window.__probeErr) window.__probeErr(e.data); $('now').textContent = 'ошибка YouTube ' + e.data; } },
+    });
+  });
+  await ready;
+  $('stop').onclick = stopPlayback;
+  if (AUTO) { $('mute').checked = true; auto(); }
+})();
+</script>
+</body>
+</html>
