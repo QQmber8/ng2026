@@ -338,12 +338,14 @@ const KCSS = `
 .rb-k .k-price{flex:none;display:flex;align-items:center;gap:${px(30)};width:min(100%,${px(1500)});align-self:center}
 .rb-k .k-badge{flex:none;min-width:${px(260)};text-align:center;padding:${px(10)} ${px(30)};border-radius:999px;background:var(--gold);color:#0B1024;font-size:${px(54)};font-weight:800;transition:background .3s}
 .rb-k .k-price.is-low .k-badge{background:#FF8A5B;animation:rb-pop .5s ease-out}
-.rb-k .k-bar{position:relative;flex:1;height:${px(66)};border-radius:999px;background:rgba(255,255,255,.07);border:${px(3)} solid var(--hair);overflow:hidden}
+.rb-k .k-scale{flex:1;display:flex;flex-direction:column;gap:${px(6)}}
+.rb-k .k-bar{position:relative;height:${px(54)};border-radius:999px;background:rgba(255,255,255,.07);border:${px(3)} solid var(--hair);overflow:hidden}
 .rb-k .k-fill{position:absolute;inset:0;transform-origin:left center;background:linear-gradient(90deg,#FF8A5B 0%,#F2C14E 55%,#FFD978 100%);animation-name:k-drain;animation-timing-function:linear;animation-fill-mode:forwards}
-.rb-k .k-seg{position:absolute;top:0;bottom:0;width:50%;display:grid;place-items:center;font-size:${px(34)};font-weight:800;color:#0B1024;z-index:1}
-.rb-k .k-seg.is-1{left:0}.rb-k .k-seg.is-2{left:50%}
-.rb-k .k-price.is-low .k-seg.is-2{color:var(--mute);text-decoration:line-through}
-.rb-k .k-mid{position:absolute;left:50%;top:0;bottom:0;width:${px(5)};margin-left:${px(-2)};background:#0B1024;z-index:1}
+.rb-k .k-mid{position:absolute;left:50%;top:0;bottom:0;width:${px(5)};margin-left:${px(-2)};background:#0B1024}
+.rb-k .k-segs{display:grid;grid-template-columns:1fr 1fr;font-size:${px(34)};font-weight:800;color:var(--mute);text-align:center}
+.rb-k .k-segs .is-2{color:var(--gold)}
+.rb-k .k-price.is-low .k-segs .is-2{color:rgba(198,204,221,.45);text-decoration:line-through}
+.rb-k .k-price.is-low .k-segs .is-1{color:#FF8A5B}
 .rb-k .k-flat{flex:none;align-self:center;font-size:${px(44)};font-weight:700;color:var(--mute)}
 .rb-k .k-flat b{color:var(--gold)}
 .rb-k .k-tk{--tc:#888;display:inline-flex;align-items:center;gap:${px(14)};padding:${px(8)} ${px(28)} ${px(8)} ${px(12)};border-radius:999px;border:${px(3)} solid color-mix(in oklab,var(--tc) 55%,transparent);background:rgba(255,255,255,.03);font-size:${px(40)};font-weight:700;color:var(--mute);transition:background .25s,border-color .25s,color .25s}
@@ -477,7 +479,8 @@ function shoutItemHtml(rs, bl, it, teams, now) {
   const p = priceAt(rs, now);
   const price = bl.type === 'words'
     ? `<div class="k-price${p === PRICE_LOW ? ' is-low' : ''}"><div class="k-badge" data-price>${priceLabel(p)}</div>
-<div class="k-bar"><i class="k-fill" style="animation-duration:${SHOUT_MS}ms;animation-delay:-${el}ms"></i><span class="k-seg is-1">1 очко</span><span class="k-seg is-2">2 очка</span><b class="k-mid"></b></div></div>`
+<div class="k-scale"><div class="k-bar"><i class="k-fill" style="animation-duration:${SHOUT_MS}ms;animation-delay:-${el}ms"></i><b class="k-mid"></b></div>
+<div class="k-segs"><span class="is-1">потом — 1 очко</span><span class="is-2">первые 10 с — 2 очка</span></div></div></div>`
     : `<div class="k-flat">Верный ответ — <b>+${PRICE_QUOTE}</b> · 1–4 — кто угадал</div>`;
   const cap = it.type === 'quote' ? '<p class="rb-cap">🎬 Из какого фильма?</p>' : '';
   return `<div class="rb rb-k">${topHtml(rs, bl, ringHtml(rs.deadline, SHOUT_MS, now))}

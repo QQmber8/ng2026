@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Round r3k harness — Кино и мемы</title>
+<link rel="stylesheet" href="../css/host.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; }
+  #stage { position: fixed; inset: 0; height: auto; }
+  body.shell #stage { top: calc(100vh * 92 / 1080); }
+  #panel { position: fixed; right: 10px; top: 10px; z-index: 10; width: 380px; background: rgba(0,0,0,.85); color: #eee;
+    font: 13px/1.45 Consolas, monospace; padding: 10px; border-radius: 10px; border: 1px solid #333; }
+  #panel button { font: inherit; margin: 2px; padding: 4px 8px; background: #222; color: #fff; border: 1px solid #555; border-radius: 6px; cursor: pointer; }
+  #panel pre { max-height: 180px; overflow: auto; margin: 6px 0 0; white-space: pre-wrap; color: #9fd; }
+  #remote, #phone { margin-top: 6px; padding: 6px; border: 1px dashed #F2C14E; border-radius: 8px; color: #F2C14E; white-space: pre-wrap; }
+  #phone { border-color: #7fb8ff; color: #7fb8ff; }
+  .clean #panel { display: none; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="panel">
+  <div><b>r3k</b> · phase <b id="ph"></b> · <a href="#" id="hide" style="color:#9cf">hide (H)</a></div>
+  <div id="btns"></div>
+  <div id="ans"></div>
+  <div>scores: <span id="sc"></span></div>
+  <div id="remote"></div>
+  <div id="phone"></div>
+  <pre id="log"></pre>
+</div>
+<script type="module">
+// Visual check of round r3k without the shell: fake teams, keys, ticks, captains' answers.
+// URL: harness-r3k.html?teams=3|4&live=1&clean=1&shell=1
+// Automation: window.H = {dispatch, answer(teamIndex, option), advance(ms), go(phase, blockType?), rs, draw}
+const P = new URLSearchParams(location.search);
+if (P.get('clean')) document.body.classList.add('clean');
+if (P.get('shell')) document.body.classList.add('shell');
+const PRESETS = [{ name: 'Мандарины', color: '#FF8F00' }, { name: 'Ёлки', color: '#2E9E4F' }, { name: 'Снежинки', color: '#2F80ED' }, { name: 'Звёзды', color: '#9B51E0' }];
+const teams = PRESETS.slice(0, Math.min(4, Math.max(2, +P.get('teams') || 4))).map((t, i) => ({ id: 't' + (i + 1), ...t }));
+let live = !!P.get('live');
+
+const logEl = document.getElementById('log');
+const lines = [];
+function log(...a) { const s = a.map(x => typeof x === 'string' ? x : JSON.stringify(x)).join(' '); console.log('[harness]', s); lines.push(s); logEl.textContent = lines.slice(-12).join('\n'); }
+
+let skew = 0;                                    // H.advance(ms) moves the fake clock
+const now = () => Date.now() + skew;
+const mod = await import('../js/rounds/r3k-kino.js');
+let content = null;
+try { const r = await fetch('../content/kino.json', { cache: 'no-store' }); if (r.ok) content = await r.json(); } catch (e) { log('content failed', String(e)); }
+
+let rs = mod.init(content);
+const scoreLog = [];
+const stage = document.getElementById('stage');
+const srcScores = () => { const s = {}; for (const e of scoreLog) s[e.team] = (s[e.team] || 0) + e.pts; return { r3k: s }; };
+const ctx = () => ({ now: now(), teams, live, scores: {}, srcScores: srcScores() });
+const api = { dispatch, music: null, now };
+
+function dispatch(action) {
+  const r = mod.reduce(rs, action, ctx());
+  for (const s of r.score) { scoreLog.push(s); log('score', s); }
+  if (r.rs !== rs) { rs = r.rs; draw(); }
+  return r;
+}
+function draw() {
+  mod.render(stage, rs, ctx(), api);
+  document.getElementById('ph').textContent = rs.phase + (rs.b >= 0 ? ` b${rs.b + 1} i${rs.i + 1}` : '') + (mod.done(rs) ? ' (done)' : '');
+  const sum = srcScores().r3k;
+  document.getElementById('sc').textContent = teams.map(t => `${t.name} ${sum[t.id] || 0}`).join(' · ');
+  const h = mod.publicHost(rs, ctx());
+  document.getElementById('remote').textContent = 'пульт: ' + (h ? `${h.q || '—'}${h.answer ? ' → ' + h.answer : ''}${h.price ? ' · цена ' + h.price : ''}` : '—');
+  document.getElementById('phone').textContent = 'телефон t1: ' + JSON.stringify(mod.phoneFor(rs, ctx(), 't1'));
+}
+function answer(ti, choice) {
+  const it = mod.itemOf(rs);
+  return dispatch({ type: 'r3k/phone', team: teams[ti].id, kind: 'answer', payload: { qid: it ? it.id : null, value: choice }, at: now() });
+}
+// Jump: press next (moving the clock past the guard) until the phase / block type is reached.
+function go(phase, type) {
+  for (let n = 0; n < 300; n++) {
+    const bl = rs.blocks[rs.b];
+    if (rs.phase === phase && (!type || (bl && (bl.type === type || bl.id === type)))) return true;
+    if (mod.done(rs)) return false;
+    skew += 1600;
+    dispatch({ type: 'r3k/next' });
+  }
+  return false;
+}
+
+const B = [['next', { type: 'r3k/next' }]];
+teams.forEach((t, i) => B.push([`${i + 1} ${t.name}`, { type: `r3k/award${i + 1}` }]));
+const btns = document.getElementById('btns');
+for (const [label, a] of B) { const b = document.createElement('button'); b.textContent = label; b.onclick = () => dispatch(a); btns.appendChild(b); }
+const lv = document.createElement('button'); lv.textContent = 'live on/off'; lv.onclick = () => { live = !live; log('live', live); draw(); }; btns.appendChild(lv);
+const ans = document.getElementById('ans');
+teams.forEach((t, i) => { for (let c = 0; c < 4; c++) { const b = document.createElement('button'); b.textContent = `${t.name.slice(0, 3)}:${'ABCD'[c]}`; b.onclick = () => answer(i, c); ans.appendChild(b); } });
+document.getElementById('hide').onclick = e => { e.preventDefault(); document.body.classList.toggle('clean'); };
+
+addEventListener('keydown', e => {
+  if (e.key === ' ' || e.key === 'Enter') e.preventDefault();
+  if (e.key === 'h' || e.key === 'H') { document.body.classList.toggle('clean'); return; }
+  const keys = mod.keys || {};
+  if (Object.prototype.hasOwnProperty.call(keys, e.key)) dispatch({ type: keys[e.key] });
+});
+setInterval(() => dispatch({ type: 'r3k/tick' }), 250);
+
+window.H = { dispatch, answer, go, get rs() { return rs; }, teams, scoreLog, advance(ms) { skew += ms; dispatch({ type: 'r3k/tick' }); draw(); }, draw, publicHost: () => mod.publicHost(rs, ctx()), mod };
+draw();
+log('ready', content ? 'content ok' : 'no content', 'bad', rs.bad);
+</script>
+</body>
+</html>

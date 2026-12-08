@@ -1,0 +1,51 @@
+{
+  "title": "Кино и мемы",
+  "note": "Round r3k. Blocks play in this order. Item with \"spare\": true is kept aside (not played) - swap the flag to replace an item. Years and plots checked 08.12.2026 on the src pages.",
+  "blocks": [
+    {
+      "id": "emoji",
+      "type": "choice",
+      "title": "Фильм по эмодзи",
+      "items": [
+        { "id": "ke1", "emoji": "👦🏠🎄✈️", "options": ["Ёлки", "Один дома", "Гринч", "Полярный экспресс"], "correct": 1, "film": "Один дома", "year": 1990, "lang": "ru", "src": "https://ru.wikipedia.org/wiki/Один_дома" },
+        { "id": "ke2", "emoji": "👹🐴👸🏰", "options": ["Красавица и чудовище", "Конёк-Горбунок", "Шрек", "Рапунцель"], "correct": 2, "film": "Шрек", "year": 2001, "lang": "ru", "src": "https://ru.wikipedia.org/wiki/Шрек_(мультфильм)" },
+        { "id": "ke3", "emoji": "👧🐻🏡", "options": ["Винни-Пух", "Умка", "Три кота", "Маша и Медведь"], "correct": 3, "film": "Маша и Медведь", "year": 2009, "lang": "ru", "src": "https://ru.wikipedia.org/wiki/Маша_и_Медведь" },
+        { "id": "ke4", "emoji": "🐺🏃🐰", "options": ["Ну, погоди!", "Зверополис", "Ледниковый период", "Мадагаскар"], "correct": 0, "film": "Ну, погоди!", "year": 1969, "lang": "ru", "src": "https://ru.wikipedia.org/wiki/Ну,_погоди!" }
+      ]
+    },
+    {
+      "id": "words",
+      "type": "words",
+      "title": "Фильм в трёх словах",
+      "items": [
+        { "id": "kw1", "words": ["Ирония", "Баня", "Ленинград"], "film": "Ирония судьбы, или С лёгким паром!", "year": 1975, "lang": "ru", "src": "https://ru.wikipedia.org/wiki/Ирония_судьбы,_или_С_лёгким_паром!" },
+        { "id": "kw2", "words": ["Детсад", "Доцент", "Шлем"], "film": "Джентльмены удачи", "year": 1971, "lang": "ru", "src": "https://ru.wikipedia.org/wiki/Джентльмены_удачи" },
+        { "id": "kw3", "words": ["Кот", "Пёс", "Почтальон"], "film": "Трое из Простоквашино", "year": 1978, "lang": "ru", "src": "https://ru.wikipedia.org/wiki/Трое_из_Простоквашино" },
+        { "id": "kw4", "words": ["Мачеха", "Падчерица", "Посох"], "film": "Морозко", "year": 1964, "lang": "ru", "src": "https://ru.wikipedia.org/wiki/Морозко_(фильм,_1964)" }
+      ]
+    },
+    {
+      "id": "quote",
+      "type": "quote",
+      "title": "Чья фраза?",
+      "items": [
+        { "id": "kq1", "quote": "Наши люди в булочную на такси не ездят!", "film": "Бриллиантовая рука", "year": 1969, "lang": "ru", "src": "https://ru.wikiquote.org/wiki/Бриллиантовая_рука", "note": "Wikipedia infobox: 1969 (снят в 1968, премьера 1969)" },
+        { "id": "kq2", "quote": "Студентка, комсомолка, спортсменка, наконец, она — просто красавица!", "film": "Кавказская пленница", "year": 1967, "lang": "ru", "src": "https://ru.wikiquote.org/wiki/Кавказская_пленница,_или_Новые_приключения_Шурика" },
+        { "id": "kq3", "quote": "Ух, красота-то какая! Лепота!", "film": "Иван Васильевич меняет профессию", "year": 1973, "lang": "ru", "src": "https://ru.wikiquote.org/wiki/Иван_Васильевич_меняет_профессию" }
+      ]
+    },
+    {
+      "id": "kz",
+      "type": "words",
+      "title": "Қазақ киносы",
+      "titleRu": "Казахское кино",
+      "lang": "kz",
+      "needsOwnerCheck": true,
+      "items": [
+        { "id": "kk1", "words": ["Шейх", "Дубай", "Ауыл"], "ru": ["Шейх", "Дубай", "Аул"], "film": "Келинка Сабина", "filmKz": "Сабина келін", "year": 2014, "lang": "kz", "needsOwnerCheck": true, "src": "https://ru.wikipedia.org/wiki/Келинка_Сабина" },
+        { "id": "kk2", "words": ["Бес аға", "Қарындас", "Күйеу"], "ru": ["Пять братьев", "Сестрёнка", "Жених"], "film": "Брат или брак", "year": 2017, "lang": "kz", "needsOwnerCheck": true, "src": "https://ru.wikipedia.org/wiki/Брат_или_брак" },
+        { "id": "kk3", "words": ["Қонақүй", "Банкрот", "Мұра"], "ru": ["Отель", "Банкрот", "Наследство"], "film": "Бизнес по-казахски", "filmKz": "Қазақша бизнес", "year": 2016, "lang": "kz", "needsOwnerCheck": true, "spare": true, "src": "https://ru.wikipedia.org/wiki/Бизнес_по-казахски" }
+      ]
+    }
+  ]
+}
