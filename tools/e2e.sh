@@ -112,7 +112,8 @@ js "__ng.dispatch({ type: 'phone/in', msg: { mid: 'rn2', from: '$CAP1', team: 't
 "$B" click '[data-round="r2"]' >/dev/null 2>&1
 wait_js "__ng.state.screen === 'round' && __ng.state.roundId === 'r2'" 5 && ok "r2 started" || bad "r2 start"
 key Space
-wait_js "__ng.state.rounds.r2.phase === 'question'" 5 || bad "r2 q1 did not open"
+# question OR reveal: the phones may answer and close it (0.3-1.5 s) between two polls (one poll is ~1 s under load)
+wait_js "['question', 'reveal'].includes(__ng.state.rounds.r2.phase)" 5 || bad "r2 q1 did not open"
 # r2 may open with a practice question (i = -1, not scored); the next one is then i = 0
 I0="$(js "__ng.state.rounds.r2.i")"; I1=$((I0 + 1))
 wait_js "__ng.state.rounds.r2.phase === 'reveal'" 25 && ok "r2 q1 closed: answered $(js "__ng.view().answered.join(',') || Object.keys(__ng.state.rounds.r2.answers).join(',')")" || bad "r2 q1 did not close"
@@ -131,12 +132,14 @@ S1="$(js "JSON.stringify(__ng.scores())")"
 [ "$(js "JSON.stringify(Object.values(__ng.screenScores())) === JSON.stringify(Object.values(__ng.scores()))")" = "true" ] && ok "top bar shows $S1" || bad "top bar after manual points"
 shot r2-reveal
 key Space
-wait_js "__ng.state.rounds.r2.phase === 'question' && __ng.state.rounds.r2.i === $I1" 5 || bad "r2 q2 did not open (i $(js "__ng.state.rounds.r2.i"), expected $I1)"
+wait_js "['question', 'reveal'].includes(__ng.state.rounds.r2.phase) && __ng.state.rounds.r2.i === $I1" 5 || bad "r2 q2 did not open (i $(js "__ng.state.rounds.r2.i"), expected $I1)"
 shot r2-question
 # the score log right before the reload (sim phones answer q2 in 0.3-1.5 s, so q2 may close and add points
 # before or after the reload; what must survive is every entry that existed before it)
-LOG1="$(js "JSON.stringify(__ng.state.scoreLog)")"
-NLOG1="$(js "__ng.state.scoreLog.length")"
+# ONE js call for the count and the log: two separate reads could straddle the moment q2 closes (the
+# count then included the new points, the log did not -> false «differs», 08.12 flake, nothing was lost)
+SNAP="$(js "__ng.state.scoreLog.length + '|' + JSON.stringify(__ng.state.scoreLog)")"
+NLOG1="${SNAP%%|*}"; LOG1="${SNAP#*|}"
 "$B" reload >/dev/null 2>&1
 wait_js "!!window.__ng && !!document.querySelector('[data-act=continue]')" 15 && ok "after reload: «Продолжить игру» offered" || bad "continue offer"
 shot continue
