@@ -243,6 +243,31 @@
       ]
     },
     {
+      "id": "a4",
+      "mode": "auction",
+      "title": "Last Christmas",
+      "artist": "Wham!",
+      "year": 1984,
+      "lang": "en",
+      "yt": "E8gmARGvPlI",
+      "alts": [
+        "T0T9GyM28tg",
+        "IPtNMeBPStc"
+      ],
+      "start": 0.5,
+      "dur": 5,
+      "after": 12,
+      "level": "all",
+      "timingSource": "LRCLIB 6447021 (278 s = this official video 278 s): first vocal «Last Christmas I gave you my heart» 17.41 — the bid window (≤ 5 s from 0.5) is the synth intro only. Alt T0T9GyM28tg offset −0.1 measured 08.12 (corr ≥ 0.85).",
+      "altStarts": {
+        "T0T9GyM28tg": 0.4,
+        "IPtNMeBPStc": 0.6
+      },
+      "altTimingUnverified": [
+        "IPtNMeBPStc"
+      ]
+    },
+    {
       "id": "s1",
       "mode": "singalong",
       "title": "Байқа",
