@@ -100,13 +100,17 @@ shot r2-reveal
 key Space
 wait_js "__ng.state.rounds.r2.phase === 'question' && __ng.state.rounds.r2.i === 1" 5 || bad "r2 q2 did not open"
 shot r2-question
+# the score log right before the reload (sim phones answer q2 in 0.3-1.5 s, so q2 may close and add points
+# before or after the reload; what must survive is every entry that existed before it)
+LOG1="$(js "JSON.stringify(__ng.state.scoreLog)")"
+NLOG1="$(js "__ng.state.scoreLog.length")"
 "$B" reload >/dev/null 2>&1
 wait_js "!!window.__ng && !!document.querySelector('[data-act=continue]')" 15 && ok "after reload: «Продолжить игру» offered" || bad "continue offer"
 shot continue
 key Space
 wait_js "__ng.state && __ng.state.screen === 'round'" 5 || bad "continue did not open the round"
 [ "$(js "__ng.state.rounds.r2.i")" = "1" ] && ok "same question after reload (q2)" || bad "question after reload: $(js "__ng.state.rounds.r2.i")"
-[ "$(js "JSON.stringify(__ng.scores())")" = "$S1" ] && ok "same scores after reload $S1" || bad "scores after reload $(js "JSON.stringify(__ng.scores())") vs $S1"
+[ "$(js "JSON.stringify(__ng.state.scoreLog.slice(0, $NLOG1))")" = "$LOG1" ] && ok "score log kept after reload ($NLOG1 entries; scores now $(js "JSON.stringify(__ng.scores())"))" || bad "score log after reload differs: $(js "JSON.stringify(__ng.state.scoreLog.slice(0, $NLOG1))") vs $LOG1"
 wait_js "__ng.state.rounds.r2.phase === 'reveal'" 25 && ok "r2 q2 closed after reload (phones kept going)" || bad "r2 q2 did not close"
 sleep 0.5
 S2="$(js "JSON.stringify(__ng.scores())")"

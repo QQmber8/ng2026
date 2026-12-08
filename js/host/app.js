@@ -35,7 +35,7 @@ function toast(text, bad = false) {
   d.textContent = text;
   if (bad) d.className = 'bad';
   toastEl.appendChild(d);
-  while (toastEl.children.length > 3) toastEl.firstChild.remove();
+  while (toastEl.children.length > 2) toastEl.firstChild.remove(); // 3 stacked toasts in the bottom-right corner reach the answer D box in r2
   setTimeout(() => d.remove(), 2800);
 }
 let lastErrToast = 0;

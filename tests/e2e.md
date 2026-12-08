@@ -10,7 +10,7 @@ Needs: `python` (static server), `node` with `npm install` done (`tools/sim-phon
 3. Opens `http://localhost:<port>/index.html?room=E2E<random>` at 1920×1080 (localhost, not 127.0.0.1: YouTube refuses embeds on an IP address) → Space (new game) → «Настройка»: at least one broker connected, the bundled font has all Kazakh letters (`document.fonts.check`) → «Команды» → «Демо-команды» (12 «Игрок N», 3 teams) → «Лобби». Checks that no person name is in the published state.
 4. Starts `node tools/sim-phones.mjs --room <room> --phones 3 --auto`; waits until the lobby has 3 captains.
 5. Round 2: Space → question 1 → phones answer → reveal; top-bar numbers = state. Keys in phone mode: `1` → first team +1, Backspace → undo, `2` twice → second team +2; top bar checked again.
-6. Space → question 2 opens → **page reload** → «Продолжить игру» → Space: same question (index 1), same scores; phones keep answering and the question closes.
+6. Space → question 2 opens → **page reload** → «Продолжить игру» → Space: same question (index 1), every score-log entry from before the reload kept (the sim phones answer in 0.3–1.5 s, so q2 may close and add points around the reload); phones keep answering and the question closes.
 7. `S` → scoreboard numbers = state; Esc → back to the round; Esc → lobby.
 8. Round 5 to the end: bets on each topic (waits until all 3 teams bet), questions close when every team answered, final standings, `done`. Final top-bar numbers = state.
 9. `L` → live mode on (badge), `L` off; lobby marks round 5 as played; no console errors.
@@ -26,4 +26,4 @@ Needs: `python` (static server), `node` with `npm install` done (`tools/sim-phon
 - **Teams by hand:** names one per line per generation, `−`/`+` team count (2–4), «Разложить» / «Ещё раз», drag a person or click him and then another team; team names editable in place.
 
 ## Last run
-08.12.2026: `bash tools/e2e.sh` → `E2E PASS` (all checks PASS, 15 screenshots).
+08.12.2026: `bash tools/e2e.sh` → `E2E PASS` (all checks PASS, 15 screenshots). 08.12 ~13:40: the old check «same scores after reload» failed twice in a row because q2 closed before the reload (timing, not a bug); replaced by the score-log check → `E2E PASS`.
