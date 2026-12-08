@@ -232,6 +232,30 @@ p { margin: 0; }
 .seat.is-turn { box-shadow: 0 0 0 4px var(--gold); }
 .seat.is-out { opacity: .45; filter: grayscale(.7); }
 
+/* round 3 «Крокодил»: during a turn the phone is in the player's hands (word, seconds, two buttons) */
+.croc { border-color: var(--c, var(--line)); }
+.croc.is-show { flex: 1; justify-content: space-between; gap: 16px; border-width: 4px; background: color-mix(in srgb, var(--c, #888) 16%, #0C1226); }
+.croc-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.croc-t, .tab-t { font-size: 24px; font-weight: 700; color: var(--mute); white-space: nowrap; }
+.rcd { font-size: 48px; font-weight: 900; color: var(--ink); font-variant-numeric: tabular-nums; }
+.rcd.is-low { color: #FF7B7F; }
+.croc-mid { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 12px; min-height: 120px; }
+/* --n = letters in the longest word: the word fills the width, long words wrap, never overflow */
+.croc-w { margin: 0; text-align: center; font-weight: 900; line-height: 1.05; font-size: min(84px, calc((100vw - 64px) * 1.5 / var(--n, 8))); }
+.croc-w span { display: inline-block; white-space: nowrap; }
+.croc-ru { text-align: center; font-size: 28px; color: var(--mute); }
+.croc-btns { display: flex; flex-direction: column; gap: 12px; }
+.btn-got { min-height: clamp(96px, 15dvh, 132px); font-size: 38px; background: var(--good); border-color: var(--good); color: #fff; }
+.btn-skip { min-height: clamp(72px, 10dvh, 84px); font-size: 26px; }
+.croc-ph { font-size: 24px; font-weight: 700; line-height: 1.7; }
+.croc-ph .chip { vertical-align: middle; margin: 0 4px; }
+/* «Живая картина»: one star button per team, a tap = one more star (cycles 0→3) */
+.btn-star { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 80px; padding-right: 16px; }
+.st-nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st { flex: none; font-size: 38px; letter-spacing: .06em; }
+.st i { font-style: normal; color: rgba(255, 255, 255, .22); }
+.st i.on { color: #FFD84D; text-shadow: 0 1px 3px rgba(0, 0, 0, .6); }
+
 @media (max-width: 370px) {
   body { font-size: 20px; }
   .main { padding: 12px 10px; }

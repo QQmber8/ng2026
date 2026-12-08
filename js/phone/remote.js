@@ -1,22 +1,31 @@
 // Host remote (p.html?r=ROOM&h=KEY): next, music, scoreboard, live mode, points ±1,
-// undo; round 4 («бита») gets its own panel with the questions and the seats.
+// undo; round 4 («бита») gets its own panel with the questions and the seats; round 3
+// «Крокодил» (view 'croc') gets a word screen for the player who shows it (word, timer,
+// «Угадали» / «Пропуск», nothing else), «Живая картина» (view 'tableau') a star row per team.
 // Every press is {kind:'host', key, payload:{action, seq}} where seq = the PublicState
 // seq on screen; after a press all buttons wait for a newer seq (CONTRACT, CHANGES 1).
 import { esc, safeColor, put, teamById } from './dom.js';
 
 const PRESS_WAIT_MS = 4000; // no newer state after 4 s (press changed nothing or got lost): unlock
 const DOUBLE_TAP_MS = 450; // a second tap on the same button this soon is a double tap: ignored (the host answers in ~0.2 s)
+const REOPEN_MS = 3000; // a timer that comes back this much longer than the local one was restarted (round reset)
+const STARS = 3; // r3t: stars per team cycle 0→1→2→3→0 on the host
 
 const PHASE_R1 = { section: 'Раздел', ready: 'Готово к запуску', playing: 'Играет', reveal: 'Ответ', end: 'Раунд окончен' };
 const PHASE_Q = {
   intro: 'Вступление', question: 'Идёт вопрос', reveal: 'Ответ', topic: 'Тема · ставки', done: 'Раунд окончен',
   tbintro: 'Ничья', tbq: 'Вопрос на точность', tbreveal: 'Ответ на точность', final: 'Итоги', empty: 'Нет вопросов',
 };
+const PHASE_CROC = { intro: 'Правила на экране', show: 'Показывают', end: 'Время вышло', final: 'Итоги' };
+const PHASE_TAB = { intro: 'Правила на экране', pose: 'Повторяют картину', freeze: 'Замри! Фото — в семейный чат', score: 'Звёзды командам', final: 'Итоги' };
 const SCREEN = { start: 'Старт', setup: 'Настройка', teams: 'Команды', lobby: 'Лобби', round: 'Раунд', scores: 'Счёт', 'music-check': 'Проверка музыки' };
 
 export function createRemote({ room, hostKey, els, send, getState, info }) {
   let pressing = null; // {seq, at, id}
   let lastTap = { id: null, at: 0 };
+  // round timer (r3c turn, r3t pose): a local deadline from msLeft, so the seconds run
+  // between state updates; the earliest estimate wins (latency only adds)
+  let cd = { seq: -1, key: null, at: null };
 
   function hello() {
     send({ team: null, kind: 'hello', key: hostKey, payload: {} });
@@ -44,9 +53,9 @@ export function createRemote({ room, hostKey, els, send, getState, info }) {
   const chip = (t, extra = '') => `<span class="chip" style="--c:${safeColor(t && t.color)}"><i></i>${esc(t ? t.name : '?')}${extra}</span>`;
 
   // A button: data-a carries the action as JSON; every button locks while a press is in flight.
-  function btn(id, label, action, cls = '', on = false, color = null) {
+  function btn(id, label, action, cls = '', on = false, color = null, off = false) {
     const busy = pressing && pressing.id === id;
-    const dis = !getState() || pressing ? ' disabled' : '';
+    const dis = !getState() || pressing || off ? ' disabled' : '';
     const style = color ? ` style="--c:${safeColor(color)}"` : '';
     return `<button class="btn ${cls}${on ? ' is-on' : ''}${busy ? ' is-busy' : ''}"${style} data-id="${esc(id)}" data-a="${esc(JSON.stringify(action))}"${dis}>${label}</button>`;
   }
@@ -130,6 +139,102 @@ export function createRemote({ room, hostKey, els, send, getState, info }) {
       ${topic}${q}${ans}<div class="chips">${list}</div><p class="mute small">• ответила · ✓ получает очки</p>${awards}</section>`;
   }
 
+  // Seconds left: an empty <b id="rcd"> in the HTML, filled on every tick (the panel HTML
+  // stays the same between seconds, so a tap is never lost to a re-render).
+  function noteDeadline(s) {
+    if (!s || s.seq === cd.seq) return;
+    cd.seq = s.seq;
+    const hr = s.hostRemote;
+    const ms = hr && typeof hr.msLeft === 'number' ? hr.msLeft : null;
+    if (ms == null) {
+      cd = { seq: s.seq, key: null, at: null };
+      return;
+    }
+    const key = `${hr.view}:${hr.turn ?? hr.idx}:${hr.phase}`;
+    const d = Date.now() + Math.max(0, ms);
+    if (key !== cd.key || cd.at == null || d > cd.at + REOPEN_MS) cd = { seq: s.seq, key, at: d };
+    else if (d < cd.at) cd.at = d;
+  }
+  function fillCountdown() {
+    const el = els.main.querySelector('#rcd');
+    if (!el) return;
+    const ms = cd.at == null ? null : Math.max(0, cd.at - Date.now());
+    const t = ms == null ? '' : String(Math.ceil(ms / 1000));
+    if (el.textContent !== t) el.textContent = t;
+    el.classList.toggle('is-low', ms != null && ms <= 10000);
+  }
+  // The croc word: CSS guesses the size from the letter count; wide letters (ш, щ, ж, қ…)
+  // can still overflow, so shrink it once after it appears (words never break inside, see .croc-w span).
+  function fitWord(force) {
+    const w = els.main.querySelector('.croc-w');
+    if (!w || (w.dataset.fit && !force)) return;
+    w.dataset.fit = '1';
+    w.style.fontSize = '';
+    const fs = parseFloat(getComputedStyle(w).fontSize);
+    if (fs && w.scrollWidth > w.clientWidth + 1) w.style.fontSize = `${Math.floor((fs * w.clientWidth) / w.scrollWidth)}px`;
+  }
+  window.addEventListener('resize', () => fitWord(true));
+  const timer = (cls) => `<p class="${cls}"><b id="rcd" class="rcd"></b> сек</p>`;
+
+  function crocHtml(s, hr) {
+    const t = teamById(s, hr.team);
+    const c = safeColor(t && t.color);
+    if (hr.phase === 'show') {
+      // the phone is in the player's hands: word, seconds, two buttons
+      const word = String(hr.word ?? hr.q ?? '');
+      const n = Math.max(4, ...word.split(/\s+/).map((w) => w.length));
+      const ru = hr.hint || hr.ru;
+      const left = Math.max(0, Number(hr.skipsLeft) || 0);
+      return `<section class="panel croc is-show" style="--c:${c}">
+        <div class="croc-top">${chip(t, ` · ${PHASE_CROC.show.toLowerCase()}`)}${timer('croc-t')}</div>
+        <div class="croc-mid"><h2 class="croc-w" style="--n:${n}">${word.split(/\s+/).map((w) => `<span>${esc(w)}</span>`).join(' ')}</h2>${ru ? `<p class="croc-ru">${esc(ru)}</p>` : ''}</div>
+        <div class="croc-btns">${btn('r3cgot', 'Угадали ✓', { type: 'r3c/got' }, 'btn-got')}${btn('r3cskip', left ? `Пропуск · осталось ${left}` : 'Пропусков нет', { type: 'r3c/skip' }, 'btn-skip', false, null, !left)}</div>
+      </section>`;
+    }
+    const turnL = hr.turns ? ` · ход ${esc(hr.turn)} из ${esc(hr.turns)}` : '';
+    const head = `<p class="kick">Крокодил${hr.phase === 'intro' || hr.phase === 'final' ? '' : turnL}</p>`;
+    if (hr.phase === 'ready') {
+      return `<section class="panel croc" style="--c:${c}">${head}<p class="croc-ph">Ход команды ${chip(t)}</p><p class="croc-ph">Жми «Начать»</p><p class="phase">Отдай телефон тому, кто показывает: слово появится после «Начать»</p></section>`;
+    }
+    if (hr.phase === 'end') {
+      const got = Number(hr.got) || 0;
+      const last = hr.turns && hr.turn >= hr.turns;
+      return `<section class="panel croc" style="--c:${c}">${head}<p class="phase">${PHASE_CROC.end}</p><p class="croc-ph">${chip(t)} угадали: ${got}</p>
+        ${got > 0 ? btn('r3cundo', 'Отменить угадали', { type: 'r3c/undo' }, 'btn-ghost') : ''}<p class="mute small">«Дальше» — ${last ? 'итоги' : 'ход следующей команды'}</p></section>`;
+    }
+    const tally = hr.tally && typeof hr.tally === 'object' ? hr.tally : {};
+    if (hr.phase === 'final') {
+      const list = teamsOf(s).map((x) => chip(x, ` · ${Number(tally[x.id]) || 0}`)).join('');
+      return `<section class="panel">${head}<p class="phase">${PHASE_CROC.final}: угаданные слова</p><div class="chips">${list}</div></section>`;
+    }
+    // intro: turns per team (keys ↑ ↓ on the laptop)
+    return `<section class="panel">${head}<p class="phase">${PHASE_CROC.intro}</p>
+      <div class="trow"><span>Ходов на команду</span><span class="tnum">${esc(hr.turnsPerTeam ?? '')}</span>${btn('r3cless', '−', { type: 'r3c/less' }, 'btn-sm')}${btn('r3cmore', '+', { type: 'r3c/more' }, 'btn-sm')}</div></section>`;
+  }
+
+  function tableauHtml(s, hr) {
+    const head = `<p class="kick">Живая картина${hr.idx ? ` · ${esc(hr.idx)} из ${esc(hr.count)}` : ''}</p><p class="phase">${esc(PHASE_TAB[hr.phase] || hr.phase || '')}</p>`;
+    const title = hr.title ? `<h2 class="rq">«${esc(hr.title)}»</h2>${hr.author ? `<p class="mute">${esc(hr.author)}</p>` : ''}` : '';
+    if (hr.phase === 'pose') return `<section class="panel">${head}${title}${timer('tab-t')}</section>`;
+    if (hr.phase === 'score') {
+      const aw = hr.awards && typeof hr.awards === 'object' ? hr.awards : {};
+      const rows = teamsOf(s)
+        .map((t) => {
+          const n = Math.max(0, Math.min(STARS, Number(aw[t.id]) || 0));
+          const st = Array.from({ length: STARS }, (_, k) => `<i${k < n ? ' class="on"' : ''}>★</i>`).join('');
+          return btn(`st${t.id}`, `<span class="st-nm">${esc(t.name)}</span><span class="st">${st}</span>`, { type: 'r3t/award', team: t.id }, 'btn-team btn-star', false, t.color);
+        })
+        .join('');
+      return `<section class="panel">${head}${title}<p class="mute small">Тап по команде — ещё звезда (после трёх — снова ноль). Очки начислятся по «Дальше».</p><div class="awards">${rows}</div></section>`;
+    }
+    if (hr.phase === 'final') {
+      const tally = hr.tally && typeof hr.tally === 'object' ? hr.tally : {};
+      return `<section class="panel">${head}<div class="chips">${teamsOf(s).map((x) => chip(x, ` · ★ ${Number(tally[x.id]) || 0}`)).join('')}</div></section>`;
+    }
+    const more = hr.phase === 'freeze' ? '<p class="mute small">«Дальше» — звёзды командам</p>' : hr.phase === 'intro' && hr.count ? `<p class="mute">Картин: ${esc(hr.count)}</p>` : '';
+    return `<section class="panel">${head}${title}${more}</section>`;
+  }
+
   function roundPanel(s) {
     const hr = s.hostRemote;
     if (!hr || typeof hr !== 'object') {
@@ -138,6 +243,8 @@ export function createRemote({ room, hostKey, els, send, getState, info }) {
     }
     if (hr.view === 'bat') return batHtml(s, hr);
     if (hr.view === 'melody') return melodyHtml(s, hr);
+    if (hr.view === 'croc') return crocHtml(s, hr);
+    if (hr.view === 'tableau') return tableauHtml(s, hr);
     return quizHtml(s, hr);
   }
 
@@ -146,9 +253,14 @@ export function createRemote({ room, hostKey, els, send, getState, info }) {
       return `<div class="wait"><div class="spinner" aria-hidden="true"></div><p class="wait-t">Пульт ведущего: ждём экран…</p><p class="mute">Комната ${esc(room)}. Экран ведущего должен быть открыт.</p></div>`;
     }
     const rid = s.roundId;
-    const isBat = s.hostRemote && s.hostRemote.view === 'bat';
+    const hr = s.hostRemote || {};
+    const isBat = hr.view === 'bat';
     const inRound = !!rid && s.screen === 'round';
-    const nextBtn = rid && !isBat ? btn('next', 'Дальше ▶', { type: `${rid}/next` }, 'btn-gold btn-xl') : '';
+    // croc turn: no «Дальше» (a stray tap must not matter) and, on the round screen, nothing but the word panel
+    const crocShow = hr.view === 'croc' && hr.phase === 'show';
+    if (crocShow && inRound) return roundPanel(s);
+    const nextLabel = hr.view === 'croc' && hr.phase === 'ready' ? 'Начать ▶' : 'Дальше ▶';
+    const nextBtn = rid && !isBat && !crocShow ? btn('next', nextLabel, { type: `${rid}/next` }, 'btn-gold btn-xl') : '';
     const replay = rid === 'r1' ? { type: 'r1/replay' } : { type: 'music/replay' };
     const scoresOn = s.screen === 'scores';
     const scoresAct = scoresOn ? { type: 'screen/go', screen: rid ? 'round' : 'lobby' } : { type: 'screen/go', screen: 'scores' };
@@ -174,9 +286,12 @@ export function createRemote({ room, hostKey, els, send, getState, info }) {
   function render() {
     const s = getState();
     if (pressing && s && s.seq > pressing.seq) pressing = null;
+    noteDeadline(s);
     document.body.style.setProperty('--team', '#F2C14E');
     put(els.barL, `<span class="bar-title">Пульт ведущего</span>${s && s.live ? '<span class="live">живой режим</span>' : ''}`);
     put(els.main, mainHtml(s, info()));
+    fillCountdown();
+    fitWord(false);
     put(els.foot, `<span class="room">комната ${esc(room)}</span>`);
   }
 
