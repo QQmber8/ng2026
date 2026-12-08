@@ -4,6 +4,7 @@ import { initialState, reduce, scores, publicView, hostView } from '../js/core/s
 import { createFakeRound } from './fake-round.mjs';
 
 const KEY = 'hk3m9q2x7a';
+const SECRET = 'sEcR3tVaLuE9xq';
 
 function deepFreeze(o) {
   if (o && typeof o === 'object' && !Object.isFrozen(o)) {
@@ -16,7 +17,7 @@ function deepFreeze(o) {
 function setup() {
   const r2 = createFakeRound('r2');
   const ctx = { now: 1000, rounds: { r2 }, content: { r2: { correct: 1 } } };
-  let s = initialState({ room: 'K7QX2P', hostKey: KEY });
+  let s = initialState({ room: 'K7QX2P', hostKey: KEY, secret: SECRET });
   s = reduce(s, { type: 'people/set', people: [
     { name: 'Тест Один', gen: 'old' }, { name: 'Тест Два', gen: 'young' },
     { name: 'Тест Три', gen: 'kid' }, { name: 'Тест Четыре', gen: 'adult' },
@@ -43,6 +44,8 @@ test('initialState has the contract shape', () => {
   assert.deepEqual(s.rounds, {});
   assert.equal(s.live, false);
   assert.deepEqual(s.devices, {});
+  assert.equal(s.secret, null, 'no secret given');
+  assert.equal(initialState({ room: 'K7QX2P', hostKey: KEY, secret: SECRET }).secret, SECRET);
 });
 
 test('reduce never mutates its input (deep-frozen state, every action kind)', () => {
@@ -62,6 +65,8 @@ test('reduce never mutates its input (deep-frozen state, every action kind)', ()
     { type: 'live/toggle' },
     { type: 'r2/mutate' },
     { type: 'round/reset', id: 'r2' },
+    { type: 'phone/in', msg: { mid: 'p1', from: 'devA', team: 't2', kind: 'ping', payload: {} } },
+    { type: 'game/restart-keep-teams' },
   ];
   for (const a of actions) {
     const snap = JSON.stringify(s);
@@ -101,16 +106,18 @@ test('score/add + score/undo; scores() sums scoreLog', () => {
   assert.equal(reduce(x, { type: 'score/add', team: 't1', pts: NaN }, ctx), x, 'bad pts ignored');
 });
 
-test('publicView has no people, members, hostKey or devices', () => {
+test('publicView has no people, members, hostKey, secret or devices', () => {
   let { s, ctx } = setup();
+  assert.equal(s.secret, SECRET, 'secret kept in host state');
   s = reduce(s, { type: 'phone/in', msg: { mid: 'h1', from: 'devA', team: 't1', kind: 'hello', payload: {} } }, ctx);
   s = reduce(s, { type: 'round/start', id: 'r2' }, ctx);
   const v = publicView(s, ctx);
-  const json = JSON.stringify(v);
-  for (const bad of ['Тест', 'people', 'members', KEY, 'hostKey', 'devices', 'devA']) {
-    assert.ok(!json.includes(bad), `publicView leaks "${bad}"`);
+  const json = JSON.stringify(v) + JSON.stringify(hostView(s, ctx));
+  for (const bad of ['Тест', 'people', 'members', KEY, 'hostKey', 'devices', 'devA', 'secret', SECRET]) {
+    assert.ok(!json.includes(bad), `publicView/hostView leaks "${bad}"`);
   }
-  assert.deepEqual(Object.keys(v).sort(), ['answered', 'hostRemote', 'live', 'phone', 'phones', 'room', 'roundId', 'roundTitle', 'scores', 'scoresHidden', 'screen', 'seq', 'teams'].sort());
+  assert.deepEqual(Object.keys(v).sort(), ['answered', 'ctlSeq', 'hostRemote', 'live', 'phone', 'phones', 'room', 'roundId', 'roundTitle', 'scores', 'scoresHidden', 'screen', 'seq', 'teams'].sort());
+  assert.equal(v.ctlSeq, s.ctlSeq);
   assert.equal(v.scoresHidden, false);
   assert.deepEqual(v.teams, [{ id: 't1', name: 'Мандарины', color: '#FF8F00' }, { id: 't2', name: 'Ёлки', color: '#2E9E4F' }]);
   assert.equal(v.roundTitle, 'Fake round');
@@ -224,7 +231,10 @@ test('host remote is not made stale by phone answers, hellos or ticks', () => {
   s = reduce(s, answer('t1', 1), ctx);
   s = reduce(s, { type: 'phone/in', msg: { mid: 'h9', from: 'devQ', team: 't2', kind: 'hello', payload: {} } }, ctx);
   s = reduce(s, answer('t2', 0), ctx);
+  s = reduce(s, { type: 'phone/in', msg: { mid: 'p9', from: 'devQ', team: 't2', kind: 'ping', payload: {} } }, ctx);
+  s = reduce(s, { type: 'phone/in', msg: { mid: 'p10', from: 'remote1', team: null, kind: 'ping', key: KEY, payload: {} } }, ctx);
   assert.ok(s.seq > seen);
+  assert.equal(publicView(s, ctx).ctlSeq, seen, 'answers, hellos and pings do not raise the published ctlSeq');
   const n = reduce(s, hostMsg({ type: 'r2/next' }, seen), ctx);
   assert.equal(n.rounds.r2.phase, 'reveal');
   assert.deepEqual(scores(n), { t1: 2, t2: 0 });
@@ -277,4 +287,126 @@ test('host page reload mid-question: JSON round-trip gives the same place, score
   const applied = reduce(s, press, ctx);
   const reloaded = JSON.parse(JSON.stringify(applied));
   assert.equal(reduce(reloaded, press, ctx), reloaded);
+});
+
+test('ping: same upsert as hello, marks the device as pinging (beat); a later hello keeps the mark', () => {
+  let { s, ctx } = setup();
+  s = reduce(s, { type: 'phone/in', msg: { mid: 'h1', from: 'devA', team: 't1', kind: 'hello', payload: {} } }, { ...ctx, now: 5 });
+  assert.deepEqual(s.devices.devA, { team: 't1', role: 'cap', lastSeen: 5 }, 'hello alone: no beat mark');
+  const c0 = s.ctlSeq;
+  s = reduce(s, { type: 'phone/in', msg: { mid: 'p1', from: 'devA', team: 't1', kind: 'ping', payload: {} } }, { ...ctx, now: 10005 });
+  assert.deepEqual(s.devices.devA, { team: 't1', role: 'cap', lastSeen: 10005, beat: true });
+  assert.equal(s.ctlSeq, c0, 'ping is not a control action');
+  s = reduce(s, { type: 'phone/in', msg: { mid: 'h2', from: 'devA', team: 't1', kind: 'hello', payload: {} } }, { ...ctx, now: 20005 });
+  assert.deepEqual(s.devices.devA, { team: 't1', role: 'cap', lastSeen: 20005, beat: true });
+  s = reduce(s, { type: 'phone/in', msg: { mid: 'p2', from: 'devR', team: null, kind: 'ping', key: KEY, payload: {} } }, { ...ctx, now: 7 });
+  assert.equal(s.devices.devR.role, 'host');
+  assert.equal(reduce(s, { type: 'phone/in', msg: { mid: 'p3', team: 't1', kind: 'ping', payload: {} } }, ctx), s, 'no device id: ignored');
+});
+
+test('host remote: round action counts only while that round is on screen (not over scores / lobby)', () => {
+  let { s, ctx } = setup();
+  const r4 = createFakeRound('r4');
+  ctx.rounds.r4 = r4;
+  s = reduce(s, { type: 'round/start', id: 'r2' }, ctx);
+  for (const scr of ['scores', 'lobby']) {
+    const t = reduce(s, { type: 'screen/go', screen: scr }, ctx);
+    const n = reduce(t, hostMsg({ type: 'r2/next' }, t.seq), ctx);
+    assert.deepEqual(n.rounds, t.rounds, `remote "next" on ${scr} does nothing to the round`);
+    assert.deepEqual(n.scoreLog, t.scoreLog);
+    assert.equal(n.screen, scr);
+    assert.equal(n.seq, t.seq + 1, 'ignored press is still acknowledged');
+    assert.equal(n.ctlSeq, n.seq);
+    // the shell's own dispatch (keys are gated by the shell to the round screen; ticks run on scores too) is unchanged
+    const k = reduce(t, { type: 'r2/next' }, ctx);
+    assert.equal(k.rounds.r2.phase, 'reveal', `direct ${scr} dispatch still reaches the round`);
+  }
+  // an action of a round that is not the current one is ignored (and acknowledged)
+  const other = reduce(s, hostMsg({ type: 'r4/next' }, s.seq), ctx);
+  assert.deepEqual(other.rounds, s.rounds);
+  assert.equal(other.seq, s.seq + 1);
+  assert.equal(r4.calls.reduce, 0);
+  // on the round screen it works
+  assert.equal(reduce(s, hostMsg({ type: 'r2/next' }, s.seq), ctx).rounds.r2.phase, 'reveal');
+  // global remote actions still work on any screen
+  const sc = reduce(s, { type: 'screen/go', screen: 'scores' }, ctx);
+  assert.deepEqual(scores(reduce(sc, hostMsg({ type: 'score/add', team: 't1', pts: 1 }, sc.seq), ctx)), { t1: 1, t2: 0 });
+});
+
+test('host remote: a fresh press the round ignores is acknowledged (seq+1, ctlSeq); repeat and stale press change nothing', () => {
+  let { s, ctx } = setup();
+  s = reduce(s, { type: 'round/start', id: 'r2' }, ctx);
+  s = reduce(s, answer('t1', 1), ctx);
+  const msg = hostMsg({ type: 'r2/noop' }, s.seq, { mid: 'IGN1' }); // round returns the same state (debounce / wrong phase)
+  const a = reduce(s, msg, ctx);
+  assert.equal(a.seq, s.seq + 1);
+  assert.equal(a.ctlSeq, a.seq);
+  const { seq: _1, ctlSeq: _2, ...restA } = a;
+  const { seq: _3, ctlSeq: _4, ...restS } = s;
+  assert.deepEqual(restA, restS, 'nothing else changes');
+  assert.equal(reduce(a, msg, ctx), a, 'same press delivered twice: no change');
+  const k = reduce(s, { type: 'r2/next' }, ctx); // keyboard first
+  assert.equal(reduce(k, hostMsg({ type: 'r2/noop' }, s.seq), ctx), k, 'stale press: no change');
+  // a no-op global press (undo with nothing manual to undo) is acknowledged too
+  const u = reduce(s, hostMsg({ type: 'score/undo' }, s.seq), ctx);
+  assert.equal(u.seq, s.seq + 1);
+  assert.deepEqual(u.scoreLog, s.scoreLog);
+  // not acknowledged: wrong key, not whitelisted, missing seq
+  assert.equal(reduce(s, hostMsg({ type: 'r2/noop' }, s.seq, { key: 'wrong' }), ctx), s);
+  assert.equal(reduce(s, hostMsg({ type: 'teams/set', teams: [] }, s.seq), ctx), s);
+  assert.equal(reduce(s, hostMsg({ type: 'r2/noop' }), ctx), s);
+});
+
+test('score/undo removes only the last manual entry; round points stay (round undo / reset own them)', () => {
+  let { s, ctx } = setup();
+  s = reduce(s, { type: 'round/start', id: 'r2' }, ctx);
+  s = reduce(s, { type: 'score/add', team: 't1', pts: 1, note: 'вручную' }, ctx);
+  s = reduce(s, { type: 'r2/give', team: 't2', pts: 3 }, ctx);
+  s = reduce(s, { type: 'r2/give', team: 't1', pts: 2 }, ctx);
+  assert.deepEqual(scores(s), { t1: 3, t2: 3 });
+  const u = reduce(s, { type: 'score/undo' }, ctx);
+  assert.deepEqual(u.scoreLog.map((e) => [e.team, e.pts, e.src]), [['t2', 3, 'r2'], ['t1', 2, 'r2']]);
+  assert.deepEqual(scores(u), { t1: 2, t2: 3 });
+  assert.equal(reduce(u, { type: 'score/undo' }, ctx), u, 'no manual entry left: nothing to undo');
+  // a round that takes its points back with compensating entries (r4 Z): totals stay right after a Backspace
+  const z = reduce(reduce(u, { type: 'score/undo' }, ctx), { type: 'r2/give', team: 't1', pts: -2 }, ctx);
+  assert.deepEqual(scores(z), { t1: 0, t2: 3 });
+});
+
+test('game/restart-keep-teams: points and rounds to zero, same room, keys, people, teams, phones; lobby', () => {
+  let { s, ctx } = setup();
+  s = reduce(s, { type: 'phone/in', msg: { mid: 'h1', from: 'devA', team: 't1', kind: 'hello', payload: {} } }, ctx);
+  s = reduce(s, { type: 'round/start', id: 'r2' }, ctx);
+  s = reduce(s, answer('t1', 1), ctx);
+  s = reduce(s, { type: 'r2/next' }, ctx);
+  s = reduce(s, { type: 'score/add', team: 't2', pts: 1 }, ctx);
+  s = reduce(s, { type: 'live/toggle' }, ctx);
+  const r = reduce(s, { type: 'game/restart-keep-teams' }, ctx);
+  assert.deepEqual(r.scoreLog, []);
+  assert.deepEqual(r.rounds, {});
+  assert.equal(r.roundId, null);
+  assert.equal(r.live, false);
+  assert.equal(r.screen, 'lobby');
+  for (const k of ['room', 'hostKey', 'secret', 'people', 'teams', 'devices']) assert.deepEqual(r[k], s[k], k);
+  assert.equal(r.seq, s.seq + 1, 'seq keeps growing (phones drop older states)');
+  assert.equal(r.ctlSeq, r.seq);
+  assert.deepEqual(scores(r), { t1: 0, t2: 0 });
+  assert.equal(reduce(r, { type: 'game/restart-keep-teams' }, ctx), r, 'nothing to clear: no change');
+  // the round starts fresh afterwards
+  const again = reduce(r, { type: 'round/start', id: 'r2' }, ctx);
+  assert.deepEqual(again.rounds.r2.answers, {});
+  // allowed from the host remote
+  const viaRemote = reduce(s, hostMsg({ type: 'game/restart-keep-teams' }, s.seq), ctx);
+  assert.deepEqual(viaRemote.scoreLog, []);
+  assert.equal(viaRemote.screen, 'lobby');
+});
+
+test('old save without secret (JSON) stays usable', () => {
+  let { s, ctx } = setup();
+  s = reduce(s, { type: 'round/start', id: 'r2' }, ctx);
+  const { secret: _drop, ...old } = JSON.parse(JSON.stringify(s));
+  const n = reduce(old, { type: 'r2/next' }, ctx);
+  assert.equal(n.rounds.r2.phase, 'reveal');
+  assert.ok(!('secret' in publicView(n, ctx)));
+  assert.equal(reduce(old, { type: 'game/restart-keep-teams' }, ctx).secret, undefined);
 });

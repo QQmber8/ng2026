@@ -2,7 +2,7 @@
 // Each screen: mount(el, S) builds the DOM once when the screen opens; update(el, S) refreshes the
 // live parts after every state change (never rebuilds inputs the host is typing in).
 // S is the shell API from app.js (state, dispatch, net, toast, ...).
-import { scores } from '../core/state.js';
+import { scores, roundContext } from '../core/state.js';
 import { TEAM_PRESETS, suggestTeamCount, balanceTeams } from '../core/teams.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -44,7 +44,7 @@ function timeText(ts) {
 
 // Two-click confirm on a button: first click arms it (text changes), second click within 4 s runs fn.
 export function armed(btn, text, fn) {
-  if (btn.dataset.armed === '1') { btn.dataset.armed = ''; btn.textContent = btn.dataset.orig; fn(); return; }
+  if (btn.dataset.armed === '1') { btn.dataset.armed = ''; btn.textContent = btn.dataset.orig; btn.classList.remove('warn'); fn(); return; }
   btn.dataset.orig = btn.textContent;
   btn.dataset.armed = '1';
   btn.textContent = text;
@@ -278,9 +278,25 @@ export const teams = {
 };
 
 // ---------------- lobby ----------------
-function captains(st, teamId) {
-  return Object.values(st.devices || {}).filter((d) => d && d.role === 'cap' && d.team === teamId).length;
+// A captain phone that pings (kind 'ping' every ~10 s, `beat:true` in devices) and was not heard for
+// CAP_LOST_MS counts as lost. A device that never pinged (older phone page) stays "on line" as before.
+const CAP_LOST_MS = 20000;
+function captains(st, teamId, now) {
+  let on = 0;
+  let lost = 0;
+  for (const d of Object.values(st.devices || {})) {
+    if (!d || d.role !== 'cap' || d.team !== teamId) continue;
+    if (d.beat && now - (Number(d.lastSeen) || 0) > CAP_LOST_MS) lost++;
+    else on++;
+  }
+  return { on, lost };
 }
+function capHtml(c) {
+  if (c.on) return `<span class="dot ok"></span>капитан на связи${c.on > 1 ? ` (телефонов: ${c.on})` : ''}`;
+  if (c.lost) return '<span class="dot"></span><span class="mute">нет связи с капитаном</span>';
+  return '<span class="dot"></span><span class="mute">ждём капитана</span>';
+}
+const hasProgress = (st) => st.scoreLog.length > 0 || Object.keys(st.rounds || {}).length > 0;
 function roundStatus(S, id) {
   const st = S.state;
   const r = S.rounds[id];
@@ -299,6 +315,7 @@ export const lobby = {
     const u = S.urls();
     el.innerHTML = `<div class="scr">
       <div class="lobby-top"><div><div class="kick">Код комнаты <b style="color:var(--ink);letter-spacing:.1em">${esc(S.state.room)}</b></div><h1>Лобби</h1></div>
+        <button class="btn again" data-act="restart" hidden>Заново с этими командами</button>
         <div class="row" data-conn></div></div>
       <div class="lobby-grid">
         <div class="cols" data-cols></div>
@@ -313,6 +330,11 @@ export const lobby = {
         <button class="btn" data-act="music">Музыка <span class="k">M</span></button>
       </div></div>`;
     const m = el.__m = { sigC: null, sigR: null };
+    // the captain status goes grey with time, not only on a state change: refresh while this screen is open
+    const timer = setInterval(() => {
+      if (!el.isConnected || !S.state) { clearInterval(timer); return; }
+      try { lobby.update(el, S); } catch (e) { console.error('[lobby]', e); }
+    }, 2000);
     el.onclick = (e) => {
       const reset = e.target.closest('[data-reset]');
       if (reset) {
@@ -331,6 +353,7 @@ export const lobby = {
       const a = e.target.closest('[data-act]');
       if (!a) return;
       const act = a.dataset.act;
+      if (act === 'restart') { armed(a, 'Точно? Очки и раунды обнулятся', () => S.dispatch({ type: 'game/restart-keep-teams' })); return; }
       if (act === 'live') S.dispatch({ type: 'live/toggle' });
       else if (act === 'scores') S.go('scores');
       else if (act === 'teams' || act === 'setup') S.go(act);
@@ -343,15 +366,18 @@ export const lobby = {
     const st = S.state;
     el.querySelector('[data-conn]').innerHTML = `${st.live ? '<span class="pill live">ЖИВОЙ РЕЖИМ</span>' : ''}${connHtml(S.net)}`;
     el.querySelector('[data-act="live"]').innerHTML = `Живой режим: <b>${st.live ? 'вкл' : 'выкл'}</b> <span class="k">L</span>`;
+    const restart = el.querySelector('[data-act="restart"]');
+    if (restart) restart.hidden = !hasProgress(st) && restart.dataset.armed !== '1';
     const sc = scores(st);
-    const sigC = JSON.stringify([st.teams, st.devices, sc]);
+    const now = Date.now();
+    const caps = st.teams.map((t) => captains(st, t.id, now));
+    const sigC = JSON.stringify([st.teams, st.people, caps, sc]);
     if (sigC !== m.sigC) {
       m.sigC = sigC;
-      el.querySelector('[data-cols]').innerHTML = st.teams.map((t) => {
-        const caps = captains(st, t.id);
+      el.querySelector('[data-cols]').innerHTML = st.teams.map((t, ti) => {
         const names = t.members.map((pi) => st.people[pi] && st.people[pi].name).filter(Boolean);
         return `<div class="lcol" style="--c:${color(t.color)}"><div class="row" style="justify-content:space-between"><h2>${esc(t.name)}</h2><b style="font-size:calc(var(--u)*56)">${sc[t.id] || 0}</b></div>
-          <div class="cap">${caps ? `<span class="dot ok"></span>капитан на связи${caps > 1 ? ` (телефонов: ${caps})` : ''}` : '<span class="dot"></span><span class="mute">ждём капитана</span>'}</div>
+          <div class="cap">${capHtml(caps[ti])}</div>
           <div class="names">${esc(names.join(', '))}</div></div>`;
       }).join('') || '<div class="panel mute">Команд нет — нажми «Команды».</div>';
     }
@@ -376,8 +402,76 @@ export const lobby = {
   },
 };
 
+// ---------------- key hints (bottom strip of the round screen) ----------------
+// Round keys: a round may export `keyHints` (string[] or (rs, ctx) => string[], items 'X — выбыл');
+// otherwise this fallback map. Shell keys follow; a key the round already names is not repeated.
+const ROUND_HINTS = {
+  r1: () => ['Пробел — дальше', '1–4 — очко команде', 'R — ещё раз', 'X — запасная песня'],
+  r2: (rs, c) => ['Пробел — дальше', ...(c.live ? ['1–4 — очко команде'] : []), 'X — запасной вопрос'],
+  r3c: () => ['Пробел — дальше', 'Enter — угадали', 'X — пропуск', 'Z — отменить «угадали»'],
+  r3t: () => ['Пробел — дальше', '1–4 — звёзды'],
+  r4: () => ['Пробел — дальше', 'X — выбыл', 'Z — вернуть'],
+  r5: (rs, c) => ['Пробел — дальше', ...(c.live ? ['1–4 — очко команде'] : [])],
+};
+const MUSIC_ROUNDS = new Set(['r1', 'r2']); // P / R only where music plays
+const KH_STORE = 'ng26.keyhints';
+let khBound = false;
+function bindKeyHints() {
+  if (khBound) return;
+  khBound = true;
+  try { if (localStorage.getItem(KH_STORE) === 'off') document.body.classList.add('kh-off'); } catch { /* ignore */ }
+  // H (Р on the Russian layout: same physical key) hides / shows the strip; only on the round screen
+  document.addEventListener('keydown', (e) => {
+    if (e.code !== 'KeyH' || e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
+    const t = e.target;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ''))) return;
+    if (!document.body.classList.contains('is-round')) return;
+    const off = document.body.classList.toggle('kh-off');
+    try { localStorage.setItem(KH_STORE, off ? 'off' : 'on'); } catch { /* ignore */ }
+    window.dispatchEvent(new Event('resize')); // the stage got taller / shorter
+  });
+}
+export function keyHints(S) {
+  const st = S.state;
+  const id = st.roundId;
+  const r = S.rounds[id];
+  const rs = st.rounds ? st.rounds[id] : undefined;
+  const c = roundContext(st, { now: Date.now() });
+  let own = null;
+  try {
+    const k = r && r.keyHints;
+    own = typeof k === 'function' ? k(rs, c) : k;
+  } catch (e) { console.error('[keyHints]', e); }
+  if (!Array.isArray(own)) own = ROUND_HINTS[id] ? ROUND_HINTS[id](rs, c) : ['Пробел — дальше'];
+  const shell = [...(MUSIC_ROUNDS.has(id) ? ['P — пауза', 'R — повтор'] : []), 'S — счёт', 'Esc — лобби', 'H — скрыть'];
+  const keyOf = (h) => String(h).split(' — ')[0].trim();
+  const named = new Set(own.map(keyOf));
+  return own.concat(shell.filter((h) => !named.has(keyOf(h)))).filter((h) => typeof h === 'string' && h);
+}
+function renderKeyHints(topEl, S) {
+  bindKeyHints();
+  const game = topEl.parentElement;
+  if (!game) return;
+  let kh = game.querySelector(':scope > .keyhints');
+  if (!kh) {
+    kh = document.createElement('footer');
+    kh.className = 'keyhints';
+    kh.setAttribute('aria-hidden', 'true');
+    game.appendChild(kh);
+  }
+  const items = keyHints(S);
+  const sig = JSON.stringify(items);
+  if (kh.__sig === sig) return;
+  kh.__sig = sig;
+  kh.innerHTML = items.map((h) => {
+    const i = h.indexOf(' — ');
+    return i > 0 ? `<span><b>${esc(h.slice(0, i))}</b> ${esc(h.slice(i + 3))}</span>` : `<span>${esc(h)}</span>`;
+  }).join('<i>·</i>');
+}
+
 // ---------------- round top bar ----------------
 export function renderTopbar(el, S) {
+  try { renderKeyHints(el, S); } catch (e) { console.error('[keyhints]', e); }
   const st = S.state;
   const r = S.rounds[st.roundId];
   const sc = scores(st);

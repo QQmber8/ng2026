@@ -5,7 +5,9 @@ const SCREENS = ['start', 'setup', 'teams', 'lobby', 'round', 'scores', 'music-c
 // 'remote/ack': no-op control action. The host shell sends it for host-remote presses it handles
 // itself (music/pause, music/replay): it bumps seq/ctlSeq so the remote unlocks and a stale or
 // repeated press is dropped by the same ctlSeq rule.
-const HOST_GLOBAL_ACTIONS = new Set(['screen/go', 'score/add', 'score/undo', 'live/toggle', 'remote/ack']);
+// 'game/restart-keep-teams': back to the lobby with the same people, teams and phones; all points and
+// round states are dropped (rehearsal -> real game).
+const HOST_GLOBAL_ACTIONS = new Set(['screen/go', 'score/add', 'score/undo', 'live/toggle', 'remote/ack', 'game/restart-keep-teams']);
 const PHONE_KINDS = new Set(['answer', 'bet', 'order', 'number']);
 
 function finalRevealPending(state) {
@@ -13,9 +15,11 @@ function finalRevealPending(state) {
   return state.roundId === 'r5' && state.screen === 'round' && !!rs && rs.phase === 'final' && (rs.shown || 0) < (state.teams || []).length;
 }
 
-export function initialState({ room, hostKey }) {
+// `secret` (string): kept in the host state only (save file / localStorage), never in publicView/hostView.
+// Old saves have no `secret`; they stay valid (the shell adds one on load).
+export function initialState({ room, hostKey, secret }) {
   return {
-    v: 1, seq: 0, ctlSeq: 0, room, hostKey,
+    v: 1, seq: 0, ctlSeq: 0, room, hostKey, secret: typeof secret === 'string' ? secret : null,
     screen: 'start',
     people: [],
     teams: [],
@@ -79,6 +83,13 @@ function hostActionAllowed(type, ctx) {
   return !type.endsWith('/phone') && !type.endsWith('/tick');
 }
 
+// A host-remote round action counts only while that round is on the TV (not over the scoreboard or
+// the lobby, where the host cannot see what it does).
+function remoteActionLive(state, type) {
+  if (HOST_GLOBAL_ACTIONS.has(type)) return true;
+  return state.screen === 'round' && !!state.roundId && roundIdOf(type) === state.roundId;
+}
+
 function applyRound(state, id, action, ctx, seq) {
   const round = ctx && ctx.rounds ? ctx.rounds[id] : undefined;
   const rs = state.rounds ? state.rounds[id] : undefined;
@@ -104,11 +115,16 @@ function applyPhoneIn(state, msg, ctx, seq) {
   if (!msg || typeof msg !== 'object' || typeof msg.kind !== 'string') return null;
   const now = ctx && typeof ctx.now === 'number' ? ctx.now : 0;
 
-  if (msg.kind === 'hello') {
+  // 'ping' = a cheap periodic hello (every ~10 s): same upsert; `beat:true` marks a device that pings,
+  // so the lobby may grey it out when it goes quiet (a device that never pinged stays "on line").
+  if (msg.kind === 'hello' || msg.kind === 'ping') {
     if (typeof msg.from !== 'string' || !msg.from) return null;
     const role = msg.key != null && msg.key === state.hostKey ? 'host' : 'cap';
     const team = hasTeam(state, msg.team) ? msg.team : null;
-    return { next: { ...state, devices: { ...state.devices, [msg.from]: { team, role, lastSeen: now } } }, control: false };
+    const prev = state.devices ? state.devices[msg.from] : null;
+    const dev = { team, role, lastSeen: now };
+    if (msg.kind === 'ping' || (prev && prev.beat)) dev.beat = true;
+    return { next: { ...state, devices: { ...state.devices, [msg.from]: dev } }, control: false };
   }
 
   if (msg.kind === 'host') {
@@ -116,10 +132,13 @@ function applyPhoneIn(state, msg, ctx, seq) {
     const p = msg.payload;
     const inner = p && p.action;
     if (!inner || typeof inner.type !== 'string' || !hostActionAllowed(inner.type, ctx)) return null;
-    // Stale press: the remote saw a state older than the last control action.
-    if (typeof p.seq !== 'number' || p.seq < (state.ctlSeq || 0)) return null;
-    const r = step(state, inner, ctx, seq);
-    return r ? { next: r.next, control: true } : null;
+    // Stale press (or the same press delivered twice): the remote saw a state older than the last
+    // control action. Dropped with no change.
+    if (!Number.isFinite(p.seq) || p.seq < (state.ctlSeq || 0)) return null;
+    const r = remoteActionLive(state, inner.type) ? step(state, inner, ctx, seq) : null;
+    // A fresh press that changed nothing (round debounce, wrong phase, round not on screen) is still
+    // acknowledged: seq and ctlSeq go up, so the remote unlocks at once and a repeat of it is stale.
+    return { next: r ? r.next : { ...state }, control: true };
   }
 
   if (PHONE_KINDS.has(msg.kind)) {
@@ -184,8 +203,20 @@ function step(state, action, ctx, seq) {
         next = { ...state, scoreLog: state.scoreLog.concat([entry]) };
       }
       break;
-    case 'score/undo':
-      if (state.scoreLog.length) next = { ...state, scoreLog: state.scoreLog.slice(0, -1) };
+    case 'score/undo': {
+      // Only manual points (src 'host'). Round points are taken back by the round itself (its own undo
+      // or toggle keys) or by round/reset, so the two undos can never remove the same entry and a
+      // round's own totals always match the game total.
+      let i = state.scoreLog.length - 1;
+      while (i >= 0 && state.scoreLog[i].src !== 'host') i--;
+      if (i >= 0) next = { ...state, scoreLog: state.scoreLog.slice(0, i).concat(state.scoreLog.slice(i + 1)) };
+      break;
+    }
+    case 'game/restart-keep-teams':
+      // Rehearsal -> real game: same room, keys, people, teams and phones; points and rounds from zero.
+      if (state.scoreLog.length || Object.keys(state.rounds || {}).length || state.roundId != null || state.live || state.screen !== 'lobby') {
+        next = { ...state, scoreLog: [], rounds: {}, roundId: null, live: false, screen: 'lobby' };
+      }
       break;
     case 'live/toggle':
       next = { ...state, live: !state.live };
@@ -254,6 +285,9 @@ export function publicView(state, ctx) {
   }
   return {
     seq: state.seq,
+    // seq of the last control action: the host remote knows its press was handled (or overtaken) when
+    // ctlSeq > the seq it pressed on; phone hellos, pings and answers do not raise it
+    ctlSeq: state.ctlSeq || 0,
     room: state.room,
     screen: state.screen,
     live: !!state.live,

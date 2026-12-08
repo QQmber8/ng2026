@@ -3,7 +3,7 @@
 // every outside call is wrapped, errors are logged and shown as a small toast.
 import { initialState, reduce, publicView, roundContext } from '../core/state.js';
 import * as store from '../core/store.js';
-import { createLink } from '../core/net.js';
+import { createLink, makeSecret, verifyIn } from '../core/net.js';
 import { randomId, roomCode } from '../core/ids.js';
 import { ROUND_MAP, ROUND_ERRORS } from '../rounds/index.js';
 import * as screens from './screens.js';
@@ -88,6 +88,10 @@ function savedAt(room) { try { return Number(localStorage.getItem(SAVED_AT + roo
 const saved = urlRoom ? store.load(urlRoom) : store.load();
 
 let state = null; // null = start screen, no game chosen yet
+// Per-game signing secret (never published; reaches phones only inside the QR link #k=…) and
+// the boot stamp of this page's game start: phones take a newer boot even with a lower seq.
+let gameSecret = null;
+let bootAt = 0;
 const boot = { saved, savedAt: saved ? savedAt(saved.room) : 0, contentErrors, ignoreErrors: false };
 let net = { connected: 0, total: 3, seen: false, brokers: [] };
 let link = null;
@@ -108,7 +112,9 @@ function scoresNow() {
 
 let warnedSave = false;
 function persist() {
-  if (store.save(state)) {
+  if (!state) return;
+  const keep = state.secret === gameSecret && state.boot === bootAt ? state : { ...state, secret: gameSecret, boot: bootAt };
+  if (store.save(keep)) {
     try { localStorage.setItem(SAVED_AT + state.room, String(now())); } catch { /* ignore */ }
   } else if (!warnedSave) {
     warnedSave = true;
@@ -117,7 +123,7 @@ function persist() {
 }
 function publish() {
   if (!link) return;
-  try { link.publishState(publicView(state, ctx())); } catch (e) { reportError('отправка на телефоны', e); }
+  try { link.publishState({ ...publicView(state, ctx()), boot: bootAt }); } catch (e) { reportError('отправка на телефоны', e); }
 }
 
 function dispatch(action) {
@@ -128,11 +134,31 @@ function dispatch(action) {
   // remember where the scoreboard / music check was opened from (keyboard or host remote alike)
   const overlay = (x) => x === 'scores' || x === 'music-check';
   if (next.screen !== state.screen && overlay(next.screen) && !overlay(state.screen)) prevScreen = state.screen;
+  const from = state.screen;
   state = next;
+  if (next.screen !== from) musicOnScreen(from, next.screen);
   persist();
   publish();
   scheduleRender();
   return true;
+}
+
+// Leaving the round: the scoreboard pauses the clip (and resumes it on the way back), any
+// other screen (lobby, setup, teams, music check) stops it.
+let boardPaused = false;
+function musicOnScreen(from, to) {
+  try {
+    if (from === 'round' && to === 'scores') {
+      boardPaused = !!music.isPlaying();
+      music.pause();
+    } else if (from === 'scores' && to === 'round') {
+      if (boardPaused) music.resume();
+      boardPaused = false;
+    } else if (from === 'round' || from === 'scores') {
+      boardPaused = false;
+      music.stop();
+    }
+  } catch (e) { reportError('музыка', e); }
 }
 
 // ---------- network ----------
@@ -148,14 +174,15 @@ if (bc) {
     }
   };
 }
+let linkSecret = null;
 function connect() {
-  if (link && linkRoom === state.room) { publish(); return; }
+  if (link && linkRoom === state.room && linkSecret === gameSecret) { publish(); return; }
   if (link) { try { link.close(); } catch { /* ignore */ } }
   link = null;
   net = { connected: 0, total: 3, seen: false, brokers: [] };
   try {
     link = createLink({
-      room: state.room, role: 'host', deviceId: `host-${tabId}`,
+      room: state.room, role: 'host', deviceId: `host-${tabId}`, secret: gameSecret,
       // ?net=off: no brokers at all — rehearse the "phones not connected" / live-mode path
       ...(P.get('net') === 'off' ? { brokers: [] } : {}),
       onIn: onPhoneIn,
@@ -171,6 +198,7 @@ function connect() {
     reportError('связь', e);
   }
   linkRoom = state.room;
+  linkSecret = gameSecret;
   if (bc) bc.postMessage({ type: 'claim', room: state.room, tab: tabId });
   publish();
 }
@@ -179,8 +207,16 @@ function connect() {
 // They are acknowledged with a no-op control action (remote/ack in state.js): that bumps seq so the
 // remote unlocks at once, and the same ctlSeq check drops a stale or repeated press.
 const REMOTE_MUSIC = { 'music/pause': ['togglePause', 'Пульт: музыка пауза / дальше'], 'music/replay': ['replay', 'Пульт: музыка повтор'] };
-function onPhoneIn(msg) {
-  const a = msg && msg.kind === 'host' && msg.payload && msg.payload.action;
+// Every phone message is already signed with the game secret (net.js). A host-remote message
+// must also prove the host key (hk, net.js verifyIn); only then it reaches the reducer with
+// `key: state.hostKey` filled in — the reducer interface stays as it was.
+async function onPhoneIn(raw) {
+  if (!state) return;
+  const room = state.room;
+  let msg = null;
+  try { msg = await verifyIn(raw, state.hostKey); } catch (e) { reportError('проверка пульта', e); }
+  if (!msg || !state || state.room !== room) return;
+  const a = msg.kind === 'host' && msg.payload && msg.payload.action;
   if (!a || typeof a.type !== 'string' || !a.type.startsWith('music/')) { dispatch({ type: 'phone/in', msg }); return; }
   if (!state || msg.key == null || msg.key !== state.hostKey) return;
   const acked = dispatch({ type: 'phone/in', msg: { ...msg, payload: { ...msg.payload, action: { type: 'remote/ack' } } } });
@@ -190,7 +226,9 @@ function onPhoneIn(msg) {
 
 // ---------- start / load ----------
 function begin(s) {
-  state = s;
+  gameSecret = typeof s.secret === 'string' && s.secret.length >= 16 ? s.secret : makeSecret();
+  bootAt = Math.max(Date.now(), (Number(s.boot) || 0) + 1); // newer than any boot this game had, whatever the clock
+  state = { ...s, secret: gameSecret, boot: bootAt };
   if (state.screen === 'start' || state.screen === 'music-check') {
     state = reduce(state, { type: 'screen/go', screen: state.teams.length ? 'lobby' : 'setup' }, ctx());
   }
@@ -203,10 +241,15 @@ function begin(s) {
   try { history.replaceState(null, '', `?room=${encodeURIComponent(state.room)}${P.get('net') === 'off' ? '&net=off' : ''}`); } catch { /* file:// etc. */ }
   remount();
 }
-function continueSaved() { if (boot.saved) begin(boot.saved); }
+// re-read the save at click time: another tab may have played on since this page loaded
+function continueSaved() {
+  if (!boot.saved) return;
+  const s = store.load(boot.saved.room) || boot.saved;
+  begin(s);
+}
 function startNew() {
   const room = urlRoom && !store.load(urlRoom) ? urlRoom : roomCode();
-  const s = initialState({ room, hostKey: randomId(10) });
+  const s = initialState({ room, hostKey: randomId(10), secret: makeSecret() });
   begin(reduce(s, { type: 'screen/go', screen: 'setup' }, ctx()));
 }
 async function importCopy(file) {
@@ -214,7 +257,7 @@ async function importCopy(file) {
     const s = await store.importFile(file);
     const ok = window.confirm(`Загрузить игру ${s.room} из файла? Текущее состояние на экране заменится (оно останется в браузере под своим кодом).`);
     if (!ok) return;
-    persist();
+    if (state) persist();
     begin(s);
     toast(`Загружено: игра ${s.room}`);
   } catch (e) {
@@ -222,14 +265,15 @@ async function importCopy(file) {
   }
 }
 
+// Captain: p.html?r=ROOM#k=SECRET; remote: p.html?r=ROOM#k=SECRET&h=HOSTKEY. The fragment
+// never goes to a server or a broker; phones keep it to sign and check messages.
 function urls() {
-  const cap = new URL('p.html', location.href);
-  cap.search = '';
-  cap.hash = '';
-  cap.searchParams.set('r', state.room);
-  const host = new URL(cap.href);
-  host.searchParams.set('h', state.hostKey);
-  return { cap: cap.href, host: host.href };
+  const base = new URL('p.html', location.href);
+  base.search = '';
+  base.hash = '';
+  base.searchParams.set('r', state.room);
+  const k = `k=${encodeURIComponent(gameSecret || '')}`;
+  return { cap: `${base.href}#${k}`, host: `${base.href}#${k}&h=${encodeURIComponent(state.hostKey)}` };
 }
 
 // ---------- screen navigation ----------
@@ -418,7 +462,7 @@ function onKey(e) {
   switch (code) {
     case 'Backspace':
       if (scr === 'round' || scr === 'lobby' || scr === 'scores') {
-        const last = state.scoreLog[state.scoreLog.length - 1];
+        const last = [...state.scoreLog].reverse().find((e) => e.src === 'host'); // score/undo removes only manual points
         if (last && dispatch({ type: 'score/undo' })) {
           const t = state.teams.find((x) => x.id === last.team);
           toast(`Отменено: ${t ? t.name : last.team} ${last.pts > 0 ? '+' : '−'}${Math.abs(last.pts)}`);
@@ -473,6 +517,8 @@ window.__ng = {
   get state() { return state; },
   get net() { return net; },
   get music() { return music; }, // e2e: isPlaying(), currentTime(), usedId, lastError
+  get secret() { return gameSecret; }, // e2e / sims: the game secret (local page only)
+  get boot() { return bootAt; },
   scores: () => (state ? scoresNow() : null),
   view: () => (state ? publicView(state, ctx()) : null),
   // on-screen check for e2e: numbers in the top bar / scoreboard vs state

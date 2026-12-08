@@ -2,7 +2,8 @@
 // Tiny fake host for testing p.html: publishes PublicState scenes over the real
 // brokers and logs every message from the phones (captains and host remote).
 //
-//   node tools/sim-host.mjs --room T123 [--key K] [--teams 4] [--generic] [--scene lobby] [--ctl FILE]
+//   node tools/sim-host.mjs --room T123 [--key K] [--secret S] [--teams 4] [--generic] [--scene lobby] [--ctl FILE]
+// Without --secret a new one is made; the captain / remote links with #k=… are printed at start.
 //
 // Scenes: lobby choice reveal bet order number good bad melody bat-setup bat scores
 // Commands (stdin, or lines appended to --ctl FILE): scene NAME | next | live | pub | quit
@@ -14,13 +15,14 @@ import { parseArgs } from 'node:util';
 import { createInterface } from 'node:readline';
 import { existsSync, readFileSync } from 'node:fs';
 import mqtt from 'mqtt';
-import { createLink } from '../js/core/net.js';
+import { createLink, makeSecret, verifyIn } from '../js/core/net.js';
 import { TEAM_PRESETS } from '../js/core/teams.js';
 
 const { values: opt } = parseArgs({
   options: {
     room: { type: 'string' },
     key: { type: 'string', default: 'testkey123' },
+    secret: { type: 'string' },
     teams: { type: 'string', default: '4' },
     generic: { type: 'boolean', default: false }, // no per-team `phones`, only the generic `phone`
     scene: { type: 'string', default: 'lobby' },
@@ -28,9 +30,11 @@ const { values: opt } = parseArgs({
   },
 });
 if (!opt.room) {
-  console.error('usage: node tools/sim-host.mjs --room X [--key K] [--teams 4] [--generic] [--scene lobby] [--ctl FILE]');
+  console.error('usage: node tools/sim-host.mjs --room X [--key K] [--secret S] [--teams 4] [--generic] [--scene lobby] [--ctl FILE]');
   process.exit(2);
 }
+const secret = opt.secret || makeSecret();
+const BOOT = Date.now(); // every start of this tool is a newer host boot: phones take its states even with a lower seq
 
 const say = (...a) => console.log(new Date().toISOString().slice(11, 23), ...a);
 const teams = TEAM_PRESETS.slice(0, Math.max(2, Math.min(4, parseInt(opt.teams, 10) || 4))).map((t, i) => ({ id: `t${i + 1}`, ...t }));
@@ -143,7 +147,7 @@ function publicState() {
   const phones = {};
   for (const t of teams) phones[t.id] = phoneFor(t.id);
   return {
-    seq: g.seq, room: opt.room, screen, live: g.live,
+    seq: g.seq, boot: BOOT, room: opt.room, screen, live: g.live,
     teams: teams.map(({ id, name, color }) => ({ id, name, color })),
     scores: scores(), roundId, roundTitle,
     phone: inRound ? phoneFor(null) : null,
@@ -169,10 +173,14 @@ function nextScene() {
 function applyHost(a) {
   const t = a.type;
   if (t === 'score/add' && teams.some((x) => x.id === a.team) && Number.isFinite(a.pts)) {
-    g.scoreLog.push({ team: a.team, pts: a.pts });
+    g.scoreLog.push({ team: a.team, pts: a.pts, src: 'host' });
     return true;
   }
-  if (t === 'score/undo') return g.scoreLog.pop() !== undefined;
+  if (t === 'score/undo') {
+    // like state.js since 08.12: only the last manual entry (src 'host') is removed
+    for (let k = g.scoreLog.length - 1; k >= 0; k--) if (g.scoreLog[k].src === 'host') return g.scoreLog.splice(k, 1).length > 0;
+    return false;
+  }
   if (t === 'live/toggle') {
     g.live = !g.live;
     return true;
@@ -242,13 +250,16 @@ function applyHost(a) {
 
 const accepted = { answers: 0, ignored: 0, host: 0, stale: 0 };
 
-function onIn(m) {
-  const tag = `mid ${m.mid} from ${m.from}`;
-  if (m.kind === 'hello') return say(`IN hello team=${m.team} ${m.key ? (m.key === opt.key ? 'key=OK' : 'key=WRONG') : ''} ${tag}`);
+// same check as the host shell: the remote proves the key with hk (net.js verifyIn)
+async function onIn(raw) {
+  const m = await verifyIn(raw, opt.key);
+  const tag = `mid ${raw.mid} from ${raw.from}`;
+  if (!m) return say(`IN host NO VALID HK (dropped) ${JSON.stringify((raw.payload || {}).action || {})} ${tag}`);
+  if (m.kind === 'hello') return say(`IN hello team=${m.team} ${raw.hk ? (m.key === opt.key ? 'hk=OK' : 'hk=WRONG') : ''} ${tag}`);
+  if (m.kind === 'ping') return say(`IN ping team=${m.team} ${tag}`);
   if (m.kind === 'host') {
     const p = m.payload || {};
     const a = p.action || {};
-    if (m.key !== opt.key) return say(`IN host WRONG KEY ${JSON.stringify(a)} ${tag}`);
     if (typeof p.seq !== 'number' || p.seq < g.ctlSeq) {
       accepted.stale++;
       return say(`IN host STALE ${JSON.stringify(a)} seen seq ${p.seq} < ctlSeq ${g.ctlSeq} ${tag}`);
@@ -314,14 +325,15 @@ function command(line) {
 }
 
 link = createLink({
-  room: opt.room, role: 'host', deviceId: 'sim-host', mqttLib: mqtt,
+  room: opt.room, role: 'host', deviceId: 'sim-host', secret, mqttLib: mqtt,
   onIn,
   onStatus: ({ connected, total }) => say(`brokers ${connected}/${total}`),
 });
 setScene(opt.scene);
 publish('start');
 say(`room ${opt.room} key ${opt.key} teams ${teams.map((t) => t.id).join(',')} ${opt.generic ? 'generic phone only' : 'per-team phones'}`);
-say(`captain: p.html?r=${opt.room}   remote: p.html?r=${opt.room}&h=${opt.key}`);
+say(`secret ${secret}`);
+say(`captain: p.html?r=${opt.room}#k=${secret}   remote: p.html?r=${opt.room}#k=${secret}&h=${opt.key}`);
 
 createInterface({ input: process.stdin }).on('line', command);
 if (opt.ctl) {

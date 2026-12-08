@@ -9,6 +9,16 @@
 <meta name="robots" content="noindex">
 <title>Новогодняя игра</title>
 <link rel="stylesheet" href="css/phone.css">
+<script>
+  // Old browser (no ES modules, or a syntax the app needs) or a blocked script: the module
+  // never starts and the page would say «Загружаем игру…» forever. After 10 s say it plainly.
+  // Plain ES5 on purpose. js/phone/app.js sets window.__ngStarted as its first step.
+  setTimeout(function () {
+    if (window.__ngStarted) return;
+    var app = document.getElementById('app');
+    if (app) app.innerHTML = '<div class="fatal"><p>Этот телефон не тянет игру — откройте на другом телефоне или отвечайте вслух</p></div>';
+  }, 10000);
+</script>
 <script src="vendor/mqtt.min.js"></script>
 <script type="module" src="js/phone/app.js"></script>
 </head>
@@ -17,7 +27,8 @@
   <div class="wait"><div class="spinner" aria-hidden="true"></div><p class="wait-t">Загружаем игру…</p></div>
 </div>
 <script nomodule>
-  document.getElementById('app').innerHTML = '<div class="wait"><p class="wait-t">Этот браузер устарел — отвечайте вслух ведущему</p></div>';
+  document.getElementById('app').innerHTML = '<div class="fatal"><p>Этот телефон не тянет игру — откройте на другом телефоне или отвечайте вслух</p></div>';
+  window.__ngStarted = true;
 </script>
 </body>
 </html>

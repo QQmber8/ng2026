@@ -38,7 +38,8 @@ cleanup() {
   "$B" stop >/dev/null 2>&1
   if [ -n "$SERVER_PID" ]; then
     kill "$SERVER_PID" 2>/dev/null
-    for p in $(netstat -ano 2>/dev/null | grep "127.0.0.1:$PORT .*LISTENING" | awk '{print $NF}' | sort -u); do taskkill //PID "$p" //F >/dev/null 2>&1; done
+    # netstat lines end in CR on Windows: strip it, or taskkill gets "9052<CR>" and the server survives
+    for p in $(netstat -ano 2>/dev/null | tr -d '\r' | grep "127.0.0.1:$PORT .*LISTENING" | awk '{print $NF}' | sort -u); do taskkill //PID "$p" //F >/dev/null 2>&1; done
   fi
 }
 trap cleanup EXIT
@@ -62,6 +63,7 @@ key Space
 wait_js "__ng.state && __ng.state.screen === 'setup'" 5 && ok "new game -> setup" || bad "setup screen"
 wait_js "__ng.net.connected >= 1" 15 && ok "brokers: $(js "__ng.net.connected + '/' + __ng.net.total")" || bad "no broker connected"
 shot setup
+[ "$(js "(() => { const t = document.querySelector('.urlline'); return !!t && t.textContent.includes('#k=' + __ng.secret); })()")" = "true" ] && ok "captain link on screen has #k=secret" || bad "captain link: $(js "(document.querySelector('.urlline') || {}).textContent")"
 js "document.fonts.check('40px \"NG Montserrat\"', 'әғқңөұүһі')" | grep -q true && ok "font loaded for Kazakh letters" || bad "font check"
 "$B" click '[data-act="teams"]' >/dev/null 2>&1
 "$B" click '[data-act="demo"]' >/dev/null 2>&1
@@ -70,9 +72,13 @@ shot teams
 "$B" click '[data-act="lobby"]' >/dev/null 2>&1
 wait_js "__ng.state.screen === 'lobby'" 5 || bad "lobby"
 [ "$(js "JSON.stringify(__ng.view()).includes('Игрок')")" = "false" ] && ok "no names in the published state" || bad "names leak into publicView"
+# the game secret signs all traffic: it is in the QR link (#k=), never in what goes to the brokers
+SECRET="$(js "__ng.state.secret || __ng.secret")"
+[ "${#SECRET}" -ge 16 ] && ok "game secret present (${#SECRET} chars)" || bad "no game secret: '$SECRET'"
+[ "$(js "(() => { const v = JSON.stringify(__ng.view()); return !v.includes(__ng.secret) && !v.includes(__ng.state.hostKey); })()")" = "true" ] && ok "secret and host key not in the published state" || bad "secret or host key in publicView"
 
 # ---- 2. phones
-(cd "$REPO" && exec node tools/sim-phones.mjs --room "$ROOM" --phones 3 --auto >"$WORK/sim.log" 2>&1) &
+(cd "$REPO" && exec node tools/sim-phones.mjs --room "$ROOM" --secret "$SECRET" --phones 3 --auto >"$WORK/sim.log" 2>&1) &
 SIM_PID=$!
 wait_js "Object.values(__ng.state.devices).filter(d => d.role === 'cap' && d.team).length >= 3" 25 && ok "3 captains in the lobby" || bad "captains did not join"
 shot lobby
@@ -110,6 +116,7 @@ shot continue
 key Space
 wait_js "__ng.state && __ng.state.screen === 'round'" 5 || bad "continue did not open the round"
 [ "$(js "__ng.state.rounds.r2.i")" = "1" ] && ok "same question after reload (q2)" || bad "question after reload: $(js "__ng.state.rounds.r2.i")"
+[ "$(js "__ng.secret")" = "$SECRET" ] && ok "same secret after reload (phones keep working)" || bad "secret changed after reload"
 [ "$(js "JSON.stringify(__ng.state.scoreLog.slice(0, $NLOG1))")" = "$LOG1" ] && ok "score log kept after reload ($NLOG1 entries; scores now $(js "JSON.stringify(__ng.scores())"))" || bad "score log after reload differs: $(js "JSON.stringify(__ng.state.scoreLog.slice(0, $NLOG1))") vs $LOG1"
 wait_js "__ng.state.rounds.r2.phase === 'reveal'" 25 && ok "r2 q2 closed after reload (phones kept going)" || bad "r2 q2 did not close"
 sleep 0.5

@@ -1,7 +1,9 @@
-// Phone shell: p.html?r=ROOM (team captain) or p.html?r=ROOM&h=KEY (host remote).
+// Phone shell: p.html?r=ROOM#k=SECRET (team captain) or p.html?r=ROOM#k=SECRET&h=KEY (host remote).
+// The game secret (#k) signs and checks every message (net.js); without it the phone shows
+// «scan the QR again». Old links with ?h=KEY in the query still give the host key.
 // Owns the network link, the connection indicator, screen-lock recovery and the
 // wake lock; the screens themselves live in captain.js and remote.js.
-import { createLink } from '../core/net.js';
+import { createLink, hasCrypto } from '../core/net.js';
 import { randomId } from '../core/ids.js';
 import { createCaptain } from './captain.js';
 import { createRemote } from './remote.js';
@@ -9,12 +11,17 @@ import { esc, lsGet, lsSet } from './dom.js';
 
 const NO_STATE_MS = 7000; // host republishes at least every 5 s: 7 s of silence = no link
 const STALE_REOPEN_MS = 20000; // visible page, nothing heard for 20 s: rebuild the link
+const PING_MS = 10000; // captain: a cheap 'ping' while the page is visible (host sees who is still here)
+const WRONG_CODE_MS = 8000; // only wrongly signed states for this long: the QR is from another game
 const RESUME_REOPEN_MS = 4000; // back from lock / background and quiet for 4 s: rebuild
 const TICK_MS = 250;
 
+globalThis.__ngStarted = true; // p.html: the module runs (no «this phone can't run the game» screen)
 const params = new URLSearchParams(location.search);
+const hash = new URLSearchParams(location.hash.replace(/^#/, ''));
 const room = (params.get('r') || '').trim();
-const hostKey = (params.get('h') || '').trim() || null;
+const secret = (hash.get('k') || '').trim() || null;
+const hostKey = (hash.get('h') || params.get('h') || '').trim() || null;
 const app = document.getElementById('app');
 
 function getDeviceId() {
@@ -31,9 +38,18 @@ function fatal(text) {
   app.querySelector('[data-reload]').addEventListener('click', () => location.reload());
 }
 
+// No reload button: reloading the same link does not help, only the QR on the TV does.
+function rescan(why) {
+  app.innerHTML = `<div class="fatal rescan"><p class="rescan-t">Отсканируйте QR-код на экране ещё раз</p><p class="mute">${esc(why)}</p></div>`;
+}
+
 function main() {
-  if (!room) {
-    fatal('Нет кода комнаты. Отсканируйте QR-код с экрана ещё раз.');
+  if (!room || !secret) {
+    rescan(room ? 'В ссылке нет кода игры. Наведите камеру телефона на QR-код на экране телевизора.' : 'В ссылке нет кода комнаты. Наведите камеру телефона на QR-код на экране телевизора.');
+    return;
+  }
+  if (!hasCrypto()) {
+    rescan('Ссылка открылась без защиты (не https). Откройте игру через QR-код на экране.');
     return;
   }
   if (!globalThis.mqtt || typeof globalThis.mqtt.connect !== 'function') {
@@ -60,16 +76,18 @@ function main() {
   const startedAt = Date.now();
   const net = { link: null, connected: 0, total: 0, lastRawAt: 0, lastStateAt: 0, openedAt: 0, state: null };
 
-  // Wrap the mqtt library: every message on the state topic (also the host's 5 s
-  // heartbeat, which net.js drops as an old seq) proves the host is alive.
-  const mqttLib = {
-    connect(url, opts) {
-      const c = globalThis.mqtt.connect(url, opts);
-      c.on('message', () => {
-        net.lastRawAt = Date.now();
-      });
-      return c;
-    },
+  // Every correctly signed state (also the host's 5 s republish of a seen state) proves the
+  // host is alive; forged or wrongly signed messages do not count (net.js onBeat).
+  const onBeat = () => {
+    net.lastRawAt = Date.now();
+  };
+  const wrongCode = () => {
+    if (net.state || !net.link || Date.now() - startedAt < WRONG_CODE_MS) return false;
+    try {
+      return net.link.status().dropped > 0;
+    } catch {
+      return false;
+    }
   };
 
   const info = () => {
@@ -124,7 +142,7 @@ function main() {
     net.connected = 0;
     net.openedAt = Date.now();
     try {
-      net.link = createLink({ room, role: 'phone', deviceId, mqttLib, onState, onStatus });
+      net.link = createLink({ room, role: 'phone', deviceId, secret, onState, onStatus, onBeat });
     } catch (e) {
       console.error('[phone] link', e);
     }
@@ -147,7 +165,8 @@ function main() {
       text = 'подключаемся';
     }
     let banner = '';
-    if (!i.fresh && !(i.starting && !i.hasState)) {
+    if (wrongCode()) banner = 'Код игры не подходит — отсканируйте QR-код на экране ещё раз';
+    else if (!i.fresh && !(i.starting && !i.hasState)) {
       banner = hostKey ? 'Нет связи с экраном — управляйте с клавиатуры ноутбука' : 'Нет связи — отвечайте вслух ведущему';
     }
     const sig = `${dot}|${text}|${banner}`;
@@ -202,6 +221,9 @@ function main() {
       if (quiet > STALE_REOPEN_MS) open();
     }
   }, TICK_MS);
+  setInterval(() => {
+    if (document.visibilityState === 'visible' && typeof ui.ping === 'function' && net.connected > 0) ui.ping();
+  }, PING_MS);
 
   ui.render();
   open();

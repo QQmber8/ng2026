@@ -1,16 +1,17 @@
 #!/usr/bin/env node
 // Simulated captain phones (and an optional host remote) over the real brokers.
 //
-//   node tools/sim-phones.mjs --room K7QX2P --phones 4 --auto
-//   node tools/sim-phones.mjs --room K7QX2P --phones 0 --host-key a8f3k2m9q1
+//   node tools/sim-phones.mjs --room K7QX2P --secret S --phones 4 --auto
+//   node tools/sim-phones.mjs --room K7QX2P --secret S --phones 0 --host-key a8f3k2m9q1
 //       then type actions on stdin, one per line: r2/next | live/toggle | {"type":"score/add","team":"t1","pts":1}
 //
 // Options:
 //   --room X            room code (required)
+//   --secret S          game secret (required): the #k=… part of the QR link, or __ng.secret on the host page
 //   --phones N          captains joining teams t1..tN (default 4)
 //   --auto              answer choice/bet/order/number views automatically
 //   --delay MIN-MAX     answer delay in ms (default 300-1500)
-//   --host-key K        also start a host remote with this key (actions from stdin)
+//   --host-key K        also start a host remote with this key (actions from stdin; sends hk, never the key)
 //   --host-action T     with --host-every: action type the remote presses repeatedly
 //   --host-every MS     interval for --host-action
 //   --brokers 0,2       use only these entries of BROKERS (default all)
@@ -18,12 +19,13 @@
 import { parseArgs } from 'node:util';
 import { createInterface } from 'node:readline';
 import mqtt from 'mqtt';
-import { createLink, BROKERS } from '../js/core/net.js';
+import { createLink, BROKERS, hostProof } from '../js/core/net.js';
 import { randomId } from '../js/core/ids.js';
 
 const { values: opt } = parseArgs({
   options: {
     room: { type: 'string' },
+    secret: { type: 'string' },
     phones: { type: 'string', default: '4' },
     auto: { type: 'boolean', default: false },
     delay: { type: 'string', default: '300-1500' },
@@ -35,11 +37,12 @@ const { values: opt } = parseArgs({
   },
 });
 
-if (!opt.room) {
-  console.error('usage: node tools/sim-phones.mjs --room X [--phones 4] [--auto] [--host-key K]');
+if (!opt.room || !opt.secret) {
+  console.error('usage: node tools/sim-phones.mjs --room X --secret S [--phones 4] [--auto] [--host-key K]');
   process.exit(2);
 }
 const room = opt.room;
+const secret = opt.secret;
 const nPhones = Math.max(0, parseInt(opt.phones, 10) || 0);
 const [dMin, dMax] = opt.delay.split('-').map((x) => parseInt(x, 10));
 const brokers = opt.brokers ? opt.brokers.split(',').map((i) => BROKERS[+i]).filter(Boolean) : BROKERS;
@@ -84,7 +87,7 @@ function startCaptain(i) {
   let lastShown = '';
   let wasUp = false;
   const link = createLink({
-    room, role: 'phone', deviceId, brokers, mqttLib: mqtt,
+    room, role: 'phone', deviceId, secret, brokers, mqttLib: mqtt,
     onStatus: ({ connected, total }) => {
       if (!opt.quiet) say(`[${team}] brokers ${connected}/${total}`);
       if (connected > 0 && !wasUp) link.send({ team, kind: 'hello', payload: {} });
@@ -116,10 +119,13 @@ function startRemote(key) {
   let last = null;
   let wasUp = false;
   const link = createLink({
-    room, role: 'phone', deviceId, brokers, mqttLib: mqtt,
+    room, role: 'phone', deviceId, secret, brokers, mqttLib: mqtt,
     onStatus: ({ connected, total }) => {
       say(`[remote] brokers ${connected}/${total}`);
-      if (connected > 0 && !wasUp) link.send({ team: null, kind: 'hello', key, payload: {} });
+      if (connected > 0 && !wasUp) {
+        const mid = randomId(10);
+        hostProof(key, mid, 'hello', null).then((hk) => link.send({ mid, team: null, kind: 'hello', hk, payload: {} }));
+      }
       wasUp = connected > 0;
     },
     onState: (s) => {
@@ -128,9 +134,12 @@ function startRemote(key) {
     },
   });
   links.push(link);
-  const press = (action) => {
+  const press = async (action) => {
     const seq = last ? last.seq : 0;
-    link.send({ team: null, kind: 'host', key, payload: { action, seq } }, (st) => st.seq > seq);
+    const boot = last ? last.boot ?? 0 : 0;
+    const mid = randomId(10);
+    const hk = await hostProof(key, mid, seq, action);
+    link.send({ mid, team: null, kind: 'host', hk, payload: { action, seq } }, (st) => (st.boot ?? 0) !== boot || st.seq > seq);
     say(`[remote] -> ${JSON.stringify(action)} (seen seq ${seq})`);
   };
   const rl = createInterface({ input: process.stdin });

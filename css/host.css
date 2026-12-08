@@ -44,7 +44,14 @@ button, input, textarea, select { font: inherit; color: inherit; }
 #fx { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
 #shell { position: fixed; inset: 0; z-index: 1; overflow: hidden; }
 #game { position: fixed; inset: 0; z-index: 2; display: flex; flex-direction: column; background: var(--bg); }
-#stage { position: relative; height: calc(100vh - var(--bar)); flex: none; overflow: hidden; }
+#stage { position: relative; height: calc(100vh - var(--bar) - var(--kh, 0px)); flex: none; overflow: hidden; }
+/* key-hint strip under the round stage (screens.js renderKeyHints); H hides it and gives the stage its height back */
+#game { --kh: calc(var(--u) * 40); }
+body.kh-off #game { --kh: 0px; }
+.keyhints { height: var(--kh); flex: none; display: flex; align-items: center; gap: calc(var(--u) * 14); padding: 0 calc(var(--u) * 36); background: #0A0F20; border-top: 1px solid var(--line); color: var(--mute); font-size: calc(var(--u) * 23); line-height: 1; white-space: nowrap; overflow: hidden; }
+.keyhints b { color: var(--ink); font-weight: 700; opacity: .85; }
+.keyhints i { font-style: normal; opacity: .5; }
+body.kh-off .keyhints { display: none; }
 #board { position: fixed; inset: 0; z-index: 5; }
 #music { z-index: 0; }
 /* toasts sit in the bottom-right corner: never over the question, the answer options or «Вопрос N / M» */
@@ -136,6 +143,8 @@ body.is-round #fx { display: none; }
 
 /* lobby */
 .lobby-top { display: flex; align-items: flex-end; justify-content: space-between; gap: calc(var(--u) * 30); }
+.lobby-top .again { font-size: calc(var(--u) * 26); padding: calc(var(--u) * 10) calc(var(--u) * 22); margin: 0 auto calc(var(--u) * 8) 0; white-space: nowrap; } /* «Заново с этими командами»: rehearsal -> real game */
+.lobby-top .again[hidden] { display: none; }
 .lobby-grid { display: grid; grid-template-columns: 1fr auto; gap: calc(var(--u) * 40); flex: 1; min-height: 0; }
 .lcol { border-radius: calc(var(--u) * 28); border: 4px solid var(--c); background: linear-gradient(180deg, color-mix(in srgb, var(--c) 34%, transparent), rgba(255, 255, 255, .03) 46%); padding: calc(var(--u) * 26); display: flex; flex-direction: column; gap: calc(var(--u) * 12); min-height: 0; overflow: hidden; }
 .lcol h2 { font-size: calc(var(--u) * 44); } /* «Мандарины» fits next to the score with 3 teams */

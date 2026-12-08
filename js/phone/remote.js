@@ -2,9 +2,14 @@
 // undo; round 4 («бита») gets its own panel with the questions and the seats; round 3
 // «Крокодил» (view 'croc') gets a word screen for the player who shows it (word, timer,
 // «Угадали» / «Пропуск», nothing else), «Живая картина» (view 'tableau') a star row per team.
-// Every press is {kind:'host', key, payload:{action, seq}} where seq = the PublicState
-// seq on screen; after a press all buttons wait for a newer seq (CONTRACT, CHANGES 1).
+// Every press is {kind:'host', hk, payload:{action, seq}} where seq = the PublicState
+// seq on screen and hk = hostProof(hostKey, mid, seq, action) — the host key itself never
+// goes over the network (CONTRACT, CHANGES 08.12 fix-A2); after a press all buttons wait
+// for a newer state (CONTRACT, CHANGES 1). Off the round screen (scoreboard, lobby) no round
+// action is sent: the big button is «← К раунду» or hidden.
 import { esc, safeColor, put, teamById } from './dom.js';
+import { hostProof } from '../core/net.js';
+import { randomId } from '../core/ids.js';
 
 const PRESS_WAIT_MS = 4000; // no newer state after 4 s (press changed nothing or got lost): unlock
 const DOUBLE_TAP_MS = 450; // a second tap on the same button this soon is a double tap: ignored (the host answers in ~0.2 s)
@@ -28,8 +33,17 @@ export function createRemote({ room, hostKey, els, send, getState, info }) {
   let cd = { seq: -1, key: null, at: null };
 
   function hello() {
-    send({ team: null, kind: 'hello', key: hostKey, payload: {} });
+    const mid = randomId(10);
+    hostProof(hostKey, mid, 'hello', null).then(
+      (hk) => send({ mid, team: null, kind: 'hello', hk, payload: {} }),
+      (e) => console.error('[remote] hello', e),
+    );
   }
+
+  const GLOBAL_ACTIONS = new Set(['screen/go', 'score/add', 'score/undo', 'live/toggle', 'music/pause', 'music/replay', 'game/restart-keep-teams']);
+  // the press was handled: the control seq moved past the seq it was made on (answers and pings
+  // raise only seq), or the host restarted (new boot)
+  const newer = (st, boot, seq) => (st.boot ?? 0) !== boot || (st.ctlSeq ?? st.seq) > seq;
 
   function press(action, id) {
     const now = Date.now();
@@ -37,10 +51,20 @@ export function createRemote({ room, hostKey, els, send, getState, info }) {
     lastTap = { id, at: now };
     if (dbl) return;
     const s = getState();
-    if (!s || pressing) return;
+    if (!s || pressing || !action || typeof action.type !== 'string') return;
+    if (s.screen !== 'round' && !GLOBAL_ACTIONS.has(action.type)) return; // never a round action from the scoreboard / lobby
     const seq = s.seq;
-    send({ team: null, kind: 'host', key: hostKey, payload: { action, seq } }, (st) => st.seq > seq);
-    pressing = { seq, at: Date.now(), id };
+    const boot = s.boot ?? 0;
+    const mid = randomId(10);
+    pressing = { seq, boot, at: Date.now(), id };
+    hostProof(hostKey, mid, seq, action).then(
+      (hk) => send({ mid, team: null, kind: 'host', hk, payload: { action, seq } }, (st) => newer(st, boot, seq)),
+      (e) => {
+        console.error('[remote] press', e);
+        pressing = null;
+        render();
+      },
+    );
     try {
       if (navigator.vibrate) navigator.vibrate(20);
     } catch {
@@ -260,8 +284,11 @@ export function createRemote({ room, hostKey, els, send, getState, info }) {
     const crocShow = hr.view === 'croc' && hr.phase === 'show';
     if (crocShow && inRound) return roundPanel(s);
     const nextLabel = hr.view === 'croc' && hr.phase === 'ready' ? 'Начать ▶' : 'Дальше ▶';
-    const nextBtn = rid && !isBat && !crocShow ? btn('next', nextLabel, { type: `${rid}/next` }, 'btn-gold btn-xl') : '';
-    const replay = rid === 'r1' ? { type: 'r1/replay' } : { type: 'music/replay' };
+    // off the round screen the big button never moves the round: «← К раунду» on the scoreboard, nothing in the lobby
+    let nextBtn = '';
+    if (inRound) nextBtn = !isBat && !crocShow ? btn('next', nextLabel, { type: `${rid}/next` }, 'btn-gold btn-xl') : '';
+    else if (rid && s.screen === 'scores') nextBtn = btn('toround', '← К раунду', { type: 'screen/go', screen: 'round' }, 'btn-gold btn-xl');
+    const replay = rid === 'r1' && inRound ? { type: 'r1/replay' } : { type: 'music/replay' };
     const scoresOn = s.screen === 'scores';
     const scoresAct = scoresOn ? { type: 'screen/go', screen: rid ? 'round' : 'lobby' } : { type: 'screen/go', screen: 'scores' };
     const teams = teamsOf(s)
@@ -270,7 +297,10 @@ export function createRemote({ room, hostKey, els, send, getState, info }) {
         return `<div class="trow">${chip(t)}<span class="tnum">${sc}</span>${btn(`m${t.id}`, '−1', { type: 'score/add', team: t.id, pts: -1, note: 'пульт' }, 'btn-sm')}${btn(`p${t.id}`, '+1', { type: 'score/add', team: t.id, pts: 1, note: 'пульт' }, 'btn-sm btn-plus')}</div>`;
       })
       .join('');
-    return `${roundPanel(s)}
+    const panel = inRound
+      ? roundPanel(s)
+      : `<section class="panel"><p class="kick">Экран ведущего</p><h2 class="rq">${esc(SCREEN[s.screen] || s.screen || '')}</h2>${rid ? `<p class="mute">Раунд: ${esc(s.roundTitle || rid)}</p>` : ''}</section>`;
+    return `${panel}
       ${nextBtn}
       <div class="grid2">
         ${btn('replay', '↻ Повтор музыки', replay, 'btn-ghost')}
@@ -279,13 +309,13 @@ export function createRemote({ room, hostKey, els, send, getState, info }) {
         ${btn('live', `Живой режим: ${s.live ? 'вкл' : 'выкл'}`, { type: 'live/toggle' }, 'btn-ghost', !!s.live)}
       </div>
       <section class="panel"><p class="kick">Очки вручную</p>${teams || '<p class="mute">Команд ещё нет</p>'}
-        ${btn('undo', 'Отменить последнее очко', { type: 'score/undo' }, 'btn-ghost')}</section>
-      ${inRound ? '' : `<p class="mute small">Сейчас на экране: ${esc(SCREEN[s.screen] || s.screen || '')}</p>`}`;
+        ${btn('undo', 'Отменить последнее ручное очко', { type: 'score/undo' }, 'btn-ghost')}</section>
+      ${s.screen === 'lobby' && (s.roundId || Object.values(s.scores || {}).some((v) => v)) ? btn('restart', 'Заново с этими командами', { type: 'game/restart-keep-teams' }, 'btn-ghost') : ''}`;
   }
 
   function render() {
     const s = getState();
-    if (pressing && s && s.seq > pressing.seq) pressing = null;
+    if (pressing && s && newer(s, pressing.boot, pressing.seq)) pressing = null;
     noteDeadline(s);
     document.body.style.setProperty('--team', '#F2C14E');
     put(els.barL, `<span class="bar-title">Пульт ведущего</span>${s && s.live ? '<span class="live">живой режим</span>' : ''}`);
@@ -309,6 +339,7 @@ export function createRemote({ room, hostKey, els, send, getState, info }) {
     } catch {
       return;
     }
+    if (action && action.type === 'game/restart-keep-teams' && !window.confirm('Начать заново с этими командами? Все очки и раунды обнулятся.')) return;
     press(action, b.getAttribute('data-id'));
   });
 

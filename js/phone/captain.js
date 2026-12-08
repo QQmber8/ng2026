@@ -83,6 +83,11 @@ export function createCaptain({ room, els, send, getState, info }) {
     const s = getState();
     send({ team: s ? validTeam(s) : team || null, kind: 'hello', payload: {} });
   }
+  // every 10 s while visible (app.js): no resend, the host may record lastSeen
+  function ping() {
+    const s = getState();
+    send({ team: s ? validTeam(s) : team || null, kind: 'ping', payload: {} });
+  }
 
   function transmit(v, value) {
     const payload = { qid: v.qid, value };
@@ -264,8 +269,9 @@ export function createCaptain({ room, els, send, getState, info }) {
   // same qid) so an old local pick is not shown, and keep deadlines in local ms from
   // msLeft (an over-estimate: latency only adds).
   function noteView(s) {
-    if (!s || s.seq === lastSeq) return;
-    lastSeq = s.seq;
+    const stamp = `${s && s.boot}:${s && s.seq}`; // a restarted host may reuse a seq under a newer boot
+    if (!s || stamp === lastSeq) return;
+    lastSeq = stamp;
     const v = viewOf(s, team);
     const key = v && KIND[v.view] ? `${v.view}:${v.qid}` : null;
     if (key !== prevKey) {
@@ -404,5 +410,5 @@ export function createCaptain({ room, els, send, getState, info }) {
   els.foot.addEventListener('click', onClick);
   els.main.addEventListener('submit', onSubmit);
 
-  return { render, tick: render, hello, onReopen };
+  return { render, tick: render, hello, ping, onReopen };
 }
