@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Round harness</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; font-family: "Segoe UI", system-ui, sans-serif; }
+  #stage { position: fixed; inset: 0; }
+  #panel { position: fixed; right: 10px; top: 10px; z-index: 10; width: 340px; background: rgba(0,0,0,.82); color: #eee;
+    font: 13px/1.45 Consolas, monospace; padding: 10px; border-radius: 10px; border: 1px solid #333; }
+  #panel button { font: inherit; margin: 2px; padding: 4px 8px; background: #222; color: #fff; border: 1px solid #555; border-radius: 6px; cursor: pointer; }
+  #panel pre { max-height: 200px; overflow: auto; margin: 6px 0 0; white-space: pre-wrap; color: #9fd; }
+  .clean #panel { display: none; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="panel">
+  <div><b id="rid"></b> · phase <b id="ph"></b> · <a href="#" id="hide" style="color:#9cf">hide (H)</a></div>
+  <div id="btns"></div>
+  <div>scores: <span id="sc"></span></div>
+  <pre id="log"></pre>
+</div>
+<script type="module">
+// Local visual check of a round module: fake teams, fake music, keys and buttons.
+// URL: round-harness.html?round=r1|r4&teams=3|4&clean=1
+const P = new URLSearchParams(location.search);
+const RID = P.get('round') === 'r4' ? 'r4' : 'r1';
+if (P.get('clean')) document.body.classList.add('clean');
+const PRESETS = [{ name: 'Мандарины', color: '#FF8F00' }, { name: 'Ёлки', color: '#2E9E4F' }, { name: 'Снежинки', color: '#2F80ED' }, { name: 'Звёзды', color: '#9B51E0' }];
+const teams = PRESETS.slice(0, Math.min(4, Math.max(2, +P.get('teams') || 4))).map((t, i) => ({ id: 't' + (i + 1), ...t }));
+
+const STUB = {
+  r1: { sections: [
+    { title: '80-е', songs: [
+      { title: 'Миллион алых роз', artist: 'Алла Пугачёва', year: 1982, lang: 'ru', yt: 'stubA', start: 0, dur: 12, alts: ['stubA2'] },
+      { title: 'Қазақ әні (заглушка)', artist: 'Әнші (заглушка)', year: 1985, lang: 'kz', yt: 'stubB', start: 0, dur: 12, alts: [] },
+      { title: 'Felicità', artist: 'Al Bano & Romina Power', year: 1982, lang: 'en', yt: 'stubC', start: 0, dur: 12, alts: [] },
+      { title: 'Запасная', artist: '—', year: 1984, lang: 'ru', yt: 'stubS', start: 0, dur: 12, alts: [], spare: true } ] },
+    { title: '2020-е', songs: [
+      { title: 'Очень длинное название песни, чтобы проверить перенос строк на экране', artist: 'Исполнитель с длинным именем', year: 2023, lang: 'ru', yt: 'stubD', start: 0, dur: 12, alts: [] } ] },
+  ] },
+  r4: { questions: [
+    { q: 'Какого цвета снег?', lang: 'ru' },
+    { q: 'Сколько ног у паука?', lang: 'ru' },
+    { q: 'Жаңа жыл қай айда басталады?', lang: 'kz' },
+    { q: 'Как зовут Деда Мороза в Казахстане и какой подарок он обычно приносит детям?', lang: 'ru' },
+    { q: 'Что едят на завтрак?', lang: 'ru' },
+    { q: 'Қардың түсі қандай?', lang: 'kz' },
+    { q: 'Сколько дней в неделе?', lang: 'ru' },
+    { q: 'Где живут пингвины?', lang: 'ru' },
+  ] },
+};
+
+const logEl = document.getElementById('log');
+const lines = [];
+function log(...a) { const s = a.map(x => typeof x === 'string' ? x : JSON.stringify(x)).join(' '); console.log('[harness]', s); lines.push(s); logEl.textContent = lines.slice(-14).join('\n'); }
+
+let skew = 0;                                    // H.advance(ms) moves the fake clock
+const now = () => Date.now() + skew;
+const musicLog = [];
+const music = {
+  ready: Promise.resolve(), lastError: null,
+  play(clip, o) { musicLog.push(['play', clip.yt]); log('music.play', clip); },
+  replay() { musicLog.push(['replay']); log('music.replay'); },
+  extend(ms) { musicLog.push(['extend', ms]); log('music.extend', ms); },
+  stop() { musicLog.push(['stop']); log('music.stop'); },
+  fadeOut(ms) { musicLog.push(['fadeOut', ms]); log('music.fadeOut', ms); },
+};
+
+const mod = await import(RID === 'r4' ? '../js/rounds/r4-bat.js' : '../js/rounds/r1-melody.js');
+const file = RID === 'r4' ? '../content/bat.json' : '../content/songs.json';
+let content = STUB[RID], src = 'stub';
+if (!P.get('stub')) {
+  try { const r = await fetch(file, { cache: 'no-store' }); if (r.ok) { content = await r.json(); src = file; } } catch (e) { /* stub */ }
+}
+
+let rs = mod.init(content);
+const scoreLog = [];
+const stage = document.getElementById('stage');
+const ctx = () => ({ now: now(), teams, live: false });
+const api = { dispatch, music, now };
+
+function dispatch(action) {
+  const r = mod.reduce(rs, action, ctx());
+  for (const s of r.score) { scoreLog.push(s); log('score', s); }
+  if (r.rs !== rs) { rs = r.rs; draw(); }
+  return r;
+}
+function draw() {
+  mod.render(stage, rs, ctx(), api);
+  document.getElementById('ph').textContent = rs.phase + (mod.done(rs) ? ' (done)' : '');
+  const sum = {}; for (const s of scoreLog) sum[s.team] = (sum[s.team] || 0) + s.pts;
+  document.getElementById('sc').textContent = teams.map(t => `${t.name} ${sum[t.id] || 0}`).join(' · ');
+}
+
+document.getElementById('rid').textContent = `${RID} (${src})`;
+const B = [['next', { type: RID + '/next' }]];
+if (RID === 'r1') {
+  B.push(['replay', { type: 'r1/replay' }], ['spare', { type: 'r1/spare' }]);
+  teams.forEach((t, i) => B.push([`award ${i + 1}`, { type: 'r1/award', team: t.id }]));
+} else {
+  B.push(['out (current)', { type: 'r4/out' }], ['undo', { type: 'r4/undo' }]);
+}
+const btns = document.getElementById('btns');
+for (const [label, a] of B) { const b = document.createElement('button'); b.textContent = label; b.onclick = () => dispatch(a); btns.appendChild(b); }
+document.getElementById('hide').onclick = e => { e.preventDefault(); document.body.classList.toggle('clean'); };
+
+addEventListener('keydown', e => {
+  if (e.target.closest && e.target.closest('button') && (e.key === ' ' || e.key === 'Enter')) e.preventDefault();
+  if (e.key === 'h' || e.key === 'H') { document.body.classList.toggle('clean'); return; }
+  const n = Number(e.key);
+  if (n >= 1 && n <= teams.length && !e.shiftKey) {
+    if (RID === 'r1') dispatch({ type: 'r1/award', team: teams[n - 1].id });
+    else log('(shell would do score/add +1 for', teams[n - 1].id + ')');
+    return;
+  }
+  const t = mod.keys && mod.keys[e.key];
+  if (t) { e.preventDefault(); dispatch({ type: t }); }
+});
+setInterval(() => dispatch({ type: RID + '/tick' }), 250);
+
+window.H = { dispatch, get rs() { return rs; }, teams, musicLog, scoreLog, advance(ms) { skew += ms; dispatch({ type: RID + '/tick' }); draw(); }, draw };
+draw();
+log('ready', RID, 'content:', src);
+</script>
+</body>
+</html>
