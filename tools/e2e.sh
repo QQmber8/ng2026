@@ -83,7 +83,7 @@ wait_js "__ng.state.teams.length === 3 && __ng.state.people.length === 12" 5 && 
 shot teams-names
 "$B" click '[data-act="lobby"]' >/dev/null 2>&1
 wait_js "__ng.state.screen === 'lobby'" 5 || bad "lobby"
-[ "$(js "document.querySelectorAll('.rcard').length + '|' + document.querySelectorAll('.rcard[data-round=r5]').length + '|' + /ва-банк/.test(document.querySelector('.rcard[data-round=r2]').textContent)")" = "6|0|true" ] && ok "lobby: r5 inside the r2 card («+ ва-банк»), 6 cards" || bad "lobby cards: $(js "[...document.querySelectorAll('.rcard')].map(c => c.dataset.round).join(',')")"
+[ "$(js "document.querySelectorAll('.rcard').length + '|' + document.querySelectorAll('.rcard[data-round=r5]').length + '|' + /ва-банк/.test(document.querySelector('.rcard[data-round=r2]').textContent)")" = "8|0|true" ] && ok "lobby: r5 inside the r2 card («+ ва-банк»), 8 cards (r0 warm-up, r1, r2, 4 round-3 candidates, r4)" || bad "lobby cards: $(js "[...document.querySelectorAll('.rcard')].map(c => c.dataset.round).join(',')")"
 # host remote QR overlay: opens big, Esc closes it and stays in the lobby
 "$B" click '[data-act="remote"]' >/dev/null 2>&1
 wait_js "!!document.querySelector('.rq-ovl svg')" 3 && ok "«Пульт ведущего» -> big QR overlay" || bad "remote overlay"

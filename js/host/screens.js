@@ -479,8 +479,8 @@ export const lobby = {
     }
     // round 3 has candidates (owner picks one or none): «Раунд 3 А / Б / В». r5 is not a card of its own:
     // it is the second half of r2 (ROUND_CHAIN), started from there; «ва-банк отдельно» is the way in for recovery.
-    const ids = ['r1', 'r2', 'r3c', 'r3t', 'r3k', 'r3w', 'r4', 'r5'].filter((id) => !(chainedIds.has(id) && PAIR.some(([from, to]) => to === id && pairOf(S, from) === id)));
-    const LABEL = { r1: 'Раунд 1', r2: 'Раунд 2', r3c: 'Раунд 3 А', r3t: 'Раунд 3 Б', r3k: 'Раунд 3 В', r3w: 'Раунд 3 Г', r4: 'Раунд 4', r5: 'Раунд 5' };
+    const ids = ['r0', 'r1', 'r2', 'r3c', 'r3t', 'r3k', 'r3w', 'r4', 'r5'].filter((id) => !(chainedIds.has(id) && PAIR.some(([from, to]) => to === id && pairOf(S, from) === id)));
+    const LABEL = { r0: 'Перед игрой', r1: 'Раунд 1', r2: 'Раунд 2', r3c: 'Раунд 3 А', r3t: 'Раунд 3 Б', r3k: 'Раунд 3 В', r3w: 'Раунд 3 Г', r4: 'Раунд 4', r5: 'Раунд 5' };
     const sigR = JSON.stringify([ids.map((id) => roundStatus(S, id)), ids.map((id) => pairOf(S, id) && roundStatus(S, pairOf(S, id))), st.roundId]);
     if (sigR !== m.sigR) {
       m.sigR = sigR;

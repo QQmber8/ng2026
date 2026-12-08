@@ -164,8 +164,8 @@ test('host renames on the laptop with team/rename (same rules)', () => {
 });
 
 // ---------------------------------------------------------------- r2 -> r5 chain
-test('ROUND_CHAIN is r2 -> r5', () => {
-  assert.deepEqual(ROUND_CHAIN, { r2: 'r5' });
+test('ROUND_CHAIN is r0 -> r1, r2 -> r5', () => {
+  assert.deepEqual(ROUND_CHAIN, { r0: 'r1', r2: 'r5' });
 });
 
 test('chain: next on the finished r2 summary starts r5 (not within 1 s of the summary)', () => {

@@ -25,7 +25,7 @@ export function cleanTeamName(raw) {
 // Round chain (shell level): «next» on a finished round opens the chained round, so r2 «Битва
 // поколений» and r5 «ва-банк» play as one round for the host. If the chained round is already
 // finished, «next» returns to the lobby. Rounds themselves know nothing about it.
-export const ROUND_CHAIN = { r2: 'r5' };
+export const ROUND_CHAIN = { r0: 'r1', r2: 'r5' };
 const CHAIN_GUARD_MS = 1000; // a double Space on the last reveal must not skip the round summary
 
 function finalRevealPending(state) {
@@ -70,7 +70,7 @@ function publicTeams(state) {
 }
 
 function roundCtx(state, ctx) {
-  return { now: ctx && typeof ctx.now === 'number' ? ctx.now : 0, teams: publicTeams(state), live: !!state.live, scores: scores(state) };
+  return { now: ctx && typeof ctx.now === 'number' ? ctx.now : 0, teams: publicTeams(state), live: !!state.live, scores: scores(state), devices: state.devices };
 }
 
 // Exported so the host shell builds the same ctx for round.render (r5 needs total scores).

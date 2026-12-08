@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Round 0 harness — Разминка капитанов</title>
+<link rel="stylesheet" href="../css/host.css">
+<script src="../vendor/qrcode.js"></script>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  :root { --hu: min(calc(100vh / 1080), calc(100vw / 1920)); }
+  #stage { position: fixed; inset: 0; height: auto; }
+  /* shell=1: the round gets what index.html gives it — below the 92-unit top bar, above the 40-unit key strip */
+  body.shell #stage { top: calc(var(--hu) * 92); bottom: calc(var(--hu) * 40); }
+  #fbar, #fkeys { display: none; position: fixed; left: 0; right: 0; background: linear-gradient(180deg, #111834, #0A0F20); color: #C6CCDD;
+    font: 600 calc(var(--hu) * 30) / 1 system-ui, sans-serif; align-items: center; gap: calc(var(--hu) * 30); padding: 0 calc(var(--hu) * 36); box-sizing: border-box; }
+  #fbar { top: 0; height: calc(var(--hu) * 92); border-bottom: 2px solid #1E2748; }
+  #fkeys { bottom: 0; height: calc(var(--hu) * 40); font-size: calc(var(--hu) * 23); background: #0A0F20; border-top: 1px solid #1E2748; }
+  body.shell #fbar, body.shell #fkeys { display: flex; }
+  #fbar i { display: inline-block; width: calc(var(--hu) * 22); height: calc(var(--hu) * 22); border-radius: 50%; margin-right: calc(var(--hu) * 10); vertical-align: middle; }
+  #panel { position: fixed; right: 10px; top: 10px; z-index: 10; width: 380px; background: rgba(0,0,0,.85); color: #eee;
+    font: 13px/1.45 Consolas, monospace; padding: 10px; border-radius: 10px; border: 1px solid #333; }
+  #panel button { font: inherit; margin: 2px; padding: 4px 8px; background: #222; color: #fff; border: 1px solid #555; border-radius: 6px; cursor: pointer; }
+  #panel pre { max-height: 180px; overflow: auto; margin: 6px 0 0; white-space: pre-wrap; color: #9fd; }
+  .clean #panel { display: none; }
+</style>
+</head>
+<body>
+<div id="fbar"></div>
+<div id="stage"></div>
+<div id="fkeys"></div>
+<div id="panel">
+  <div><b>r0</b> · <b id="ph"></b> · <a href="#" id="hide" style="color:#9cf">hide (H)</a></div>
+  <div id="btns"></div>
+  <pre id="log"></pre>
+</div>
+<script type="module">
+// Visual check of r0 «Разминка капитанов» without the shell: fake teams, fake captain phones, fake devices.
+// URL: harness-r0.html?teams=3|4&live=1&clean=1&shell=1&views=choice,bet&qr=0
+//   shell=1: stage between a fake 92-unit top bar and the 40-unit key strip (as in index.html)
+//   views: PhoneView types the "phone" draws (default: the module's PHONE_VIEWS); qr=0: no QR link on step 1
+// Console / browse: H.press('t1'[, value]) — that captain does the step on screen; H.all(); H.connect('t1');
+//   H.drag('t2', 70) — live dial drag; H.to('buzz') — Space until that step; H.advance(ms) — skew the clock.
+const P = new URLSearchParams(location.search);
+if (P.get('clean')) document.body.classList.add('clean');
+if (P.get('shell')) document.body.classList.add('shell');
+const live = !!P.get('live');
+const PRESETS = [{ name: 'Мандарины', color: '#FF8F00' }, { name: 'Ёлки', color: '#2E9E4F' }, { name: 'Снежинки', color: '#2F80ED' }, { name: 'Звёзды', color: '#9B51E0' }];
+const teams = PRESETS.slice(0, Math.min(4, Math.max(2, +P.get('teams') || 3))).map((t, i) => ({ id: 't' + (i + 1), ...t }));
+
+const logEl = document.getElementById('log');
+const lines = [];
+function log(...a) { const s = a.map((x) => (typeof x === 'string' ? x : JSON.stringify(x))).join(' '); console.log('[harness]', s); lines.push(s); logEl.textContent = lines.slice(-12).join('\n'); }
+
+let skew = 0;
+const now = () => Date.now() + skew;
+const mod = await import('../js/rounds/r0-warmup.js');
+const content = P.get('views') != null ? { views: P.get('views').split(',').filter(Boolean) } : undefined;
+let rs = mod.init(content);
+const devices = {};
+const stage = document.getElementById('stage');
+const ctx = () => ({ now: now(), teams, live, scores: {}, devices });
+const capUrl = P.get('qr') === '0' ? null : `${new URL('../p.html', location.href).href}?r=WARM01#k=harness-secret-0000000`;
+const api = { dispatch, music: null, now, capUrl };
+
+function dispatch(action) {
+  const r = mod.reduce(rs, action, ctx());
+  if (r.score.length) log('SCORE (must never happen)', r.score);
+  if (r.rs !== rs) { rs = r.rs; draw(); }
+  return r;
+}
+function draw() {
+  mod.render(stage, rs, ctx(), api);
+  const s = mod.stepOf(rs);
+  document.getElementById('ph').textContent = rs.phase + (s ? ` ${s.id} ${rs.k + 1}/${rs.steps.length}` : '') + (rs.doneAt != null ? ' (all)' : '');
+  document.getElementById('fbar').innerHTML = `<b style="color:#F2C14E">❄ Разминка</b>` + teams.map((t) => `<span><i style="background:${t.color}"></i>${t.name} 0</span>`).join('');
+  document.getElementById('fkeys').textContent = (() => { const k = mod.keyHints(rs, ctx()); return k.concat(['S — счёт', ...(k.some((x) => x.startsWith('Esc')) ? [] : ['Esc — меню']), 'H — скрыть подсказки']).join('   ·   '); })();
+}
+
+// what a captain phone sends for the step on screen (js/phone/captain.js KIND / ALIAS)
+function press(team, value) {
+  const s = mod.stepOf(rs);
+  if (!s || !s.view) return log('no phone input on', rs.phase, s && s.id);
+  const qid = mod.qidOf(rs);
+  const m = {
+    choice: ['answer', { qid, value: value ?? 0, choice: value ?? 0 }],
+    bet: ['bet', { qid, value: value ?? 2, bet: value ?? 2 }],
+    buzz: ['answer', { qid, value: 1 }],
+    bid: ['bet', { qid, value: value ?? 3, bet: value ?? 3 }],
+    dial: ['number', { qid, value: value ?? 64 }],
+  }[s.view];
+  log('phone', team, s.id, m[1].value);
+  return dispatch({ type: 'r0/phone', team, kind: m[0], payload: m[1], at: now() });
+}
+function drag(team, value) {
+  const s = mod.stepOf(rs);
+  if (!s || s.view !== 'dial') return null;
+  return dispatch({ type: 'r0/phone', team, kind: 'number', payload: { qid: mod.qidOf(rs), value, live: true }, at: now() });
+}
+function connect(team) { devices[`dev-${team}`] = { team, role: 'cap', lastSeen: now() }; dispatch({ type: 'r0/tick' }); draw(); }
+function to(sid) { for (let k = 0; k < 10 && (mod.stepOf(rs) ? mod.stepOf(rs).id : rs.phase) !== sid; k++) { skew += 800; dispatch({ type: 'r0/next' }); } draw(); }
+
+const B = [['Space', () => dispatch({ type: 'r0/next' })], ['all phones', () => teams.forEach((t) => press(t.id))]];
+teams.forEach((t) => B.push([`📱 ${t.id}`, () => press(t.id)], [`🔌 ${t.id}`, () => connect(t.id)]));
+const btns = document.getElementById('btns');
+for (const [label, f] of B) { const b = document.createElement('button'); b.textContent = label; b.onclick = f; btns.appendChild(b); }
+document.getElementById('hide').onclick = (e) => { e.preventDefault(); document.body.classList.toggle('clean'); };
+
+addEventListener('keydown', (e) => {
+  if (e.key === ' ' || e.key === 'Enter') e.preventDefault();
+  if (e.key === 'h' || e.key === 'H') { document.body.classList.toggle('clean'); return; }
+  const act = (mod.keys || {})[e.key];
+  if (act) dispatch({ type: act });
+});
+setInterval(() => dispatch({ type: 'r0/tick' }), 250);
+
+window.H = {
+  dispatch, press, drag, connect, to, draw, teams, devices,
+  get rs() { return rs; },
+  all() { teams.forEach((t) => press(t.id)); },
+  advance(ms) { skew += ms; dispatch({ type: 'r0/tick' }); draw(); },
+  phone: (team) => mod.phoneFor(rs, ctx(), team),
+  publicHost: () => mod.publicHost(rs, ctx()),
+};
+draw();
+log('ready', rs.steps.join(' → '), live ? '(live)' : '');
+</script>
+</body>
+</html>

@@ -2,6 +2,7 @@
 // Each module is loaded on its own: a round file that fails to load (syntax error, missing file)
 // is reported in ROUND_ERRORS and left out, the shell and the other rounds keep working.
 const FILES = [
+  ['r0', './r0-warmup.js', 'Разминка'],          // captains' warm-up, no points
   ['r1', './r1-music2.js', 'Угадай мелодию'],  // v2 08.12 (old: ./r1-melody.js)
   ['r2', './r2-quiz.js', 'Битва поколений'],
   ['r3c', './r3-croc.js', 'Крокодил'],          // round 3 candidate A (owner picks one or none)
