@@ -2,8 +2,8 @@
 // Each screen: mount(el, S) builds the DOM once when the screen opens; update(el, S) refreshes the
 // live parts after every state change (never rebuilds inputs the host is typing in).
 // S is the shell API from app.js (state, dispatch, net, toast, ...).
-import { scores, roundContext } from '../core/state.js';
-import { TEAM_PRESETS, suggestTeamCount, balanceTeams } from '../core/teams.js';
+import { scores, roundContext, ROUND_CHAIN, TEAM_NAME_MAX } from '../core/state.js';
+import { TEAM_PRESETS, suggestTeamCount, balanceTeams, presetTeams } from '../core/teams.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const color = (c) => (/^#[0-9a-fA-F]{3,8}$/.test(String(c)) ? c : '#888888');
@@ -121,6 +121,7 @@ export const setup = {
             <button class="btn" data-act="music">Проверка музыки <span class="k">M</span></button>
             <button class="btn" data-act="export">Сохранить копию</button>
             <button class="btn" data-act="import">Загрузить</button>
+            <button class="btn" data-act="remote">Пульт ведущего</button>
             <input type="file" accept=".json,application/json" data-file hidden>
           </div>
         </div>
@@ -137,6 +138,7 @@ export const setup = {
       else if (act === 'music') S.go('music-check');
       else if (act === 'export') S.exportCopy();
       else if (act === 'import') file.click();
+      else if (act === 'remote') showRemote(S);
     };
   },
   update(el, S) {
@@ -148,6 +150,9 @@ export const setup = {
 };
 
 // ---------------- teams ----------------
+// Default: no names at all. Big «2 / 3 / 4 команды» buttons make teams with ready names and colours;
+// people split themselves by counting off (instruction block on the TV), captains rename the team
+// from the phone. The old name entry (textareas, deal, demo) stays behind «Ввести имена (необязательно)».
 function linesOf(ta) {
   return ta.value.split('\n').map((x) => x.trim().slice(0, 40)).filter(Boolean);
 }
@@ -161,26 +166,42 @@ function draftPeople(el) {
 }
 const samePeople = (a, b) => a.length === b.length && a.every((p, i) => p.name === b[i].name && p.gen === b[i].gen);
 
+// One instruction block for the TV (teams screen and the lobby while there are no names).
+export function howtoHtml(n) {
+  const count = Array.from({ length: Math.max(2, Math.min(4, n || 3)) }, (_, i) => i + 1).join('-');
+  return `<div class="kick">Как разбиться на команды</div><ol>
+    <li>Рассчитайтесь по кругу: <b>${count}</b></li>
+    <li>В каждой команде — хотя бы один ребёнок и один старший</li>
+    <li>Капитан — у кого телефон заряжен и есть интернет</li>
+    </ol>`;
+}
+
 export const teams = {
   mount(el, S) {
+    if (!S.state.teams.length) S.dispatch({ type: 'teams/set', teams: presetTeams(3) });
     const st = S.state;
     const by = { old: [], adult: [], young: [], kid: [] };
     for (const p of st.people) (by[p.gen] || by.adult).push(p.name);
-    el.innerHTML = `<div class="scr">
+    el.innerHTML = `<div class="scr tscr">
       <div class="row"><div><div class="kick">Шаг 2</div><h1>Команды</h1></div><div class="grow"></div>
-        <button class="btn" data-act="demo">Демо-команды</button>
         <button class="btn gold big" data-act="lobby">Готово — в лобби →</button></div>
+      <div class="row tcount"><span class="mute">Сколько команд?</span>${[2, 3, 4].map((n) => `<button class="btn big" data-count="${n}">${n} команды</button>`).join('')}</div>
       <div class="teams-grid">
-        <div class="stack">
+        <div class="stack names-pane">
           <div class="tiny mute">По одному имени в строке. Имена остаются только на этом ноутбуке.</div>
           <div class="gens grow">${GENS.map(([g, l]) => `<label>${l}<textarea data-gen="${g}" spellcheck="false" placeholder="одно имя в строке">${esc(by[g].join('\n'))}</textarea></label>`).join('')}</div>
-          <div class="row small"><span>Людей: <b data-n>0</b></span>
-            <span class="stepper">Команд: <button class="btn" data-act="tc-">−</button><b data-tc>3</b><button class="btn" data-act="tc+">+</button></span></div>
-          <div class="row"><button class="btn gold" data-act="deal">Разложить</button><span class="hint" data-hint></span></div>
+          <div class="row small"><span>Людей: <b data-n>0</b></span></div>
+          <div class="row"><button class="btn gold" data-act="deal">Разложить</button><button class="btn" data-act="demo">Демо-команды</button><span class="hint" data-hint></span></div>
         </div>
-        <div class="stack"><div class="tiny mute" data-movehint>Перенести: перетащи человека или нажми на него, потом на другую команду.</div><div class="cols grow" data-cols></div></div>
-      </div></div>`;
-    const m = el.__m = { tc: st.teams.length || null, sel: null, sig: null };
+        <div class="stack tright">
+          <div class="tiny mute names-only">Перенести: перетащи человека или нажми на него, потом на другую команду.</div>
+          <div class="cols" data-cols></div>
+          <div class="howto" data-howto></div>
+        </div>
+      </div>
+      <div class="row tfoot"><button class="linkbtn" data-act="names"></button><span class="tiny mute">Название команды капитан поменяет со своего телефона (или здесь: нажми на название)</span></div>
+    </div>`;
+    const m = el.__m = { tc: st.teams.length || null, sel: null, sig: null, named: st.people.length > 0 };
     const cols = el.querySelector('[data-cols]');
 
     const deal = (btn) => {
@@ -200,6 +221,17 @@ export const teams = {
       if (S.state.scoreLog.length) armed(btn, 'Очки уже есть — нажми ещё раз, чтобы переложить', run);
       else run();
     };
+    const setCount = (btn, n) => {
+      if (n === S.state.teams.length && !S.state.people.length) return;
+      const run = () => {
+        m.tc = n;
+        m.sel = null;
+        if (S.state.people.length >= 2) { deal(el.querySelector('[data-act="deal"]')); return; } // names mode: deal again into n teams
+        S.dispatch({ type: 'teams/set', teams: presetTeams(n, S.state.teams) });
+      };
+      if (S.state.scoreLog.length) armed(btn, 'Очки уже есть — ещё раз', run);
+      else run();
+    };
     const move = (pi, ti) => {
       const list = S.state.teams.map((t) => ({ ...t, members: t.members.filter((x) => x !== pi) }));
       if (!list[ti]) return;
@@ -209,17 +241,26 @@ export const teams = {
     };
 
     el.onclick = (e) => {
+      const c = e.target.closest('[data-count]');
+      if (c) { setCount(c, Number(c.dataset.count)); return; }
       const a = e.target.closest('[data-act]');
       if (a) {
         const act = a.dataset.act;
         if (act === 'lobby') {
-          if (!S.state.teams.length) { S.toast('Сначала разложи людей по командам', true); return; }
+          if (!S.state.teams.length) { S.toast('Сначала выбери, сколько команд', true); return; }
           S.go('lobby');
         } else if (act === 'deal') deal(a);
-        else if (act === 'tc-' || act === 'tc+') {
-          const n = draftPeople(el).length;
-          m.tc = Math.max(2, Math.min(4, (m.tc || suggestTeamCount(n)) + (act === 'tc+' ? 1 : -1)));
-          teams.update(el, S);
+        else if (act === 'names') {
+          if (!m.named) { m.named = true; teams.update(el, S); return; }
+          if (!S.state.people.length) { m.named = false; teams.update(el, S); return; }
+          // back to «no names»: the names are dropped, the teams (names, colours, count) stay
+          armed(a, 'Имена сотрутся — нажми ещё раз', () => {
+            m.named = false;
+            m.sel = null;
+            for (const ta of el.querySelectorAll('textarea')) ta.value = '';
+            S.dispatch({ type: 'people/set', people: [] });
+            S.dispatch({ type: 'teams/set', teams: presetTeams(S.state.teams.length || 3, S.state.teams) });
+          });
         } else if (act === 'demo') {
           const per = { old: [], adult: [], young: [], kid: [] };
           for (let i = 0; i < 12; i++) per[GENS[i % 4][0]].push(`Игрок ${i + 1}`);
@@ -238,9 +279,12 @@ export const teams = {
     el.onchange = (e) => {
       const inp = e.target.closest('.tname');
       if (!inp) return;
-      const ti = Number(inp.dataset.tname);
-      const name = inp.value.trim().slice(0, 24) || (TEAM_PRESETS[ti] && TEAM_PRESETS[ti].name) || `Команда ${ti + 1}`;
-      S.dispatch({ type: 'teams/set', teams: S.state.teams.map((t, i) => (i === ti ? { ...t, name } : t)) });
+      const t = S.state.teams[Number(inp.dataset.tname)];
+      if (!t || inp.value.trim() === t.name) { if (t) inp.value = t.name; return; }
+      if (!S.dispatch({ type: 'team/rename', team: t.id, name: inp.value })) {
+        S.toast(`Название не подошло: пустое, длиннее ${TEAM_NAME_MAX} знаков или уже есть`, true);
+        inp.value = t.name;
+      }
     };
     cols.addEventListener('dragstart', (e) => { const mem = e.target.closest('.mem'); if (mem) e.dataTransfer.setData('text/plain', mem.dataset.p); });
     cols.addEventListener('dragover', (e) => { const col = e.target.closest('.col'); if (col) { e.preventDefault(); col.classList.add('drop'); } });
@@ -257,23 +301,34 @@ export const teams = {
   update(el, S) {
     const m = el.__m;
     const st = S.state;
+    if (st.people.length) m.named = true;
+    const named = m.named;
+    el.querySelector('.tscr').classList.toggle('named', named);
+    el.querySelector('[data-act="names"]').textContent = named ? (st.people.length ? 'Без имён (стереть имена)' : 'Без имён') : 'Ввести имена (необязательно)';
+    for (const b of el.querySelectorAll('[data-count]')) {
+      if (b.dataset.armed !== '1') b.classList.toggle('gold', Number(b.dataset.count) === st.teams.length);
+    }
     const draft = draftPeople(el);
-    const n = draft.length;
-    el.querySelector('[data-n]').textContent = String(n);
-    el.querySelector('[data-tc]').textContent = String(m.tc || suggestTeamCount(n));
-    const changed = st.teams.length && !samePeople(draft, st.people);
+    el.querySelector('[data-n]').textContent = String(draft.length);
+    const changed = st.teams.length && st.people.length && !samePeople(draft, st.people);
     el.querySelector('[data-hint]').textContent = changed ? 'Список изменился — нажми «Разложить»' : '';
     const dealBtn = el.querySelector('[data-act="deal"]');
-    if (dealBtn.dataset.armed !== '1') dealBtn.textContent = st.teams.length && !changed ? 'Ещё раз' : 'Разложить';
+    if (dealBtn.dataset.armed !== '1') dealBtn.textContent = st.people.length && !changed ? 'Ещё раз' : 'Разложить';
+    const howto = el.querySelector('[data-howto]');
+    const hsig = `${named}|${st.teams.length}`;
+    if (howto.__sig !== hsig) { howto.__sig = hsig; howto.innerHTML = named ? '' : howtoHtml(st.teams.length); howto.hidden = named; }
     const cols = el.querySelector('[data-cols]');
-    const sig = JSON.stringify([st.teams, st.people, m.sel]);
+    const now = Date.now();
+    const caps = st.teams.map((t) => captains(st, t.id, now));
+    const sig = JSON.stringify([st.teams, st.people, m.sel, named, caps]);
     if (sig === m.sig || (document.activeElement && document.activeElement.classList.contains('tname') && cols.contains(document.activeElement))) return;
     m.sig = sig;
     cols.innerHTML = st.teams.map((t, ti) => `<div class="col${m.sel != null && !t.members.includes(m.sel) ? ' target' : ''}" data-team="${ti}" style="--c:${color(t.color)}">
-        <input class="tname" data-tname="${ti}" value="${esc(t.name)}" maxlength="24" spellcheck="false">
-        <div class="small mute">${t.members.length} чел. · ${GENS.map(([g]) => t.members.filter((pi) => st.people[pi] && st.people[pi].gen === g).length).join(' / ')}</div>
-        <div class="members">${t.members.map((pi) => { const p = st.people[pi]; return p ? `<div class="mem${m.sel === pi ? ' sel' : ''}" draggable="true" data-p="${pi}"><span>${esc(p.name)}</span><span class="g">${GEN_SHORT[p.gen] || ''}</span></div>` : ''; }).join('')}</div>
-      </div>`).join('') || '<div class="panel mute">Команд пока нет: впиши имена и нажми «Разложить» (или «Демо-команды»).</div>';
+        <input class="tname" data-tname="${ti}" value="${esc(t.name)}" maxlength="${TEAM_NAME_MAX}" spellcheck="false" title="нажми, чтобы переименовать">
+        ${named ? `<div class="small mute">${t.members.length} чел. · ${GENS.map(([g]) => t.members.filter((pi) => st.people[pi] && st.people[pi].gen === g).length).join(' / ')}</div>
+        <div class="members">${t.members.map((pi) => { const p = st.people[pi]; return p ? `<div class="mem${m.sel === pi ? ' sel' : ''}" draggable="true" data-p="${pi}"><span>${esc(p.name)}</span><span class="g">${GEN_SHORT[p.gen] || ''}</span></div>` : ''; }).join('')}</div>`
+          : `<div class="cap">${capHtml(caps[ti])}</div>`}
+      </div>`).join('') || '<div class="panel mute">Команд пока нет: нажми «3 команды».</div>';
   },
 };
 
@@ -291,23 +346,50 @@ function captains(st, teamId, now) {
   }
   return { on, lost };
 }
-function capHtml(c) {
-  if (c.on) return `<span class="dot ok"></span>капитан на связи${c.on > 1 ? ` (телефонов: ${c.on})` : ''}`;
-  if (c.lost) return '<span class="dot"></span><span class="mute">нет связи с капитаном</span>';
+// short = the narrow lobby card without names (4 teams next to the QR): «на связи» / «нет связи»
+function capHtml(c, short = false) {
+  if (c.on) return `<span class="dot ok"></span>${short ? 'на связи' : 'капитан на связи'}${c.on > 1 ? (short ? ` · ${c.on} тел.` : ` (телефонов: ${c.on})`) : ''}`;
+  if (c.lost) return `<span class="dot"></span><span class="mute">${short ? 'нет связи' : 'нет связи с капитаном'}</span>`;
   return '<span class="dot"></span><span class="mute">ждём капитана</span>';
 }
 const hasProgress = (st) => st.scoreLog.length > 0 || Object.keys(st.rounds || {}).length > 0;
+function isDone(S, id) {
+  const r = S.rounds[id];
+  const rs = S.state.rounds[id];
+  try { return !!r && rs !== undefined && typeof r.done === 'function' && !!r.done(rs); } catch { return false; }
+}
 function roundStatus(S, id) {
   const st = S.state;
   const r = S.rounds[id];
   const rs = st.rounds[id];
   if (!r) return { cls: 'broken', text: 'не загрузился' };
   if (rs === undefined) return { cls: '', text: 'не начат' };
-  let done = false;
-  try { done = typeof r.done === 'function' && r.done(rs); } catch { done = false; }
   // no point count here: the number of score entries is not the number of points (r4 gave 3 entries = 6 points)
-  if (done) return { cls: 'done', text: '✓ сыгран', started: true };
+  if (isDone(S, id)) return { cls: 'done', text: '✓ сыгран', started: true };
   return { cls: 'live', text: st.roundId === id ? 'идёт — продолжить' : 'начат — продолжить', started: true };
+}
+
+// r2 «Битва поколений» and its chained round r5 (ROUND_CHAIN) are one card for the host: «+ ва-банк».
+const PAIR = Object.entries(ROUND_CHAIN); // [['r2', 'r5']]
+const chainedIds = new Set(PAIR.map(([, to]) => to));
+function pairOf(S, id) {
+  const to = ROUND_CHAIN[id];
+  return to && S.rounds[id] && S.rounds[to] ? to : null;
+}
+function pairStatus(S, id, to) {
+  const a = roundStatus(S, id);
+  const b = roundStatus(S, to);
+  if (a.cls === 'broken') return a;
+  if (a.cls === 'done' && b.cls === 'done') return { cls: 'done', text: '✓ сыгран', started: true };
+  if (a.cls === 'done') return { cls: 'live', text: b.started ? 'ва-банк — продолжить' : 'вопросы сыграны — дальше ва-банк', started: true };
+  if (a.started) return a;
+  if (b.started) return { cls: 'live', text: b.cls === 'done' ? 'ва-банк сыгран отдельно' : 'ва-банк начат отдельно', started: true };
+  return a;
+}
+// where a click on the pair card goes: the first part not finished yet (both finished: the second one)
+function pairTarget(S, id, to) {
+  if (!isDone(S, id)) return id;
+  return to;
 }
 
 export const lobby = {
@@ -318,18 +400,19 @@ export const lobby = {
         <button class="btn again" data-act="restart" hidden>Заново с этими командами</button>
         <div class="row" data-conn></div></div>
       <div class="lobby-grid">
-        <div class="cols" data-cols></div>
+        <div class="stack lobby-left"><div class="cols" data-cols></div><div class="howto" data-howto hidden></div></div>
         <div class="qr-box" style="align-items:center"><div class="qr mid">${qrSvg(u.cap)}</div><div class="small mute" style="text-align:center">Капитаны:<br>камера на QR</div></div>
       </div>
       <div class="rounds" data-rounds></div>
-      <div class="row">
+      <div class="row lobby-btns">
         <button class="btn" data-act="live"></button>
         <button class="btn" data-act="scores">Счёт <span class="k">S</span></button>
         <button class="btn" data-act="teams">Команды</button>
         <button class="btn" data-act="setup">Настройка</button>
         <button class="btn" data-act="music">Музыка <span class="k">M</span></button>
+        <button class="btn" data-act="remote">Пульт ведущего</button>
       </div></div>`;
-    const m = el.__m = { sigC: null, sigR: null };
+    const m = el.__m = { sigC: null, sigR: null, sigH: null };
     // the captain status goes grey with time, not only on a state change: refresh while this screen is open
     const timer = setInterval(() => {
       if (!el.isConnected || !S.state) { clearInterval(timer); return; }
@@ -339,12 +422,16 @@ export const lobby = {
       const reset = e.target.closest('[data-reset]');
       if (reset) {
         e.stopPropagation();
-        armed(reset, 'точно? ещё раз', () => S.dispatch({ type: 'round/reset', id: reset.dataset.reset }));
+        // the pair card «заново» restarts both parts (r2 and its ва-банк)
+        const ids = reset.dataset.reset.split(',').filter((id) => S.state.rounds[id] !== undefined);
+        armed(reset, 'точно? ещё раз', () => { for (const id of ids) S.dispatch({ type: 'round/reset', id }); });
         return;
       }
       const card = e.target.closest('[data-round]');
       if (card) {
-        const id = card.dataset.round;
+        let id = card.dataset.round;
+        const to = card.classList.contains('rcard') ? pairOf(S, id) : null;
+        if (to) id = pairTarget(S, id, to);
         if (!S.rounds[id]) { S.toast('Этот раунд не загрузился', true); return; }
         if (!S.state.teams.length) { S.toast('Сначала команды', true); return; }
         S.dispatch({ type: 'round/start', id });
@@ -358,6 +445,7 @@ export const lobby = {
       else if (act === 'scores') S.go('scores');
       else if (act === 'teams' || act === 'setup') S.go(act);
       else if (act === 'music') S.go('music-check');
+      else if (act === 'remote') showRemote(S);
       m.sigR = null;
     };
   },
@@ -371,36 +459,74 @@ export const lobby = {
     const sc = scores(st);
     const now = Date.now();
     const caps = st.teams.map((t) => captains(st, t.id, now));
+    // no names (quick setup): short cards + the instruction block under them
+    const named = st.teams.some((t) => (t.members || []).some((pi) => st.people[pi]));
     const sigC = JSON.stringify([st.teams, st.people, caps, sc]);
     if (sigC !== m.sigC) {
       m.sigC = sigC;
+      el.querySelector('.lobby-left').classList.toggle('named', named);
       el.querySelector('[data-cols]').innerHTML = st.teams.map((t, ti) => {
         const names = t.members.map((pi) => st.people[pi] && st.people[pi].name).filter(Boolean);
+        // no names: name on its own line (4 narrow cards), captain status and score under it
+        if (!named) return `<div class="lcol quick" style="--c:${color(t.color)}"><h2${Array.from(t.name).length > 10 ? ' class="long"' : ''}>${esc(t.name)}</h2><div class="row qline"><div class="cap">${capHtml(caps[ti], true)}</div><b class="lsc">${sc[t.id] || 0}</b></div></div>`;
         return `<div class="lcol" style="--c:${color(t.color)}"><div class="row" style="justify-content:space-between"><h2>${esc(t.name)}</h2><b style="font-size:calc(var(--u)*56)">${sc[t.id] || 0}</b></div>
           <div class="cap">${capHtml(caps[ti])}</div>
           <div class="names">${esc(names.join(', '))}</div></div>`;
       }).join('') || '<div class="panel mute">Команд нет — нажми «Команды».</div>';
+      const howto = el.querySelector('[data-howto]');
+      const hsig = `${named}|${st.teams.length}`;
+      if (m.sigH !== hsig) { m.sigH = hsig; howto.innerHTML = named ? '' : howtoHtml(st.teams.length); howto.hidden = named || !st.teams.length; }
     }
-    // round 3 has two candidates (owner picks one or none): both shown as «Раунд 3 А / Б»
-    const ids = ['r1', 'r2', 'r3c', 'r3t', 'r3k', 'r4', 'r5'];
+    // round 3 has candidates (owner picks one or none): «Раунд 3 А / Б / В». r5 is not a card of its own:
+    // it is the second half of r2 (ROUND_CHAIN), started from there; «ва-банк отдельно» is the way in for recovery.
+    const ids = ['r1', 'r2', 'r3c', 'r3t', 'r3k', 'r4', 'r5'].filter((id) => !(chainedIds.has(id) && PAIR.some(([from, to]) => to === id && pairOf(S, from) === id)));
     const LABEL = { r1: 'Раунд 1', r2: 'Раунд 2', r3c: 'Раунд 3 А', r3t: 'Раунд 3 Б', r3k: 'Раунд 3 В', r4: 'Раунд 4', r5: 'Раунд 5' };
-    const sigR = JSON.stringify([ids.map((id) => roundStatus(S, id)), st.roundId]);
+    const sigR = JSON.stringify([ids.map((id) => roundStatus(S, id)), ids.map((id) => pairOf(S, id) && roundStatus(S, pairOf(S, id))), st.roundId]);
     if (sigR !== m.sigR) {
       m.sigR = sigR;
       const box = el.querySelector('[data-rounds]');
       box.style.gridTemplateColumns = `repeat(${ids.length}, 1fr)`;
       box.classList.toggle('many', ids.length > 4);
-      box.innerHTML = ids.map((id, k) => {
+      box.innerHTML = ids.map((id) => {
         const r = S.rounds[id];
         const fail = S.roundErrors.find((x) => x.id === id);
-        const title = r ? r.title : (fail ? fail.title : id);
-        const s = roundStatus(S, id);
+        const to = pairOf(S, id);
+        const title = to ? `${r.title} + ва-банк` : r ? r.title : (fail ? fail.title : id);
+        const s = to ? pairStatus(S, id, to) : roundStatus(S, id);
+        const resetIds = to ? [id, to].filter((x) => st.rounds[x] !== undefined).join(',') : id;
         return `<div class="rcard ${s.cls}" role="button" tabindex="-1" data-round="${id}"><span class="n">${LABEL[id] || `Раунд ${id.slice(1)}`}</span><span class="t">${esc(title)}</span><span class="st">${esc(s.text)}</span>
-          ${s.started ? `<button class="btn reset" data-reset="${id}">заново</button>` : ''}</div>`;
+          ${to ? `<button class="sub" data-round="${to}" title="запасной вход: только ва-банк">ва-банк отдельно</button>` : ''}
+          ${s.started ? `<button class="btn reset" data-reset="${resetIds}">заново</button>` : ''}</div>`;
       }).join('');
     }
   },
 };
+
+// ---------------- host remote QR (overlay) ----------------
+// The small blurred QR on the setup screen was easy to miss: a big QR on request, Esc / click closes it.
+// While it is open it takes every key (nothing behind it reacts).
+let overlay = null;
+function overlayKey(e) {
+  e.stopImmediatePropagation();
+  e.preventDefault();
+  if (e.key === 'Escape' && !e.repeat) closeOverlay();
+}
+export function closeOverlay() {
+  if (!overlay) return;
+  overlay.remove();
+  overlay = null;
+  document.removeEventListener('keydown', overlayKey, true);
+}
+export function showRemote(S) {
+  closeOverlay();
+  overlay = document.createElement('div');
+  overlay.className = 'rq-ovl';
+  overlay.innerHTML = `<div class="rq-card"><div class="kick">Пульт ведущего</div><div class="qr rq">${qrSvg(S.urls().host)}</div>
+    <div class="rq-t">Только для ведущего — не показывай гостям.</div><div class="small mute"><span class="k">Esc</span> — закрыть</div></div>`;
+  overlay.onclick = () => closeOverlay();
+  document.body.appendChild(overlay);
+  document.addEventListener('keydown', overlayKey, true);
+}
 
 // ---------------- key hints (bottom strip of the round screen) ----------------
 // Round keys: a round may export `keyHints` (string[] or (rs, ctx) => string[], items 'X — выбыл');
@@ -444,8 +570,11 @@ export function keyHints(S) {
     own = typeof k === 'function' ? k(rs, c) : k;
   } catch (e) { console.error('[keyHints]', e); }
   if (!Array.isArray(own)) own = ROUND_HINTS[id] ? ROUND_HINTS[id](rs, c) : ['Пробел — дальше'];
-  const shell = [...(MUSIC_ROUNDS.has(id) ? ['P — пауза', 'R — повтор'] : []), 'S — счёт', 'Esc — лобби', 'H — скрыть'];
   const keyOf = (h) => String(h).split(' — ')[0].trim();
+  // finished round with a chain (r2 -> r5): Space opens the chained round, or the lobby if it is played too
+  const to = pairOf(S, id);
+  if (to && isDone(S, id)) own = [`Пробел — ${isDone(S, to) ? 'в лобби' : 'ва-банк'}`, ...own.filter((h) => keyOf(h) !== 'Пробел')];
+  const shell = [...(MUSIC_ROUNDS.has(id) ? ['P — пауза', 'R — повтор'] : []), 'S — счёт', 'Esc — лобби', 'H — скрыть'];
   const named = new Set(own.map(keyOf));
   return own.concat(shell.filter((h) => !named.has(keyOf(h)))).filter((h) => typeof h === 'string' && h);
 }
@@ -510,7 +639,7 @@ export function renderBoard(el, S) {
   el.innerHTML = `<div class="board"><div class="kick" style="text-align:center">Новый год · 2026</div><h1>Счёт</h1><div class="bars">${rows.map((x, i) => {
     if (x.s !== last) { place = i + 1; last = x.s; }
     return `<div class="brow${x.s === top && top > 0 ? ' first' : ''}" style="--c:${color(x.t.color)};animation-delay:${first ? i * 0.12 : 0}s">
-      <span class="pl">${place}</span><span class="nm">${esc(x.t.name)}</span><span class="track"><span class="fill" data-w="${width(x.s).toFixed(1)}"></span></span><span class="sc" data-v="${x.s}">${first ? 0 : num(x.s)}</span></div>`;
+      <span class="pl">${place}</span><span class="nm${Array.from(x.t.name).length > 12 ? ' long' : ''}">${esc(x.t.name)}</span><span class="track"><span class="fill" data-w="${width(x.s).toFixed(1)}"></span></span><span class="sc" data-v="${x.s}">${first ? 0 : num(x.s)}</span></div>`;
   }).join('') || '<div class="mute" style="text-align:center">Команд пока нет</div>'}</div>
     <div class="foot">Esc или S — назад</div></div>`;
   requestAnimationFrame(() => requestAnimationFrame(() => {

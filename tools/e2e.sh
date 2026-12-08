@@ -65,12 +65,31 @@ wait_js "__ng.net.connected >= 1" 15 && ok "brokers: $(js "__ng.net.connected + 
 shot setup
 [ "$(js "(() => { const t = document.querySelector('.urlline'); return !!t && t.textContent.includes('#k=' + __ng.secret); })()")" = "true" ] && ok "captain link on screen has #k=secret" || bad "captain link: $(js "(document.querySelector('.urlline') || {}).textContent")"
 js "document.fonts.check('40px \"NG Montserrat\"', 'әғқңөұүһі')" | grep -q true && ok "font loaded for Kazakh letters" || bad "font check"
+# teams without names (default): 3 ready teams, 2/3/4 buttons; names + demo behind «Ввести имена»
 "$B" click '[data-act="teams"]' >/dev/null 2>&1
-"$B" click '[data-act="demo"]' >/dev/null 2>&1
-wait_js "__ng.state.teams.length === 3 && __ng.state.people.length === 12" 5 && ok "demo teams 3 x 4" || bad "demo teams"
+wait_js "__ng.state.screen === 'teams' && __ng.state.teams.length === 3 && __ng.state.people.length === 0" 5 && ok "teams screen: 3 named teams by default, no people" || bad "default teams: $(js "JSON.stringify(__ng.state.teams.map(t => t.name))")"
+"$B" click '[data-count="4"]' >/dev/null 2>&1
+wait_js "__ng.state.teams.length === 4 && __ng.state.teams[3].name === 'Звёзды'" 3 && ok "«4 команды» -> 4 teams" || bad "4 teams"
+shot teams4
+"$B" click '[data-count="2"]' >/dev/null 2>&1
+wait_js "__ng.state.teams.length === 2" 3 && ok "«2 команды» -> 2 teams" || bad "2 teams"
+"$B" click '[data-count="3"]' >/dev/null 2>&1
+wait_js "__ng.state.teams.length === 3" 3 || bad "3 teams"
+[ "$(js "(() => { const h = document.querySelector('[data-howto]'); return !!h && !h.hidden && h.textContent.includes('1-2-3'); })()")" = "true" ] && ok "instruction block «1-2-3» on the teams screen" || bad "instruction block"
 shot teams
+"$B" click '[data-act="names"]' >/dev/null 2>&1
+"$B" click '[data-act="demo"]' >/dev/null 2>&1
+wait_js "__ng.state.teams.length === 3 && __ng.state.people.length === 12" 5 && ok "demo teams 3 x 4 (behind «Ввести имена»)" || bad "demo teams"
+shot teams-names
 "$B" click '[data-act="lobby"]' >/dev/null 2>&1
 wait_js "__ng.state.screen === 'lobby'" 5 || bad "lobby"
+[ "$(js "document.querySelectorAll('.rcard').length + '|' + document.querySelectorAll('.rcard[data-round=r5]').length + '|' + /ва-банк/.test(document.querySelector('.rcard[data-round=r2]').textContent)")" = "6|0|true" ] && ok "lobby: r5 inside the r2 card («+ ва-банк»), 6 cards" || bad "lobby cards: $(js "[...document.querySelectorAll('.rcard')].map(c => c.dataset.round).join(',')")"
+# host remote QR overlay: opens big, Esc closes it and stays in the lobby
+"$B" click '[data-act="remote"]' >/dev/null 2>&1
+wait_js "!!document.querySelector('.rq-ovl svg')" 3 && ok "«Пульт ведущего» -> big QR overlay" || bad "remote overlay"
+shot remote-qr
+key Escape
+wait_js "!document.querySelector('.rq-ovl') && __ng.state.screen === 'lobby'" 3 && ok "Esc closes the overlay, still in the lobby" || bad "overlay Esc"
 [ "$(js "JSON.stringify(__ng.view()).includes('Игрок')")" = "false" ] && ok "no names in the published state" || bad "names leak into publicView"
 # the game secret signs all traffic: it is in the QR link (#k=), never in what goes to the brokers
 SECRET="$(js "__ng.state.secret || __ng.secret")"
@@ -82,12 +101,20 @@ SECRET="$(js "__ng.state.secret || __ng.secret")"
 SIM_PID=$!
 wait_js "Object.values(__ng.state.devices).filter(d => d.role === 'cap' && d.team).length >= 3" 25 && ok "3 captains in the lobby" || bad "captains did not join"
 shot lobby
+# captain renames the team (phone message kind rename; the real phone page is checked by hand, see CONTRACT)
+CAP1="$(js "Object.entries(__ng.state.devices).find(([, d]) => d.role === 'cap' && d.team === 't1')[0]")"
+js "__ng.dispatch({ type: 'phone/in', msg: { mid: 'rn1', from: '$CAP1', team: 't1', kind: 'rename', payload: { name: 'Барсы' } } })" >/dev/null
+wait_js "__ng.state.teams[0].name === 'Барсы' && document.querySelector('.lcol h2').textContent === 'Барсы' && document.getElementById('toast').textContent.includes('Команда 1 теперь — «Барсы»')" 3 && ok "captain rename -> lobby card + toast" || bad "captain rename"
+js "__ng.dispatch({ type: 'phone/in', msg: { mid: 'rn2', from: '$CAP1', team: 't1', kind: 'rename', payload: { name: 'ёлки' } } })" >/dev/null
+[ "$(js "__ng.state.teams[0].name")" = "Барсы" ] && ok "duplicate name refused" || bad "duplicate rename accepted"
 
 # ---- 3. round 2: two questions, reload in the middle of the second
 "$B" click '[data-round="r2"]' >/dev/null 2>&1
 wait_js "__ng.state.screen === 'round' && __ng.state.roundId === 'r2'" 5 && ok "r2 started" || bad "r2 start"
 key Space
 wait_js "__ng.state.rounds.r2.phase === 'question'" 5 || bad "r2 q1 did not open"
+# r2 may open with a practice question (i = -1, not scored); the next one is then i = 0
+I0="$(js "__ng.state.rounds.r2.i")"; I1=$((I0 + 1))
 wait_js "__ng.state.rounds.r2.phase === 'reveal'" 25 && ok "r2 q1 closed: answered $(js "__ng.view().answered.join(',') || Object.keys(__ng.state.rounds.r2.answers).join(',')")" || bad "r2 q1 did not close"
 sleep 0.5
 S1="$(js "JSON.stringify(__ng.scores())")"
@@ -104,7 +131,7 @@ S1="$(js "JSON.stringify(__ng.scores())")"
 [ "$(js "JSON.stringify(Object.values(__ng.screenScores())) === JSON.stringify(Object.values(__ng.scores()))")" = "true" ] && ok "top bar shows $S1" || bad "top bar after manual points"
 shot r2-reveal
 key Space
-wait_js "__ng.state.rounds.r2.phase === 'question' && __ng.state.rounds.r2.i === 1" 5 || bad "r2 q2 did not open"
+wait_js "__ng.state.rounds.r2.phase === 'question' && __ng.state.rounds.r2.i === $I1" 5 || bad "r2 q2 did not open (i $(js "__ng.state.rounds.r2.i"), expected $I1)"
 shot r2-question
 # the score log right before the reload (sim phones answer q2 in 0.3-1.5 s, so q2 may close and add points
 # before or after the reload; what must survive is every entry that existed before it)
@@ -115,7 +142,7 @@ wait_js "!!window.__ng && !!document.querySelector('[data-act=continue]')" 15 &&
 shot continue
 key Space
 wait_js "__ng.state && __ng.state.screen === 'round'" 5 || bad "continue did not open the round"
-[ "$(js "__ng.state.rounds.r2.i")" = "1" ] && ok "same question after reload (q2)" || bad "question after reload: $(js "__ng.state.rounds.r2.i")"
+[ "$(js "__ng.state.rounds.r2.i")" = "$I1" ] && ok "same question after reload (i = $I1)" || bad "question after reload: $(js "__ng.state.rounds.r2.i")"
 [ "$(js "__ng.secret")" = "$SECRET" ] && ok "same secret after reload (phones keep working)" || bad "secret changed after reload"
 [ "$(js "JSON.stringify(__ng.state.scoreLog.slice(0, $NLOG1))")" = "$LOG1" ] && ok "score log kept after reload ($NLOG1 entries; scores now $(js "JSON.stringify(__ng.scores())"))" || bad "score log after reload differs: $(js "JSON.stringify(__ng.state.scoreLog.slice(0, $NLOG1))") vs $LOG1"
 wait_js "__ng.state.rounds.r2.phase === 'reveal'" 25 && ok "r2 q2 closed after reload (phones kept going)" || bad "r2 q2 did not close"
@@ -132,11 +159,10 @@ shot scores
 key Escape
 wait_js "__ng.state.screen === 'round'" 3 && ok "Esc from scoreboard -> back to round" || bad "Esc from scoreboard"
 
-# ---- 5. round 5 to the end
-key Escape
-wait_js "__ng.state.screen === 'lobby'" 3 || bad "Esc -> lobby"
-"$B" click '[data-round="r5"]' >/dev/null 2>&1
-wait_js "__ng.state.roundId === 'r5' && __ng.state.screen === 'round'" 5 && ok "r5 started" || bad "r5 start"
+# ---- 5. r2 summary -> Space -> r5 («ва-банк», ROUND_CHAIN); r2 is fast-forwarded to its summary
+js "(() => { const r = __ng.state.rounds.r2; r.phase = 'done'; r.at = Date.now() - 5000; return true; })()" >/dev/null
+key Space
+wait_js "__ng.state.roundId === 'r5' && __ng.state.screen === 'round'" 5 && ok "r2 summary + Space -> r5 started (chain)" || bad "chain r2 -> r5: roundId $(js "__ng.state.roundId")"
 i=0; shots=""
 while [ $i -lt 60 ]; do
   ph="$(js "__ng.state.rounds.r5.phase")"
@@ -164,7 +190,7 @@ shot live
 key l
 key Escape
 wait_js "__ng.state.screen === 'lobby'" 3
-[ "$(js "document.querySelectorAll('.rcard.done').length")" = "1" ] && ok "lobby marks r5 as played" || bad "lobby done marks: $(js "document.querySelectorAll('.rcard.done').length")"
+[ "$(js "document.querySelectorAll('.rcard.done').length + '|' + document.querySelector('.rcard.done')?.dataset.round")" = "1|r2" ] && ok "lobby marks «Битва поколений + ва-банк» as played" || bad "lobby done marks: $(js "document.querySelectorAll('.rcard.done').length")"
 shot lobby-after
 [ -z "$(${B} console --errors 2>/dev/null | grep -i '\[error\]' | grep -v 'favicon')" ] && ok "no console errors" || { bad "console errors:"; "$B" console --errors 2>/dev/null | grep -i '\[error\]' | head -5; }
 

@@ -10,6 +10,24 @@ const SCREENS = ['start', 'setup', 'teams', 'lobby', 'round', 'scores', 'music-c
 const HOST_GLOBAL_ACTIONS = new Set(['screen/go', 'score/add', 'score/undo', 'live/toggle', 'remote/ack', 'game/restart-keep-teams']);
 const PHONE_KINDS = new Set(['answer', 'bet', 'order', 'number']);
 
+// Team names: a captain may rename the team from the phone, the host on the laptop — only off the
+// round (setup / teams / lobby). Names go to every phone and the TV (not personal data).
+export const TEAM_NAME_MAX = 18;
+const RENAME_SCREENS = new Set(['setup', 'teams', 'lobby']);
+// -> cleaned name or null: control / bidi / zero-width chars removed, spaces collapsed, trimmed, 1..18 code points
+export function cleanTeamName(raw) {
+  if (typeof raw !== 'string') return null;
+  const s = raw.replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u2028-\u202E\u2060-\u2069\uFEFF]/g, '').replace(/\s+/g, ' ').trim();
+  const n = Array.from(s).length;
+  return n >= 1 && n <= TEAM_NAME_MAX ? s : null;
+}
+
+// Round chain (shell level): «next» on a finished round opens the chained round, so r2 «Битва
+// поколений» and r5 «ва-банк» play as one round for the host. If the chained round is already
+// finished, «next» returns to the lobby. Rounds themselves know nothing about it.
+export const ROUND_CHAIN = { r2: 'r5' };
+const CHAIN_GUARD_MS = 1000; // a double Space on the last reveal must not skip the round summary
+
 function finalRevealPending(state) {
   const rs = state.rounds ? state.rounds[state.roundId] : null;
   return state.roundId === 'r5' && state.screen === 'round' && !!rs && rs.phase === 'final' && (rs.shown || 0) < (state.teams || []).length;
@@ -141,6 +159,15 @@ function applyPhoneIn(state, msg, ctx, seq) {
     return { next: r ? r.next : { ...state }, control: true };
   }
 
+  // Captain renames the team: only from a phone registered (hello/ping) as a captain of that team.
+  if (msg.kind === 'rename') {
+    const dev = typeof msg.from === 'string' && state.devices ? state.devices[msg.from] : null;
+    if (!dev || dev.role !== 'cap' || !hasTeam(state, msg.team) || dev.team !== msg.team) return null;
+    const p = msg.payload;
+    const next = renameTeam(state, msg.team, p && p.name);
+    return next ? { next, control: false } : null;
+  }
+
   if (PHONE_KINDS.has(msg.kind)) {
     const id = state.roundId;
     if (!id || !hasTeam(state, msg.team)) return null;
@@ -149,6 +176,35 @@ function applyPhoneIn(state, msg, ctx, seq) {
     return next ? { next, control: false } : null;
   }
   return null;
+}
+
+// -> new state or null (bad / duplicate / same name, or a round is on).
+function renameTeam(state, team, raw) {
+  if (!RENAME_SCREENS.has(state.screen) || !hasTeam(state, team)) return null;
+  const name = cleanTeamName(raw);
+  if (!name) return null;
+  const low = name.toLowerCase();
+  if ((state.teams || []).some((t) => t.id !== team && String(t.name).toLowerCase() === low)) return null;
+  if (state.teams.find((t) => t.id === team).name === name) return null;
+  return { ...state, teams: state.teams.map((t) => (t.id === team ? { ...t, name } : t)) };
+}
+
+function roundDone(round, rs) {
+  return !!round && rs !== undefined && safe(() => typeof round.done === 'function' && !!round.done(rs), false);
+}
+
+// «next» on a finished round with a chain (ROUND_CHAIN) -> start the chained round, or the lobby
+// when that one is finished too. null when the chain does not apply.
+function chainStep(state, id, ctx, seq) {
+  const to = ROUND_CHAIN[id];
+  const rounds = ctx && ctx.rounds ? ctx.rounds : {};
+  const rs = state.rounds ? state.rounds[id] : undefined;
+  if (!to || state.screen !== 'round' || !roundDone(rounds[id], rs)) return null;
+  const now = ctx && typeof ctx.now === 'number' ? ctx.now : 0;
+  if (rs && Number.isFinite(rs.at) && now - rs.at < CHAIN_GUARD_MS) return null;
+  if (!rounds[to] || roundDone(rounds[to], state.rounds[to])) return { ...state, screen: 'lobby' };
+  const r = step(state, { type: 'round/start', id: to }, ctx, seq);
+  return r ? r.next : null;
 }
 
 // -> {next, control} or null when nothing changes. `seq` is the seq the new state will get.
@@ -224,11 +280,17 @@ function step(state, action, ctx, seq) {
     case 'remote/ack':
       next = { ...state };
       break;
+    case 'team/rename':
+      next = renameTeam(state, action.team, action.name);
+      break;
     case 'phone/in':
       return applyPhoneIn(state, action.msg, ctx, seq);
     default: {
       const id = roundIdOf(type);
-      if (id && id === state.roundId) next = applyRound(state, id, action, ctx, seq);
+      if (id && id === state.roundId) {
+        next = applyRound(state, id, action, ctx, seq);
+        if (!next && type === `${id}/next`) next = chainStep(state, id, ctx, seq);
+      }
     }
   }
   return next ? { next, control } : null;

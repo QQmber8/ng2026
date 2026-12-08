@@ -135,12 +135,23 @@ function dispatch(action) {
   const overlay = (x) => x === 'scores' || x === 'music-check';
   if (next.screen !== state.screen && overlay(next.screen) && !overlay(state.screen)) prevScreen = state.screen;
   const from = state.screen;
+  const prev = state;
   state = next;
   if (next.screen !== from) musicOnScreen(from, next.screen);
+  else if (from === 'round' && next.roundId !== prev.roundId) musicOnScreen('round', 'lobby'); // chain r2 -> r5: stop r2's clip
+  if (action.type === 'phone/in' && next.teams !== prev.teams) renamedToast(prev, next);
   persist();
   publish();
   scheduleRender();
   return true;
+}
+
+// A captain renamed the team from the phone (team/rename via phone/in): tell the room on the TV.
+function renamedToast(prev, next) {
+  next.teams.forEach((t, i) => {
+    const o = prev.teams.find((x) => x.id === t.id);
+    if (o && o.name !== t.name) toast(`Команда ${i + 1} теперь — «${t.name}»`);
+  });
 }
 
 // Leaving the round: the scoreboard pauses the clip (and resumes it on the way back), any
@@ -311,8 +322,10 @@ function scheduleRender() {
 }
 function remount() { mounted = null; scheduleRender(); }
 
+let renderedScr = null;
 function render() {
   const scr = state ? state.screen : 'start';
+  if (scr !== renderedScr || standby) { renderedScr = scr; try { screens.closeOverlay(); } catch { /* ignore */ } } // remote QR overlay: only on the screen it was opened on
   const roundOk = !!state && !!state.roundId && !!ROUND_MAP[state.roundId] && state.rounds[state.roundId] !== undefined;
   const showGame = scr === 'round' && roundOk;
   const showBoard = scr === 'scores' && !!state;

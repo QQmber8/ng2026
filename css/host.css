@@ -213,3 +213,54 @@ body.is-round #fx { display: none; }
 .tb .chips { flex: none; margin: 0 auto; }
 .tb .pill, .tb .conn { flex: none; }
 .tb .chip .nm { max-width: calc(var(--u) * 200); }
+
+/* ---- teams without names (shell-teams 08.12): 2/3/4 buttons, instruction block, names behind a link ---- */
+.tcount { gap: calc(var(--u) * 20); }
+.tcount > span { font-size: calc(var(--u) * 36); font-weight: 700; margin-right: calc(var(--u) * 8); }
+.tcount .btn.big { min-width: calc(var(--u) * 300); justify-content: center; }
+.tscr:not(.named) .teams-grid { grid-template-columns: 1fr; flex: none; }
+.tscr:not(.named) .names-pane, .tscr:not(.named) .names-only { display: none; }
+.tscr.named .cols { flex: 1; }
+.tscr:not(.named) .col { padding: calc(var(--u) * 26) calc(var(--u) * 30); gap: calc(var(--u) * 14); }
+.tscr:not(.named) .tname { font-size: calc(var(--u) * 50); }
+.tscr .tfoot { margin-top: auto; gap: calc(var(--u) * 30); }
+.linkbtn { background: none; border: 0; padding: calc(var(--u) * 6) 0; color: var(--mute); text-decoration: underline; text-underline-offset: .2em; font-size: calc(var(--u) * 28); font-weight: 600; cursor: pointer; }
+.linkbtn:hover { color: var(--gold2); }
+.howto { background: var(--panel); border: 2px solid var(--line); border-radius: calc(var(--u) * 28); padding: calc(var(--u) * 24) calc(var(--u) * 36); }
+.howto ol { margin: calc(var(--u) * 10) 0 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: calc(var(--u) * 10); font-size: calc(var(--u) * 40); font-weight: 650; line-height: 1.2; }
+.howto ol b { color: var(--gold); letter-spacing: .06em; }
+.howto li.mute { font-size: .78em; font-weight: 500; }
+.lobby-left { min-width: 0; }
+.lobby-left.named .cols { flex: 1; flex-shrink: 1; }
+.lobby-left:not(.named) .lcol { gap: calc(var(--u) * 14); }
+.lobby-left .howto { padding: calc(var(--u) * 18) calc(var(--u) * 30); }
+.lobby-left .howto ol { font-size: calc(var(--u) * 34); gap: calc(var(--u) * 6); }
+.rcard .sub { align-self: flex-start; margin-top: auto; background: none; border: 0; padding: calc(var(--u) * 2) 0 0; color: var(--mute); opacity: .75; text-decoration: underline; text-underline-offset: .2em; font-size: calc(var(--u) * 22); font-weight: 600; cursor: pointer; }
+.rcard .sub:hover { color: var(--gold2); opacity: 1; }
+
+/* host remote QR overlay (lobby / setup «Пульт ведущего») */
+.rq-ovl { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: rgba(4, 7, 16, .93); cursor: pointer; animation: tin .2s ease-out; }
+.rq-card { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 22); padding: calc(var(--u) * 40) calc(var(--u) * 64); border-radius: calc(var(--u) * 36); background: var(--bg2); border: 3px solid var(--gold); text-align: center; }
+.qr.rq { width: calc(var(--u) * 640); height: calc(var(--u) * 640); padding: calc(var(--u) * 24); }
+.rq-t { font-size: calc(var(--u) * 44); font-weight: 800; color: var(--gold2); }
+.lcol.quick { gap: calc(var(--u) * 6); padding: calc(var(--u) * 20) calc(var(--u) * 26); }
+.lcol.quick h2 { font-size: calc(var(--u) * 46); }
+.lcol.quick .qline { justify-content: space-between; flex-wrap: nowrap; gap: calc(var(--u) * 12); }
+.lcol.quick .cap { font-size: calc(var(--u) * 26); min-width: 0; white-space: nowrap; overflow: hidden; }
+.lcol.quick .lsc { font-size: calc(var(--u) * 56); line-height: 1; flex: none; }
+.lobby-grid > .lobby-left { overflow: hidden; }
+.lobby-left .howto .kick { font-size: calc(var(--u) * 26); }
+.lobby-left .howto ol { font-size: calc(var(--u) * 32); margin-top: calc(var(--u) * 6); }
+.lobby-btns { flex-wrap: nowrap; gap: calc(var(--u) * 18); }
+.lobby-btns .btn { font-size: calc(var(--u) * 30); padding: calc(var(--u) * 14) calc(var(--u) * 26); white-space: nowrap; }
+/* 4 narrow cards next to the QR: «Мандарины» and «ждём капитана» must fit without cutting */
+.lcol.quick { padding: calc(var(--u) * 20); }
+.lcol.quick h2 { font-size: calc(var(--u) * 44); }
+.lcol.quick .cap { font-size: calc(var(--u) * 24); }
+.lcol.quick .lsc { font-size: calc(var(--u) * 50); }
+/* names up to 18 characters (captain rename): wrap to two lines in the narrow lobby card, smaller on the scoreboard */
+.lcol.quick h2 { white-space: normal; overflow-wrap: break-word; line-height: 1.05; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.lcol.quick h2.long { font-size: calc(var(--u) * 38); }
+.brow { grid-template-columns: calc(var(--u) * 90) calc(var(--u) * 480) 1fr calc(var(--u) * 190); }
+.brow .nm.long { font-size: calc(var(--u) * 40); }
+.brow .fill { display: block; } /* a span: without it the width never applied and the bars stayed empty */

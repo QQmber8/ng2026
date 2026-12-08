@@ -9,6 +9,17 @@ export const TEAM_PRESETS = [
 
 const GEN_ORDER = ['old', 'adult', 'young', 'kid'];
 
+// Quick setup without names: n teams (2..4) with the preset names and colours, no members.
+// A team that stays (same id t1..tn) keeps its name — a captain may have renamed it already.
+export function presetTeams(n, prev = []) {
+  const count = Math.max(2, Math.min(TEAM_PRESETS.length, Math.floor(Number(n) || 3)));
+  return Array.from({ length: count }, (_, i) => {
+    const id = `t${i + 1}`;
+    const old = (prev || []).find((t) => t && t.id === id);
+    return { id, name: (old && old.name) || TEAM_PRESETS[i].name, color: TEAM_PRESETS[i].color, members: [] };
+  });
+}
+
 export function suggestTeamCount(nPeople) {
   return nPeople <= 16 ? 3 : 4;
 }

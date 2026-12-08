@@ -1,12 +1,17 @@
 // Captain screen: team pick (remembered per room) and the PhoneView screens
 // wait / choice / bet / order / number / result (docs/CONTRACT.md, PhoneView).
 import { esc, safeColor, OPTS, lsGet, lsSet, lsJson, put, teamById } from './dom.js';
+import { cleanTeamName, TEAM_NAME_MAX } from '../core/state.js';
 
 const RETRY_MS = 9000; // sent but not taken after 9 s: let the captain tap again
 const PICK_TTL_MS = 10 * 60 * 1000; // a local pick older than this belongs to an old game
 const NEW_OPEN_MS = 3000; // a deadline later than the known one by > 3 s = the question was reopened
-const KIND = { choice: 'answer', bet: 'bet', order: 'order', number: 'number' };
-const ALIAS = { choice: 'choice', bet: 'bet', order: 'order' }; // DECISIONS 08.12: {qid, value, <alias>}
+const RENAME_SCREENS = new Set(['setup', 'teams', 'lobby']); // the host takes team/rename only off-round
+const RENAME_WAIT_MS = 10000;
+// music-v2 (08.12): view 'buzz' (big «ЗНАЕМ!») is sent as kind 'answer' {qid, value:1}; view 'bid' (auction
+// seconds, 0 = pass) as kind 'bet' {qid, value, bet} — kinds the host already forwards to the round
+const KIND = { choice: 'answer', bet: 'bet', order: 'order', number: 'number', buzz: 'answer', bid: 'bet' };
+const ALIAS = { choice: 'choice', bet: 'bet', order: 'order', bid: 'bet' }; // DECISIONS 08.12: {qid, value, <alias>}
 
 function plural(n, one, few, many) {
   const a = Math.abs(n) % 100;
@@ -40,6 +45,9 @@ export function createCaptain({ room, els, send, getState, info }) {
   let lastSeq = null;
   let draft = { key: '', seq: [] }; // order view: item indexes in tap order
   let cdKey = null;
+  let renaming = false; // the «Название команды» form is open
+  let renameErr = '';
+  let renamePending = null; // {name, at}: sent, the published state does not show it yet
 
   const validTeam = (s) => (teamById(s, team) ? team : null);
   const viewOf = (s, t) => (s ? (s.phones && t && s.phones[t]) || s.phone || null : null);
@@ -219,6 +227,35 @@ export function createCaptain({ room, els, send, getState, info }) {
     return `${head('Ваш ответ')}<div class="sent"><div class="sent-big">${esc(value)}</div>${sentLine(st)}<p class="mute">Изменить нельзя.</p></div>`;
   }
 
+  // music-v2 «ЗНАЕМ!»: open = the button works; mine = this team's place in the press order (1 = first)
+  function buzzHtml(v, st) {
+    const mine = Number.isInteger(v.mine) ? v.mine : null;
+    const top = `<p class="buzz-h">${v.practice ? 'Тренировка · не считается' : v.joker ? '🃏 Джокер · очки ×2' : 'Угадай мелодию'}</p>`;
+    if (v.open && mine == null && (st === 'open' || st === 'retry')) {
+      return `<div class="buzz">${top}${retryNote(st)}<button class="buzz-b" data-act="buzz" data-v="1" aria-label="Знаем">ЗНАЕМ!</button><p class="mute">${v.practice ? 'Нажмите — на экране будет видно, кто первый' : 'Узнали песню — жмите!'}</p></div>`;
+    }
+    if (mine != null || st === 'accepted' || st === 'sending') {
+      const txt = v.text || (st === 'sending' ? 'Нажато! Отправляем…' : 'Нажато ✓ Смотрите на экран');
+      return `<div class="buzz">${top}<div class="buzz-b is-done${mine === 1 ? ' is-first' : ''}">${mine ? esc(mine) : '✓'}</div><p class="sent-t is-ok">${esc(txt)}</p></div>`;
+    }
+    return `<div class="buzz">${top}<div class="buzz-b is-off">ЗНАЕМ!</div><p class="wait-t">${esc(v.text || 'Смотрите на экран')}</p></div>`;
+  }
+
+  // music-v2 auction: sealed bid in seconds (0 = pass)
+  function bidHtml(v, st, pick) {
+    const opts = Array.isArray(v.options) && v.options.length ? v.options : [1, 2, 3, 5];
+    if (st === 'open' || st === 'retry') {
+      const btns = opts.map((n) => `<button class="btn btn-bet" data-act="bid" data-v="${esc(n)}">${esc(n)} с</button>`).join('');
+      const pass = v.pass ? '<button class="btn btn-ghost btn-pass" data-act="bid" data-v="0">Пас</button>' : '';
+      return `${head('Аукцион · тайная ставка')}<h1 class="topic">С какой секунды угадаете?</h1><p class="mute">Меньше всех — слушаете и отвечаете. За 1–2 с: +3, за 3–5 с: +2</p>${retryNote(st)}<div class="bets bets-2">${btns}</div>${pass}`;
+    }
+    if (st === 'closed') return closedHtml();
+    const value = pick ? pick.value : v.mine;
+    if (!Number.isInteger(value)) return head('Аукцион') + teamAnsweredHtml('Ставка вашей команды уже принята');
+    const ok = st === 'accepted' ? '<p class="sent-t is-ok">Ставка принята ✓</p>' : sentLine(st);
+    return `${head('Аукцион')}<div class="sent"><div class="sent-big">${value ? `${esc(value)} с` : 'Пас'}</div>${ok}<p class="mute">Изменить нельзя. Ставки откроются на экране</p></div>`;
+  }
+
   function resultHtml(s, v) {
     let tone = v.tone === 'good' || v.tone === 'bad' ? v.tone : 'neutral';
     let extra = '';
@@ -232,6 +269,62 @@ export function createCaptain({ room, els, send, getState, info }) {
     }
     const mark = tone === 'good' ? '✓' : tone === 'bad' ? '✗' : '★';
     return `<div class="result tone-${tone}"><div class="result-mark" aria-hidden="true">${mark}</div>${extra}<p class="result-t">${esc(v.text || '')}</p></div>`;
+  }
+
+  // Captain renames the team (setup / teams / lobby only; the host checks the same rules: 1–18 chars, no duplicate).
+  function renameHtml(s) {
+    const t = teamById(s, team);
+    if (!t || !RENAME_SCREENS.has(s.screen)) {
+      renaming = false;
+      return '';
+    }
+    if (renamePending) {
+      if (t.name === renamePending.name) renamePending = null;
+      else if (Date.now() - renamePending.at > RENAME_WAIT_MS) {
+        renamePending = null;
+        renameErr = 'Название не поменялось. Возможно, такое уже есть — попробуйте другое';
+        renaming = true;
+      } else return '<p class="rename-wait mute">Меняем название…</p>';
+    }
+    if (!renaming) return '<button class="link rename-open" data-act="rename">✏️ Название команды</button>';
+    return `<form class="rename" data-form="rename" autocomplete="off"><label class="mute" for="tn">Название команды (до ${TEAM_NAME_MAX} знаков)</label>
+      <input id="tn" class="rename-in" type="text" maxlength="${TEAM_NAME_MAX}" value="${esc(t.name)}" enterkeyhint="done" spellcheck="false">
+      <p class="note" id="tnErr"${renameErr ? '' : ' hidden'}>${esc(renameErr)}</p>
+      <div class="row"><button type="button" class="btn btn-ghost" data-act="rename-cancel">Отмена</button><button class="btn btn-gold" type="submit">Сохранить</button></div></form>`;
+  }
+
+  function submitRename(f) {
+    const s = getState();
+    const t = s ? teamById(s, team) : null;
+    const input = f.querySelector('#tn');
+    if (!t || !input || !RENAME_SCREENS.has(s.screen)) {
+      renaming = false;
+      render();
+      return;
+    }
+    const name = cleanTeamName(input.value);
+    renameErr = '';
+    if (!name) renameErr = `Название — от 1 до ${TEAM_NAME_MAX} знаков`;
+    else if ((s.teams || []).some((x) => x.id !== t.id && String(x.name).toLowerCase() === name.toLowerCase())) renameErr = 'Такое название уже есть';
+    if (renameErr) {
+      const err = els.main.querySelector('#tnErr');
+      if (err) {
+        err.textContent = renameErr;
+        err.hidden = false;
+      }
+      return;
+    }
+    input.blur();
+    renaming = false;
+    if (name !== t.name) {
+      const tid = team;
+      renamePending = { name, at: Date.now() };
+      send({ team: tid, kind: 'rename', payload: { name } }, (st) => {
+        const x = teamById(st, tid);
+        return !x || x.name === name || !RENAME_SCREENS.has(st.screen);
+      });
+    }
+    render();
   }
 
   function pickHtml(s) {
@@ -251,7 +344,7 @@ export function createCaptain({ room, els, send, getState, info }) {
     if (!Array.isArray(s.teams) || !s.teams.length) return waitHtml('Ведущий собирает команды. Подождите немного', '🎄');
     if (picking || !validTeam(s)) return pickHtml(s);
     const v = viewOf(s, team);
-    if (!v || typeof v.view !== 'string') return waitHtml(s.live ? 'Живой режим — отвечайте вслух' : WAIT_TEXT[s.screen] || 'Ждём ведущего');
+    if (!v || typeof v.view !== 'string') return waitHtml(s.live ? 'Живой режим — отвечайте вслух' : WAIT_TEXT[s.screen] || 'Ждём ведущего') + renameHtml(s);
     if (v.view === 'wait') return waitHtml(v.text || 'Ждём ведущего');
     if (v.view === 'result') return resultHtml(s, v);
     if (!KIND[v.view]) return waitHtml('Смотрите на экран');
@@ -262,7 +355,118 @@ export function createCaptain({ room, els, send, getState, info }) {
     if (v.view === 'choice') return choiceHtml(v, st, pick);
     if (v.view === 'bet') return betHtml(v, st, pick);
     if (v.view === 'order') return orderHtml(v, st, pick, key);
+    if (v.view === 'buzz') return buzzHtml(v, st);
+    if (v.view === 'bid') return bidHtml(v, st, pick);
+    if (v.view === 'dial') return dialHtml(v, st, pick);
     return numberHtml(v, st, pick);
+  }
+
+  // ---- view 'dial' (r3w «Длина волны», 08.12): the captain drags the needle on a half-dial 0..100.
+  // While dragging: kind 'number' {qid, value, live:true} at most every DIAL_LIVE_MS, no resend (the TV needle
+  // follows); «Готово»: kind 'number' {qid, value} through answer() (resent until the view moves on).
+  // The needle is painted from the DOM (paintDial), never from the HTML, so a drag survives every re-render.
+  let dial = { key: '', value: null, touched: false, last: 0, sent: null, t: null };
+  let dialDrag = false;
+
+  function dialHtml(v, st, pick) {
+    if (st === 'closed') return closedHtml();
+    const ends = `<div class="dial-ends"><span class="dial-l">◀ ${esc(v.left || '')}</span><span class="dial-r">${esc(v.right || '')} ▶</span></div>`;
+    if (st === 'open' || st === 'retry') {
+      return `${head(v.practice ? 'Пробный ход · стрелка' : 'Ставьте стрелку')}${retryNote(st)}
+        <div class="dial" data-dial>${DIAL_SVG}</div>${ends}
+        <div class="dial-nudge"><button class="btn btn-sm" data-act="dial-step" data-v="-1" aria-label="Левее">◀</button><span class="dial-tip">Ведите пальцем по дуге — стрелка на экране тоже двигается</span><button class="btn btn-sm" data-act="dial-step" data-v="1" aria-label="Правее">▶</button></div>
+        <button class="btn btn-gold btn-xl" data-act="dial-done">Готово ✓</button>`;
+    }
+    return `${head('Стрелка')}<div class="dial is-locked" data-dial>${DIAL_SVG}</div>${ends}<div class="sent">${sentLine(st)}<p class="mute">Стрелка зафиксирована${pick ? '' : ' ведущим'}. Смотрите на экран</p></div>`;
+  }
+
+  function paintDial(value) {
+    const n = els.main.querySelector('[data-dial] .dial-n');
+    const tr = `rotate(${((value - 50) * 1.8).toFixed(1)} 100 102)`;
+    if (n && n.getAttribute('transform') !== tr) n.setAttribute('transform', tr);
+  }
+
+  // after every render: the local value (or the TV's, until this phone touched the dial; the pick once locked)
+  function syncDial() {
+    if (!els.main.querySelector('[data-dial]')) return;
+    const v = viewOf(getState(), team);
+    if (!v || v.view !== 'dial') return;
+    const key = `dial:${v.qid}`;
+    if (dial.key !== key) {
+      clearTimeout(dial.t);
+      dial = { key, value: null, touched: false, last: 0, sent: null, t: null };
+    }
+    if (!dial.touched && Number.isFinite(v.value)) dial.value = v.value;
+    if (dial.value == null) dial.value = 50;
+    const pick = pickFor(key);
+    paintDial(pick && Number.isFinite(pick.value) ? pick.value : dial.value);
+  }
+
+  function dialLive(force) {
+    const v = viewOf(getState(), team);
+    if (!v || v.view !== 'dial' || `dial:${v.qid}` !== dial.key || dial.value == null) return;
+    if (dial.sent === dial.value) return;
+    const wait = DIAL_LIVE_MS - (Date.now() - dial.last);
+    if (!force && wait > 0) {
+      if (!dial.t) dial.t = setTimeout(() => { dial.t = null; dialLive(true); }, wait);
+      return;
+    }
+    clearTimeout(dial.t);
+    dial.t = null;
+    dial.last = Date.now();
+    dial.sent = dial.value;
+    send({ team, kind: 'number', payload: { qid: v.qid, value: dial.value, live: true } });
+  }
+
+  function setDial(value, force) {
+    const s = getState();
+    const v = viewOf(s, team);
+    if (!s || !v || v.view !== 'dial' || !validTeam(s)) return;
+    const key = `dial:${v.qid}`;
+    const st = statusOf(s, v, key);
+    if (dial.key !== key || (st !== 'open' && st !== 'retry')) return;
+    dial.value = Math.max(0, Math.min(100, Math.round(value)));
+    dial.touched = true;
+    paintDial(dial.value);
+    dialLive(force);
+  }
+
+  // finger position -> value: angle around the hub (100, 102 in the 200×112 SVG); below the hub = nearest end
+  function dialAt(x, y) {
+    const svg = els.main.querySelector('[data-dial] svg');
+    if (!svg) return null;
+    const r = svg.getBoundingClientRect();
+    if (!r.width) return null;
+    const cx = r.left + r.width / 2;
+    const cy = r.top + (r.height * 102) / 112;
+    let a = Math.atan2(cy - y, x - cx);
+    if (a < 0) a = x < cx ? Math.PI : 0;
+    return 100 * (1 - a / Math.PI);
+  }
+
+  function onDialDown(e) {
+    const box = e.target.closest('[data-dial]');
+    if (!box || box.classList.contains('is-locked')) return;
+    e.preventDefault();
+    dialDrag = true;
+    try {
+      box.setPointerCapture(e.pointerId);
+    } catch {
+      /* ignore */
+    }
+    const val = dialAt(e.clientX, e.clientY);
+    if (val != null) setDial(val, false);
+  }
+  function onDialMove(e) {
+    if (!dialDrag) return;
+    e.preventDefault();
+    const val = dialAt(e.clientX, e.clientY);
+    if (val != null) setDial(val, false);
+  }
+  function onDialUp() {
+    if (!dialDrag) return;
+    dialDrag = false;
+    dialLive(true);
   }
 
   // Per new state: notice a question that was opened again (round reset / rehearsal:
@@ -329,7 +533,12 @@ export function createCaptain({ room, els, send, getState, info }) {
     document.body.style.setProperty('--team', t && !picking ? safeColor(t.color) : '#F2C14E');
     put(els.barL, barHtml(s));
     cdKey = null;
-    put(els.main, mainHtml(s, i));
+    const tn = els.main.querySelector('#tn');
+    const typed = tn ? tn.value : null; // the rename field is rebuilt only when the screen text changes: keep what was typed
+    if (put(els.main, mainHtml(s, i)) && typed != null) {
+      const n = els.main.querySelector('#tn');
+      if (n) n.value = typed;
+    }
     put(
       els.foot,
       s && validTeam(s) && !picking
@@ -337,6 +546,7 @@ export function createCaptain({ room, els, send, getState, info }) {
         : `<span class="room">комната ${esc(room)}</span>`,
     );
     fillCountdown();
+    syncDial();
   }
 
   // ---------------------------------------------------------------- input
@@ -361,8 +571,18 @@ export function createCaptain({ room, els, send, getState, info }) {
       case 'cancel-pick':
         picking = false;
         break;
+      case 'rename':
+        renaming = true;
+        renameErr = '';
+        break;
+      case 'rename-cancel':
+        renaming = false;
+        renameErr = '';
+        break;
       case 'choice':
       case 'bet':
+      case 'buzz':
+      case 'bid':
         answer(act, Number(b.getAttribute('data-v')));
         return;
       case 'ord': {
@@ -372,6 +592,15 @@ export function createCaptain({ room, els, send, getState, info }) {
         else draft.seq = draft.seq.concat([k]);
         break;
       }
+      case 'dial-step':
+        setDial((dial.value ?? 50) + Number(b.getAttribute('data-v')), true);
+        return;
+      case 'dial-done':
+        if (dial.value == null) return;
+        clearTimeout(dial.t);
+        dial.t = null;
+        answer('dial', dial.value);
+        return;
       case 'ord-reset':
         draft.seq = [];
         break;
@@ -388,6 +617,12 @@ export function createCaptain({ room, els, send, getState, info }) {
   }
 
   function onSubmit(e) {
+    const rf = e.target.closest('[data-form="rename"]');
+    if (rf) {
+      e.preventDefault();
+      submitRename(rf);
+      return;
+    }
     const f = e.target.closest('[data-form="num"]');
     if (!f) return;
     e.preventDefault();
@@ -409,6 +644,37 @@ export function createCaptain({ room, els, send, getState, info }) {
   els.main.addEventListener('click', onClick);
   els.foot.addEventListener('click', onClick);
   els.main.addEventListener('submit', onSubmit);
+  els.main.addEventListener('pointerdown', onDialDown);
+  els.main.addEventListener('pointermove', onDialMove);
+  els.main.addEventListener('pointerup', onDialUp);
+  els.main.addEventListener('pointercancel', onDialUp);
 
   return { render, tick: render, hello, ping, onReopen };
 }
+
+// ---- view 'dial' (r3w): sent as kind 'number' (the host forwards it to the round); the half-dial SVG is static —
+// the needle (.dial-n) is turned from the DOM. Hub at (100, 102), value 0 = left end, 100 = right end.
+KIND.dial = 'number';
+const DIAL_LIVE_MS = 150;
+const DIAL_SVG = (() => {
+  const p = (v, r) => {
+    const a = Math.PI * (1 - v / 100);
+    return [(100 + r * Math.cos(a)).toFixed(1), (102 - r * Math.sin(a)).toFixed(1)];
+  };
+  let ticks = '';
+  for (let v = 0; v <= 100; v += 10) {
+    const [x1, y1] = p(v, 74);
+    const [x2, y2] = p(v, v % 50 ? 68 : 62);
+    ticks += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"${v % 50 ? '' : ' class="big"'}/>`;
+  }
+  return `<svg viewBox="0 0 200 112" aria-hidden="true"><defs>
+<radialGradient id="dial-face" cx="100" cy="102" r="94" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#1E2B5E"/><stop offset=".8" stop-color="#121A3A"/><stop offset="1" stop-color="#0C1230"/></radialGradient>
+<linearGradient id="dial-band" x1="6" y1="0" x2="194" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#3FC5F0"/><stop offset=".5" stop-color="#A48BFF"/><stop offset="1" stop-color="#FF6F7D"/></linearGradient></defs>
+<path d="M2 102A98 98 0 0 1 198 102" class="dial-halo"/>
+<path d="M22 102A78 78 0 0 1 178 102Z" fill="url(#dial-face)"/>
+<g class="dial-ticks">${ticks}</g>
+<path d="M6 102A94 94 0 0 1 194 102L178 102A78 78 0 0 0 22 102Z" fill="url(#dial-band)"/>
+<g class="dial-n" transform="rotate(0 100 102)"><path d="M96.6 102L99.1 31Q100 27 100.9 31L103.4 102Z" class="dial-nd"/></g>
+<circle cx="100" cy="102" r="9.5" class="dial-hub"/><circle cx="100" cy="102" r="3.2" fill="#0A0F1E"/>
+<rect x="0" y="103.5" width="200" height="3" rx="1.5" class="dial-base"/></svg>`;
+})();

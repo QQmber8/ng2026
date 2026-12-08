@@ -274,3 +274,58 @@ p { margin: 0; }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
+
+/* --- captain: team rename off-round (shell-teams 08.12) */
+.rename-open { align-self: center; font-size: 18px; }
+.rename-wait { text-align: center; margin: 0; }
+.rename { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: var(--r); border: 2px solid var(--line); background: var(--card); }
+.rename-in {
+  width: 100%; min-height: 64px; padding: 10px 14px; border-radius: var(--r); font-size: 26px; font-weight: 800;
+  background: rgba(255, 255, 255, .08); border: 3px solid var(--team); color: var(--ink); outline: none;
+}
+.rename-in:focus { border-color: var(--gold); }
+
+/* --- captain: music-v2 «ЗНАЕМ!» buzzer and auction bid (08.12) */
+.buzz { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; }
+.buzz-h { margin: 0; font-size: 22px; font-weight: 700; color: var(--gold); letter-spacing: .04em; }
+.buzz-b {
+  width: min(78vw, 330px); height: min(78vw, 330px); border-radius: 50%; border: 0; display: grid; place-items: center;
+  font: inherit; font-size: clamp(44px, 13vw, 62px); font-weight: 900; color: #fff; letter-spacing: .02em; text-shadow: 0 2px 4px rgba(0, 0, 0, .35);
+  background: radial-gradient(circle at 35% 30%, #FF6B6B, #E21B3C 60%, #A50F28);
+  box-shadow: 0 14px 0 #7A0A1C, 0 0 50px rgba(226, 27, 60, .5); touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+button.buzz-b:active { transform: translateY(10px) scale(.98); box-shadow: 0 4px 0 #7A0A1C, 0 0 30px rgba(226, 27, 60, .5); }
+.buzz-b.is-done { background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--team) 70%, #fff), var(--team) 65%); box-shadow: 0 0 50px color-mix(in srgb, var(--team) 60%, transparent); font-size: 110px; }
+.buzz-b.is-first { background: radial-gradient(circle at 35% 30%, #FFF0C2, #F2C14E 60%, #C98A1B); color: #1B1405; text-shadow: none; }
+.buzz-b.is-off { background: #2A3046; color: rgba(255, 255, 255, .35); box-shadow: none; text-shadow: none; }
+.bets-2 { grid-template-columns: repeat(2, 1fr); }
+.btn-pass { min-height: 72px; font-size: 30px; width: 100%; }
+
+/* --- dial (r3w «Длина волны», 08.12): drag the needle on a half-dial; the whole dial is the touch area */
+.dial { position: relative; margin: 6px -6px 0; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: grab; }
+.dial svg { display: block; width: 100%; height: auto; overflow: visible; }
+.dial.is-locked { pointer-events: none; }
+.dial-halo { fill: none; stroke: var(--gold); stroke-opacity: .3; stroke-width: 1; }
+.dial-ticks line { stroke: #fff; stroke-opacity: .25; stroke-width: 1.2; stroke-linecap: round; }
+.dial-ticks line.big { stroke-opacity: .45; stroke-width: 1.8; }
+.dial-nd { fill: #F7F4EC; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--team) 85%, transparent)); }
+.dial-hub { fill: var(--team); stroke: #F7F4EC; stroke-width: 2.4; }
+.dial-base { fill: #0A0F1E; stroke: var(--gold); stroke-opacity: .3; stroke-width: .6; }
+.dial-ends { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: -2px; font-size: 20px; font-weight: 800; line-height: 1.15; }
+.dial-l { color: #A9E9FF; text-align: left; }
+.dial-r { color: #FFC2C8; text-align: right; }
+.dial-nudge { display: grid; grid-template-columns: 64px 1fr 64px; align-items: center; gap: 10px; }
+.dial-tip { text-align: center; color: var(--mute); font-size: 16px; line-height: 1.25; }
+
+/* --- host remote: r3w «Длина волны» (sector shown to the one player who gives the clue) */
+.wave-dial { margin: 2px -4px 0; }
+.wave-dial svg { display: block; width: 100%; height: auto; overflow: visible; }
+.wave-zn { font-size: 12px; font-weight: 800; fill: #fff; text-anchor: middle; dominant-baseline: central; }
+.wave-zn.is-top { fill: #0A0F1E; }
+.wave-say { font-size: 20px; font-weight: 700; line-height: 1.25; }
+.wave-say b { color: var(--gold); }
+.wave-ex { font-size: 24px; font-weight: 800; color: var(--gold); text-align: center; }
+.wave-moves { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.wave-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 6px; }
+.wave-row .chip { justify-self: start; }
+.wave-row .btn-sm { font-size: 19px; padding: 6px 10px; }
