@@ -304,3 +304,26 @@ test('9 captain: «сменить команду» hidden during a «Напой�
     delete globalThis.localStorage;
   }
 });
+
+test('final-fix3: a double tap on the remote «▶ Продолжить игру» (game/pause off, then «Дальше» in place) does not step', () => {
+  const g = game(3);
+  g.do({ type: 'round/start', id: 'r1' });
+  g.toBlock('chorus');
+  g.do({ type: 'r1/next' });
+  const ph = g.rs().phase; const i = g.rs().i;
+  g.do({ type: 'game/pause', on: true });
+  g.remote({ type: 'game/pause', on: false });
+  assert.equal(g.s.paused, false);
+  assert.equal(g.s.resumeAt, g.now, 'unpausing on the round screen arms the 0.7 s guard (r1 also has its own step guard)');
+  g.remote({ type: 'r1/next' }, 300);
+  assert.deepEqual([g.rs().phase, g.rs().i], [ph, i], 'the second tap 0.3 s later is the same reflex');
+  g.remote({ type: 'r1/next' }, 2000);
+  assert.notEqual(g.rs().phase + g.rs().i, ph + i, 'a later «Дальше» moves');
+  // unpausing on the scoreboard does not arm the guard (the round is not on the TV)
+  g.do({ type: 'game/pause', on: true });
+  g.do({ type: 'screen/go', screen: 'scores' });
+  const before = g.s.resumeAt;
+  g.do({ type: 'game/pause', on: false });
+  assert.equal(g.s.paused, false);
+  assert.equal(g.s.resumeAt, before, 'no guard armed from the scoreboard');
+});

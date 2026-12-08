@@ -314,7 +314,9 @@ function step(state, action, ctx, seq) {
       const on = action.on == null ? !state.paused : !!action.on;
       const can = !!state.roundId && state.rounds && state.rounds[state.roundId] !== undefined && (state.screen === 'round' || (state.screen === 'scores' && state.back === 'round'));
       if (on && can && !state.paused) next = { ...state, paused: true };
-      else if (!on && state.paused) next = { ...state, paused: false };
+      // final-fix3: unpausing on the round screen arms the same 0.7 s guard as a round press (a double tap on the
+      // remote's «▶ Продолжить игру», which turns into «Дальше ▶» in place, must not step the round)
+      else if (!on && state.paused) next = state.screen === 'round' ? { ...state, paused: false, resumeAt: ctx && typeof ctx.now === 'number' ? ctx.now : 0 } : { ...state, paused: false };
       break;
     }
     case 'people/set':
