@@ -24,7 +24,7 @@ const DUR_STEP = 1;
 const DUR_MIN = 3;
 const DUR_MAX = 40;
 const LISTEN = { chorus: 10, auction: OPEN_SECS, singalong: 15 }; // seconds ▶ plays (line: start → stopAt)
-const MODE = { chorus: 'Припев', line: 'Строчка', auction: 'Аукцион', singalong: 'Поём' };
+const MODE = { chorus: 'Первые ноты', line: 'Строчка', auction: 'Аукцион', singalong: 'Поём' };
 export const m2Key = (id) => `m2:${id}`;
 const r2 = (v) => Math.round(v * 100) / 100;
 

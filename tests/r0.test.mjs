@@ -51,7 +51,7 @@ test('init: all six steps with every view, phase step, roundPoints zeros, keys a
   assert.deepEqual(JSON.parse(JSON.stringify(rs)), rs, 'state is plain JSON');
 });
 
-test('whole tour with every captain: ticks, auto-advance after 2 s (3 s on result steps), done, no points', () => {
+test('whole tour with every captain: ticks, no auto-advance (flow-A: Space), done, no points', () => {
   const g = game();
   assert.equal(step(g), 'join');
   g.go('next', 1000);
@@ -66,11 +66,12 @@ test('whole tour with every captain: ticks, auto-advance after 2 s (3 s on resul
     assert.equal(g.rs.doneAt, null, `${sid}: not everyone yet`);
     press(g, 't3');
     assert.ok(g.rs.doneAt != null, `${sid}: everyone done`);
-    const hold = sid === 'choice' || sid === 'buzz' ? w.SHOW_MS : w.AUTO_MS;
-    g.go('tick', hold - 50);
-    assert.equal(step(g), sid, `${sid}: still shown just before the hold ends`);
-    g.go('tick', 60);
-    assert.notEqual(step(g), sid, `${sid}: moved on by itself`);
+    assert.equal(w.publicHost(g.rs, g.ctx()).all, true);
+    assert.ok(w.publicHost(g.rs, g.ctx()).say.length <= 160);
+    g.go('tick', 60000);
+    assert.equal(step(g), sid, `${sid}: waits for the host`);
+    g.go('next', 0);
+    assert.notEqual(step(g), sid, `${sid}: Space moves on`);
   }
   assert.equal(g.rs.phase, 'done');
   assert.ok(w.done(g.rs));
@@ -93,12 +94,14 @@ test('Space moves on with a captain missing; 700 ms guard after every step chang
   press(g, 't1');                                   // +100 ms: 799 ms after the step change
   g.go('next', 0);
   assert.equal(step(g), 'bet', 'Space with t2, t3 missing');
-  // auto-advance resets the guard too: a Space right after it is ignored
+  // everyone done does not move the step (flow-A); Space does, then the guard again
   for (const t of ['t1', 't2', 't3']) press(g, t);
   g.go('tick', w.AUTO_MS);
+  assert.equal(step(g), 'bet');
+  g.go('next', 0);
   assert.equal(step(g), 'buzz');
   g.go('next', 200);
-  assert.equal(step(g), 'buzz', 'Space 200 ms after the auto step is ignored');
+  assert.equal(step(g), 'buzz', 'Space 200 ms after a step is ignored');
 });
 
 test('answers: wrong qid, wrong kind, unknown team, bad value and a second answer are ignored; first answer stays', () => {
@@ -183,6 +186,8 @@ test('skip of missing phone views: only choice and bet → join, choice, bet, do
   assert.equal(step(g), 'choice');
   for (const t of ['t1', 't2', 't3']) press(g, t);
   g.go('tick', w.SHOW_MS);
+  assert.equal(step(g), 'choice', 'waits for Space');
+  g.go('next', 0);
   assert.equal(step(g), 'bet');
   g.go('next', 1000);
   assert.equal(g.rs.phase, 'done');
@@ -207,7 +212,7 @@ test('step 1 from ctx.devices: captains on air tick, a lost pinging captain does
   assert.deepEqual(Object.keys(g.rs.got.join).sort(), ['t1', 't2', 't3']);
   assert.ok(g.rs.doneAt != null);
   g.go('tick', w.AUTO_MS);
-  assert.equal(step(g), 'choice');
+  assert.equal(step(g), 'join', 'all on air: lit up, still waits for Space');
   // without ctx.devices step 1 waits for Space
   const g2 = game();
   g2.go('tick', 60000);
@@ -257,6 +262,8 @@ test('real reducer: round/start r0, phone/in answers reach the round, scoreLog s
   pv = publicView(s, ctx());
   assert.deepEqual(pv.answered.sort(), ['t1', 't2', 't3']);
   now += w.SHOW_MS; d({ type: 'r0/tick' });
+  assert.equal(w.stepOf(s.rounds.r0).id, 'choice');
+  now += 100; d({ type: 'r0/next' });
   assert.equal(w.stepOf(s.rounds.r0).id, 'bet');
   now += 100; phone('t2', 'bet', { qid: w.qidOf(s.rounds.r0), value: 3, bet: 3 });
   now += 1000; d({ type: 'r0/next' });

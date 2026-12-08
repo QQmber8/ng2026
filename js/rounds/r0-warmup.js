@@ -102,7 +102,7 @@ function tick(rs, ctx) {
     }
   }
   if (r.doneAt == null && allDone(r, ctx, s.id)) r = { ...r, doneAt: now };
-  if (r.doneAt != null && now >= r.doneAt + (s.hold || AUTO_MS)) return same(advance(r, now));
+  // flow-A 08.12: everyone done only lights the step up; the host moves on with Space (said aloud, then next)
   return same(r);
 }
 
@@ -208,11 +208,28 @@ export function publicHost(rs, ctx = {}) {
     round: 'r0', view: 'warmup', phase: rs.phase, step: s ? s.id : null, title: s ? s.title : 'Готово!',
     n: rs.phase === 'done' ? rs.steps.length : rs.k + 1, total: rs.steps.length,
     answered: answered(rs), all: !!(s && rs.doneAt != null), live: !!(ctx && ctx.live),
+    ...hostLines(rs),
   };
 }
 
+// flow-A: what the TV shows now (≤ 60 chars) and what the host says aloud (≤ 160)
+const SAY = {
+  join: ['Разминка: капитаны входят', 'Капитаны, наведите камеру на QR-код и выберите свою команду. Остальные — помогаем!'],
+  choice: ['Разминка: цветные кнопки ответа', 'Вопрос на экране — капитан жмёт цветную кнопку с ответом. Это тренировка, без очков.'],
+  bet: ['Разминка: ставка 1–3 очка', 'Капитаны, поставьте от 1 до 3 очков — так будут ставки в игре. Без очков.'],
+  buzz: ['Разминка: кнопка «ЗНАЕМ!»', 'Жмите большую кнопку «ЗНАЕМ!» — экран покажет, кто первый.'],
+  bid: ['Разминка: ставка секундами', 'За сколько секунд узнаете песню? Выберите число или «Пас».'],
+  dial: ['Разминка: ползунок', 'Ведите стрелку пальцем по дуге и нажмите «Готово».'],
+};
+export function hostLines(rs) {
+  if (!rs || rs.phase === 'done') return { now: 'Разминка окончена', say: 'Все кнопки знаете — начинаем игру! Удачи командам!' };
+  const s = stepOf(rs);
+  const x = SAY[s ? s.id : ''] || ['Разминка капитанов', 'Капитаны, делайте, что на экране.'];
+  return { now: x[0], say: rs.doneAt != null ? `${x[1].split('.')[0]}. Все справились — идём дальше!`.slice(0, 160) : x[1] };
+}
+
 export function keyHints(rs) {
-  return rs && rs.phase === 'done' ? ['Пробел — первый раунд', 'Esc — лобби'] : ['Пробел — дальше'];
+  return rs && rs.phase === 'done' ? ['Пробел — первый раунд', 'Esc — лобби'] : [rs && rs.doneAt != null ? 'Пробел — дальше (все справились)' : 'Пробел — дальше'];
 }
 
 // ---------------------------------------------------------------- DOM

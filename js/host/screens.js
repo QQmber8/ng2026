@@ -378,7 +378,8 @@ function roundStatus(S, id) {
   return { cls: 'live', text: st.roundId === id ? 'идёт — продолжить' : 'начат — продолжить', started: true };
 }
 
-// r2 «Битва поколений» and its chained round r5 (ROUND_CHAIN) are one card for the host: «+ ва-банк».
+// r2 «Битва поколений» and its chained round r5 (ROUND_CHAIN) are one card for the host: «· ставки» (flow-A).
+export const SHOW_CROC = false; // flow-A 08.12: r3c «Крокодил» hidden from the lobby (code kept); true = back
 const PAIR = Object.entries(ROUND_CHAIN).filter(([from]) => from !== 'r0'); // [['r2', 'r5']]: one lobby card; r0 -> r1 is only «Space goes on», both keep their cards
 const chainedIds = new Set(PAIR.map(([, to]) => to));
 function pairOf(S, id) {
@@ -390,9 +391,9 @@ function pairStatus(S, id, to) {
   const b = roundStatus(S, to);
   if (a.cls === 'broken') return a;
   if (a.cls === 'done' && b.cls === 'done') return { cls: 'done', text: '✓ сыгран', started: true };
-  if (a.cls === 'done') return { cls: 'live', text: b.started ? 'ва-банк — продолжить' : 'вопросы сыграны — дальше ва-банк', started: true };
+  if (a.cls === 'done') return { cls: 'live', text: b.started ? 'ставки — продолжить' : 'вопросы сыграны — дальше ставки', started: true };
   if (a.started) return a;
-  if (b.started) return { cls: 'live', text: b.cls === 'done' ? 'ва-банк сыгран отдельно' : 'ва-банк начат отдельно', started: true };
+  if (b.started) return { cls: 'live', text: b.cls === 'done' ? 'ставки сыграны отдельно' : 'ставки начаты отдельно', started: true };
   return a;
 }
 // where a click on the pair card goes: the first part not finished yet (both finished: the second one)
@@ -488,8 +489,10 @@ export const lobby = {
     }
     // round 3 has candidates (owner picks one or none): «Раунд 3 А / Б / В». r5 is not a card of its own:
     // it is the second half of r2 (ROUND_CHAIN), started from there; «ва-банк отдельно» is the way in for recovery.
-    const ids = ['r0', 'r1', 'r2', 'r3c', 'r3t', 'r3k', 'r3w', 'r4', 'r5'].filter((id) => !(chainedIds.has(id) && PAIR.some(([from, to]) => to === id && pairOf(S, from) === id)));
-    const LABEL = { r0: 'Перед игрой', r1: 'Раунд 1', r2: 'Раунд 2', r3c: 'Раунд 3 А', r3t: 'Раунд 3 Б', r3k: 'Раунд 3 В', r3w: 'Раунд 3 Г', r4: 'Раунд 4', r5: 'Раунд 5' };
+    // flow-A 08.12: «Крокодил» (r3c) hidden — owner: «слишком банальная»; SHOW_CROC = true brings the card back.
+    // «Итоги» (fin, js/host/finale.js): the final standings from the last place up — after whatever was played.
+    const ids = ['r0', 'r1', 'r2', ...(SHOW_CROC ? ['r3c'] : []), 'r3t', 'r3k', 'r3w', 'r4', 'r5', 'fin'].filter((id) => !(chainedIds.has(id) && PAIR.some(([from, to]) => to === id && pairOf(S, from) === id)) && (id !== 'fin' || S.rounds.fin));
+    const LABEL = { r0: 'Перед игрой', r1: 'Раунд 1', r2: 'Раунд 2', r3c: 'Раунд 3 А', r3t: 'Раунд 3 Б', r3k: 'Раунд 3 В', r3w: 'Раунд 3 Г', r4: 'Раунд 4', r5: 'Раунд 5', fin: 'Финал' };
     const sigR = JSON.stringify([ids.map((id) => roundStatus(S, id)), ids.map((id) => pairOf(S, id) && roundStatus(S, pairOf(S, id))), st.roundId]);
     if (sigR !== m.sigR) {
       m.sigR = sigR;
@@ -500,11 +503,11 @@ export const lobby = {
         const r = S.rounds[id];
         const fail = S.roundErrors.find((x) => x.id === id);
         const to = pairOf(S, id);
-        const title = to ? `${r.title} + ва-банк` : r ? r.title : (fail ? fail.title : id);
+        const title = to ? `${r.title} · ставки` : r ? r.title : (fail ? fail.title : id);
         const s = to ? pairStatus(S, id, to) : roundStatus(S, id);
         const resetIds = to ? [id, to].filter((x) => st.rounds[x] !== undefined).join(',') : id;
-        return `<div class="rcard ${s.cls}" role="button" tabindex="-1" data-round="${id}"><span class="n">${LABEL[id] || `Раунд ${id.slice(1)}`}</span><span class="t">${esc(title)}</span><span class="st">${esc(s.text)}</span>
-          ${to ? `<button class="sub" data-round="${to}" title="запасной вход: только ва-банк">ва-банк отдельно</button>` : ''}
+        return `<div class="rcard ${s.cls}${id === 'fin' ? ' fin' : ''}" role="button" tabindex="-1" data-round="${id}"><span class="n">${LABEL[id] || `Раунд ${id.slice(1)}`}</span><span class="t">${esc(title)}</span><span class="st">${esc(s.text)}</span>
+          ${to ? `<button class="sub" data-round="${to}" title="запасной вход: только ставки">ставки отдельно</button>` : ''}
           ${s.started ? `<button class="btn reset" data-reset="${resetIds}">заново</button>` : ''}</div>`;
       }).join('');
     }
@@ -549,7 +552,7 @@ const ROUND_HINTS = {
   r4: () => ['Пробел — дальше', 'X — выбыл', 'Z — вернуть'],
   r5: (rs, c) => ['Пробел — дальше', ...(c.live ? ['1–4 — очко команде'] : [])],
 };
-const MUSIC_ROUNDS = new Set(['r1', 'r2']); // P / R only where music plays
+const MUSIC_ROUNDS = new Set(['r1', 'r2']); // R only where music plays; P = «пауза игры» in every round (flow-A)
 const KH_STORE = 'ng26.keyhints';
 let khBound = false;
 function bindKeyHints() {
@@ -582,8 +585,9 @@ export function keyHints(S) {
   const keyOf = (h) => String(h).split(' — ')[0].trim();
   // finished round with a chain (r2 -> r5): Space opens the chained round, or the lobby if it is played too
   const to = pairOf(S, id);
-  if (to && isDone(S, id)) own = [`Пробел — ${isDone(S, to) ? 'в лобби' : 'ва-банк'}`, ...own.filter((h) => keyOf(h) !== 'Пробел')];
-  const shell = [...(MUSIC_ROUNDS.has(id) ? ['P — пауза', 'R — повтор'] : []), 'S — счёт', 'Esc — лобби', 'H — скрыть'];
+  if (to && isDone(S, id)) own = [`Пробел — ${isDone(S, to) ? 'в лобби' : 'ставки'}`, ...own.filter((h) => keyOf(h) !== 'Пробел')];
+  else if (!ROUND_CHAIN[id] && isDone(S, id)) own = ['Пробел — в лобби', ...own.filter((h) => keyOf(h) !== 'Пробел')]; // flow-A: a finished round's Space
+  const shell = [st.paused ? 'P — продолжить' : 'P — пауза', ...(MUSIC_ROUNDS.has(id) ? ['R — повтор'] : []), 'S — счёт', 'Esc — лобби', 'H — скрыть'];
   const named = new Set(own.map(keyOf));
   return own.concat(shell.filter((h) => !named.has(keyOf(h)))).filter((h) => typeof h === 'string' && h);
 }
@@ -617,15 +621,16 @@ export function renderTopbar(el, S) {
   const prev = el.__sc || {};
   // r5 final standings are revealed from the last place up: hide the totals in the bar until the winner is shown
   const rs = st.rounds ? st.rounds[st.roundId] : null;
-  const hideSc = st.roundId === 'r5' && st.screen === 'round' && !!rs && rs.phase === 'final' && (rs.shown || 0) < st.teams.length;
-  const sig = JSON.stringify([st.roundId, st.teams.map((t) => [t.id, t.name, t.color]), sc, st.live, connInfo(S.net), hideSc]);
+  const hideSc = (st.roundId === 'r5' && st.screen === 'round' && !!rs && rs.phase === 'final' && (rs.shown || 0) < st.teams.length)
+    || (st.roundId === 'fin' && st.screen === 'round' && !!rs && rs.phase !== 'done'); // «Итоги»: no totals before the winner
+  const sig = JSON.stringify([st.roundId, st.teams.map((t) => [t.id, t.name, t.color]), sc, st.live, connInfo(S.net), hideSc, !!st.paused]);
   if (el.__sig === sig) return;
   el.__sig = sig;
   el.__sc = sc;
   const c = connInfo(S.net);
   el.innerHTML = `<span class="ttl">${esc(r ? r.title : '')}</span>
     <div class="chips"${hideSc ? ' style="visibility:hidden"' : ''}>${st.teams.map((t) => `<span class="chip${prev[t.id] !== undefined && prev[t.id] !== sc[t.id] ? ' bump' : ''}" style="--c:${color(t.color)}"><i></i><span class="nm">${esc(t.name)}</span><span class="pt" data-v="${sc[t.id] || 0}">${num(sc[t.id] || 0)}</span></span>`).join('')}</div>
-    ${st.live ? '<span class="pill live" title="живой режим: ответы ставит ведущий">ЖИВОЙ</span>' : ''}
+    ${st.paused ? '<span class="pill paused" title="P — продолжить">⏸ ПАУЗА</span>' : ''}${st.live ? '<span class="pill live" title="живой режим: ответы ставит ведущий">ЖИВОЙ</span>' : ''}
     <span class="conn ${c.cls}" title="${esc(c.text)}"><span class="dot ${c.cls}"></span>${esc(c.cls === 'bad' ? (st.live ? 'нет связи' : 'телефоны не на связи (L)') : c.short)}</span>`;
 }
 

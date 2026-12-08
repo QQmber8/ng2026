@@ -444,29 +444,49 @@ test('no audience label anywhere: TV screens, phone views, host remote; topic ch
   assert.doesNotMatch(src, LABELS);
 });
 
-// ---- final-fix 08.12: the 20 s of an audio question start when the clip really plays (or at a 6-s loading cap)
-test('audio: the timer waits for the clip; r2/tick {clock on} of this play starts the 20 s', () => {
+// ---- battle 08.12: an audio question plays its clip to the end first; the 20 s start when the clip ends
+test('audio: answers during the clip; the 20 s start when the clip ends (clock off of this play)', () => {
   const g = game(AUDIO);
   g.next();
   const t0 = g.now;
   assert.equal(R.cur(g.rs).id, 'a1');
   assert.equal(g.rs.wait, true, 'audio question opens waiting for its clip');
-  assert.equal(g.rs.deadline, t0 + R.LOAD_CAP_MS + R.QUESTION_MS);
-  g.now = t0 + 2000; g.do({ type: 'r2/tick' });
-  assert.equal(g.rs.wait, true, 'a plain tick before the cap changes nothing');
-  assert.equal(g.do({ type: 'r2/tick', clock: { tok: 'old|0|0', on: true } }).rs.wait, true, 'clock of another play is ignored');
-  g.now = t0 + 2500; g.do({ type: 'r2/tick', clock: { tok: R.runTok(g.rs), on: true } });
-  assert.equal(g.rs.wait, false);
-  assert.equal(g.rs.deadline, t0 + 2500 + R.QUESTION_MS, '20 s from the moment the music plays');
+  g.now = t0 + 2000; g.do({ type: 'r2/tick', clock: { tok: R.runTok(g.rs), on: true } });
+  assert.equal(g.rs.wait, true, 'clip sounds: still waiting for its end');
+  assert.equal(g.rs.heard, R.runTok(g.rs));
+  g.now = t0 + 17000; g.do({ type: 'r2/tick' });
+  assert.equal(g.rs.wait, true, 'far past the 6-s cap: the clip still plays (dur 10 s + slack)');
+  assert.equal(g.rs.phase, 'question');
+  g.ans('t1', 1);
+  assert.deepEqual(R.answered(g.rs), ['t1'], 'answer taken during the clip');
+  assert.equal(R.phoneFor(g.rs, g.ctx(), 't2').msLeft, null, 'no phone countdown while the clip plays');
+  assert.match(R.phoneFor(g.rs, g.ctx(), 't2').hint, /отвечать можно/);
+  assert.equal(g.do({ type: 'r2/tick', clock: { tok: 'old|0|0', on: false } }).rs.wait, true, 'end of another play is ignored');
+  g.now = t0 + 17500; g.do({ type: 'r2/tick', clock: { tok: R.runTok(g.rs), on: false } });
+  assert.equal(g.rs.wait, false, 'clip over: the timer runs');
   const d = g.rs.deadline;
+  assert.equal(d, g.now + R.QUESTION_MS, '20 s from the end of the clip');
+  assert.equal(R.phoneFor(g.rs, g.ctx(), 't2').msLeft, R.QUESTION_MS);
   g.now += 3000; g.do({ type: 'r2/tick', clock: { tok: R.runTok(g.rs), on: true } });
   assert.equal(g.rs.deadline, d, 'a later clock report does not move the timer');
-  g.ans('t1', 1);
   g.now = d - 1; g.do({ type: 'r2/tick' });
   assert.equal(g.rs.phase, 'question');
   g.now = d; g.do({ type: 'r2/tick' });
-  assert.equal(g.rs.phase, 'reveal', 'closes 20 s after the music started');
+  assert.equal(g.rs.phase, 'reveal');
   assert.deepEqual(g.rs.marks, ['t1']);
+});
+
+test('audio: a clip that sounded but never reported its end -> the 20 s start after dur + slack', () => {
+  const g = game(AUDIO);
+  g.next();
+  const t0 = g.now;
+  g.do({ type: 'r2/tick', clock: { tok: R.runTok(g.rs), on: true } });
+  const lim = t0 + 10000 + R.CLIP_SLACK_MS;
+  g.now = lim - 1; g.do({ type: 'r2/tick' });
+  assert.equal(g.rs.wait, true);
+  g.now = lim; g.do({ type: 'r2/tick' });
+  assert.equal(g.rs.wait, false);
+  assert.equal(g.rs.deadline, lim + R.QUESTION_MS);
 });
 
 test('audio: a dead clip never blocks — the 20 s start at the 6-s cap; a late clock does not extend them', () => {
@@ -476,7 +496,7 @@ test('audio: a dead clip never blocks — the 20 s start at the 6-s cap; a late 
   g.do({ type: 'r2/failed', tok: R.runTok(g.rs) });
   assert.equal(g.rs.failed, R.runTok(g.rs), 'the «не играет» report is still taken while waiting');
   g.now = t0 + R.LOAD_CAP_MS - 1; g.do({ type: 'r2/tick' });
-  assert.equal(g.rs.wait, true);
+  assert.equal(g.rs.wait, true, 'failed before it ever played: the cap decides (time for X)');
   g.now = t0 + R.LOAD_CAP_MS; g.do({ type: 'r2/tick' });
   assert.equal(g.rs.wait, false, 'cap reached: the timer runs');
   assert.equal(g.rs.deadline, t0 + R.LOAD_CAP_MS + R.QUESTION_MS);
@@ -486,23 +506,37 @@ test('audio: a dead clip never blocks — the 20 s start at the 6-s cap; a late 
   assert.equal(g.rs.phase, 'reveal');
 });
 
-test('audio: no tick at all — the deadline still holds (cap + 20 s); X / R keep working while waiting', () => {
+test('audio: a clip that breaks after it started -> the 20 s start at once', () => {
   const g = game(AUDIO);
   g.next();
-  const t0 = g.now;
-  g.do({ type: 'r2/replay' });
+  g.do({ type: 'r2/tick', clock: { tok: R.runTok(g.rs), on: true } });
+  g.now += 3000; g.do({ type: 'r2/failed', tok: R.runTok(g.rs) });
+  assert.equal(g.rs.wait, false);
+  assert.equal(g.rs.deadline, g.now + R.QUESTION_MS);
+});
+
+test('audio: R while waiting starts the wait again; R after the clip does not touch the timer; X waits for the new recording', () => {
+  const g = game(AUDIO);
+  g.next();
+  g.do({ type: 'r2/tick', clock: { tok: R.runTok(g.rs), on: true } });
+  g.now += 4000; g.do({ type: 'r2/replay' });
   assert.equal(g.rs.plays, 1);
-  assert.equal(g.rs.wait, true, 'R does not touch the timer');
-  assert.equal(g.rs.deadline, t0 + R.LOAD_CAP_MS + R.QUESTION_MS);
+  assert.equal(g.rs.wait, true);
+  assert.equal(g.rs.heard, null, 'the replayed clip has to sound again');
+  assert.equal(g.rs.capAt, g.now + R.LOAD_CAP_MS);
   const tokR = R.runTok(g.rs);
   g.now += 1000; g.do({ type: 'r2/spare' });
   assert.equal(g.rs.alt, 1);
   assert.equal(g.rs.wait, true, 'next recording: waits for it again');
   g.do({ type: 'r2/tick', clock: { tok: tokR, on: true } });
-  assert.equal(g.rs.wait, true, 'the clock of the replaced recording is stale');
+  assert.equal(g.rs.heard, null, 'the clock of the replaced recording is stale');
   g.do({ type: 'r2/tick', clock: { tok: R.runTok(g.rs), on: true } });
+  g.now += 9000; g.do({ type: 'r2/tick', clock: { tok: R.runTok(g.rs), on: false } });
   assert.equal(g.rs.wait, false);
-  assert.equal(g.rs.deadline, g.now + R.QUESTION_MS);
+  const d = g.rs.deadline;
+  g.now += 1000; g.do({ type: 'r2/replay' });
+  assert.equal(g.rs.deadline, d, 'R after the clip: timer untouched');
+  assert.equal(g.rs.wait, false);
   g.now += 1000; g.do({ type: 'r2/spare' }); g.now += 1000; g.do({ type: 'r2/spare' });
   assert.equal(R.cur(g.rs).id, 'sp', 'spare text question');
   assert.equal(g.rs.wait, false, 'a text question never waits');
@@ -521,11 +555,94 @@ test('text questions and the practice are unchanged: no wait, 20 s / 15 s from t
   assert.equal(P.rs.wait, false);
 });
 
-test('audio: the phone countdown never runs out before the host (msLeft = deadline − now, shrinks when the clip starts)', () => {
+test('old save (before 08.12 battle): wait without capAt / heard still ends at the old cap', () => {
   const g = game(AUDIO);
   g.next();
-  const a = R.phoneFor(g.rs, g.ctx(), 't1').msLeft;
-  assert.equal(a, R.LOAD_CAP_MS + R.QUESTION_MS);
-  g.now += 1500; g.do({ type: 'r2/tick', clock: { tok: R.runTok(g.rs), on: true } });
-  assert.equal(R.phoneFor(g.rs, g.ctx(), 't1').msLeft, R.QUESTION_MS);
+  const t0 = g.now;
+  const { capAt, heard, heardAt, ...old } = g.rs;
+  g.rs = old;
+  g.now = t0 + R.LOAD_CAP_MS; g.do({ type: 'r2/tick' });
+  assert.equal(g.rs.wait, false);
+});
+
+// ---- battle 08.12: host hold (P / scoreboard) freezes the timer; phones show «Пауза»
+test('hold: timer frozen, no answers, phones «Пауза»; release shifts the deadline by the held time', () => {
+  const g = game();
+  g.next();
+  const d0 = g.rs.deadline;
+  g.now += 5000; g.do({ type: 'r2/hold', on: true });
+  assert.ok(g.rs.hold);
+  assert.equal(g.do({ type: 'r2/hold', on: true }).rs, g.rs, 'second hold: no-op');
+  assert.equal(R.phoneFor(g.rs, g.ctx(), 't1').view, 'wait');
+  assert.match(R.phoneFor(g.rs, g.ctx(), 't1').text, /Пауза/);
+  assert.match(R.publicHost(g.rs, g.ctx()).now, /Пауза/);
+  g.ans('t1', 1);
+  assert.deepEqual(R.answered(g.rs), [], 'no answer while held');
+  g.now = d0 + 60000; g.do({ type: 'r2/tick' });
+  assert.equal(g.rs.phase, 'question', 'deadline passed while held: still open');
+  g.do({ type: 'r2/hold', on: false });
+  assert.equal(g.rs.hold, 0);
+  assert.equal(g.rs.deadline, d0 + 60000 + 15000, 'shifted by the held time: 15 s left as at the hold');
+  assert.equal(g.do({ type: 'r2/hold', on: false }).rs, g.rs, 'release twice: no-op');
+  g.ans('t1', 1);
+  assert.deepEqual(R.answered(g.rs), ['t1']);
+  g.now = g.rs.deadline; g.do({ type: 'r2/tick' });
+  assert.equal(g.rs.phase, 'reveal');
+});
+
+test('hold on an audio question: cap and clip end shift; next while held releases and goes on', () => {
+  const g = game(AUDIO);
+  g.next();
+  const t0 = g.now;
+  g.do({ type: 'r2/hold', on: true });
+  g.now = t0 + 30000; g.do({ type: 'r2/tick' });
+  assert.equal(g.rs.wait, true, 'the loading cap does not run out while held');
+  g.do({ type: 'r2/hold', on: false });
+  assert.equal(g.rs.capAt, t0 + 30000 + R.LOAD_CAP_MS);
+  g.do({ type: 'r2/hold', on: true });
+  g.now += 2000; g.do({ type: 'r2/next' });
+  assert.equal(g.rs.hold, 0, 'Space releases the hold');
+  assert.equal(g.rs.phase, 'reveal');
+});
+
+// ---- battle 08.12: background songs (quiz.json bgm) — schema, never on audio, never in phone/remote data
+test('bgm: parsed on non-audio questions only; alts + altStarts -> starts; bad ids dropped; not in publicHost', () => {
+  const rs = R.init({ questions: [
+    Q('b1', 'old', 1, { bgm: { yt: 'abcdefghijk', start: 42, alts: ['ALT_id-0001', 'x'], altStarts: [7, 9] } }),
+    Q('b2', 'kid', 1, { type: 'audio', clip: { yt: 'MAIN000000A', dur: 10 }, bgm: { yt: 'abcdefghijk' } }),
+    Q('b3', 'young', 1, { bgm: { yt: 'bad id!' } }),
+  ] });
+  const by = Object.fromEntries(rs.qs.map((q) => [q.id, q]));
+  assert.deepEqual(by.b1.bgm, { yt: 'abcdefghijk', start: 42, alts: ['ALT_id-0001'], starts: { 'ALT_id-0001': 7 } });
+  assert.equal(by.b2.bgm, null, 'audio question: its clip is the music');
+  assert.equal(by.b3.bgm, null);
+  const clip = R.bgmClip(by.b1.bgm);
+  assert.equal(clip.dur, R.BGM_DUR_S);
+  assert.deepEqual(clip.starts, { 'ALT_id-0001': 7 });
+  const g = game({ questions: [Q('b1', 'old', 1, { bgm: { yt: 'abcdefghijk' } })] });
+  g.next();
+  assert.doesNotMatch(JSON.stringify([R.publicHost(g.rs, g.ctx()), R.phoneFor(g.rs, g.ctx(), 't1')]), /abcdefghijk/);
+});
+
+test('host lines: now ≤ 60, say ≤ 160 in every phase; never the answer before the reveal', () => {
+  const g = game({ ...AUDIO, practice: { q: 'Тренировка', options: ['a', 'b', 'c', 'd'], correct: 0 } });
+  const seen = [];
+  const look = () => {
+    const h = R.publicHost(g.rs, g.ctx());
+    assert.ok(typeof h.now === 'string' && h.now.length > 0 && h.now.length <= 60, h.now);
+    assert.ok(typeof h.say === 'string' && h.say.length <= 160, h.say);
+    seen.push(`${g.rs.phase}:${h.now}`);
+    if (g.rs.phase === 'question') {
+      const q = R.cur(g.rs);
+      assert.ok(!h.say.includes(q.options[q.correct]) || q.options[q.correct].length < 2);
+    }
+  };
+  look();
+  for (let k = 0; k < 12 && !R.done(g.rs); k++) {
+    g.now += 1000; g.do({ type: 'r2/next' }); look();
+    if (g.rs.phase === 'question') { g.do({ type: 'r2/hold', on: true }); look(); g.do({ type: 'r2/hold', on: false }); }
+  }
+  assert.ok(seen.some((x) => /играет песня/.test(x)), 'audio question says the clip plays');
+  g.live = true;
+  look();
 });

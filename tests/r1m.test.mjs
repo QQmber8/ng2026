@@ -39,19 +39,18 @@ const bid = (team, qid, v, at) => ({ type: 'r1/phone', team, kind: 'bet', payloa
 
 // render's report "the player of this play really plays now" (on) / "stopped playing" (off)
 const clock = (rs, at, on = true, extra) => R.reduce(rs, { type: 'r1/clock', tok: R.runTok(rs), on }, ctx(at, extra)).rs;
-// to the first chorus song playing (intro → practice → card → play); the song starts (and is heard) at 5100
+// to the first chorus song playing (intro → rules card → practice → play, all on Space); the song starts (and is heard) at 5100
 function toChorus(content = FIX, extra, heard = true) {
   let rs = R.init(content);
-  ({ rs } = run(rs, [[{ type: 'r1/next' }, -6000, extra], [{ type: 'r1/next' }, -5000, extra], [{ type: 'r1/tick' }, 5100, extra]]));
+  ({ rs } = run(rs, [[{ type: 'r1/next' }, -7000, extra], [{ type: 'r1/next' }, -6000, extra], [{ type: 'r1/next' }, 5100, extra]]));
   assert.equal(rs.phase, 'play');
   return heard ? clock(rs, 5100, true, extra) : rs;
 }
-// Space (or a tick on a card) every second until stop(rs)
+// Space every second until stop(rs) (rules cards and the joker card wait for Space, flow-A)
 function drive(rs, t, stop, extra) {
   for (let k = 0; k < 200 && !stop(rs); k++) {
-    const card = rs.phase === 'card' || rs.phase === 'joker';
-    t = card ? Math.max(t + 1000, rs.cardUntil) : t + 1000;
-    rs = R.reduce(rs, { type: card ? 'r1/tick' : 'r1/next' }, ctx(t, extra)).rs;
+    t += 1000;
+    rs = R.reduce(rs, { type: 'r1/next' }, ctx(t, extra)).rs;
   }
   return { rs, t };
 }
@@ -87,7 +86,7 @@ test('clipOf: alt start shifts start and the line stop point by the same delta',
 test('practice: buzz order shown, nothing counted, R = again', () => {
   let rs = R.init(FIX);
   let score;
-  ({ rs, score } = run(rs, [[{ type: 'r1/next' }, 1000], [buzz('t2', `p.${rs.nonce}.1`, 1500), 1500], [buzz('t1', `p.${rs.nonce}.1`, 1620), 1620], [buzz('t2', `p.${rs.nonce}.1`, 1700), 1700]]));
+  ({ rs, score } = run(rs, [[{ type: 'r1/next' }, 0], [{ type: 'r1/next' }, 1000], [buzz('t2', `p.${rs.nonce}.1`, 1500), 1500], [buzz('t1', `p.${rs.nonce}.1`, 1620), 1620], [buzz('t2', `p.${rs.nonce}.1`, 1700), 1700]]));
   assert.equal(rs.phase, 'practice');
   assert.deepEqual(rs.prac.presses.map((p) => p.team), ['t2', 't1']);
   assert.deepEqual(R.answered(rs, ctx(1700)), ['t2', 't1']);
@@ -100,24 +99,31 @@ test('practice: buzz order shown, nothing counted, R = again', () => {
   assert.deepEqual(rs.prac.presses, []);
   assert.equal(R.phoneFor(rs, ctx(2000), 't2').qid, `p.${rs.nonce}.2`);
   ({ rs, score } = run(rs, [[{ type: 'r1/next' }, 3000]]));
-  assert.equal(rs.phase, 'card');
+  assert.equal(rs.phase, 'play');                               // the rules card came before the practice
+  assert.equal(rs.pracDone, true);
   assert.deepEqual(score, []);
   assert.deepEqual(rs.pts, {});
 });
 
-test('cards: block card auto-advances after 3 s; joker card before the joker song', () => {
+test('rules cards and the joker card wait for Space (flow-A); ЗНАЕМ! practice right after the first rules', () => {
   let rs = R.init({ ...FIX, seed: 1 });                         // joker = c2
-  ({ rs } = run(rs, [[{ type: 'r1/next' }, 0], [{ type: 'r1/next' }, 1000], [{ type: 'r1/tick' }, 3900]]));
-  assert.equal(rs.phase, 'card');
-  ({ rs } = run(rs, [[{ type: 'r1/tick' }, 4000]]));
+  ({ rs } = run(rs, [[{ type: 'r1/next' }, 0], [{ type: 'r1/tick' }, 600000]]));
+  assert.deepEqual([rs.phase, rs.b, rs.i], ['card', 0, 0]);    // ten minutes later: still the rules
+  assert.equal(R.rulesOf('chorus', false).length, 3);
+  assert.deepEqual(R.keyHints(rs, ctx(1)), ['Пробел — тренировка']);
+  ({ rs } = run(rs, [[{ type: 'r1/next' }, 600000]]));
+  assert.equal(rs.phase, 'practice');
+  ({ rs } = run(rs, [[{ type: 'r1/next' }, 601000]]));
   assert.equal(rs.phase, 'play');
   assert.equal(rs.i, 0);
   assert.equal(rs.mcmd.op, 'play');
   assert.equal(rs.mcmd.clip.yt, 'Y1');
-  ({ rs } = run(rs, [[{ type: 'r1/next' }, 6000], [{ type: 'r1/next' }, 7000]]));   // skip -> reveal -> next song
+  ({ rs } = run(rs, [[{ type: 'r1/next' }, 603000], [{ type: 'r1/next' }, 604000]]));   // skip -> reveal -> next song
   assert.equal(rs.phase, 'joker');
   assert.equal(rs.i, 1);
-  ({ rs } = run(rs, [[{ type: 'r1/tick' }, 10000]]));
+  ({ rs } = run(rs, [[{ type: 'r1/tick' }, 900000]]));
+  assert.equal(rs.phase, 'joker');
+  ({ rs } = run(rs, [[{ type: 'r1/next' }, 900000]]));
   assert.equal(rs.phase, 'play');
   assert.equal(R.isJoker(rs), true);
 });
@@ -189,7 +195,7 @@ test('chorus: right gives the price; joker doubles; reveal keeps the song playin
   assert.equal(R.phoneFor(rs, ctx(9000), 't3').tone, 'good');
   ({ rs } = run(rs, [[{ type: 'r1/next' }, 11000]]));
   assert.equal(rs.phase, 'joker');                              // the joker card before c2
-  ({ rs, score } = run(rs, [[{ type: 'r1/tick' }, 14000], [buzz('t1', `c2.${rs.nonce}.${rs.win + 1}`, 15000), 15000], [{ type: 'r1/right' }, 16000]]));
+  ({ rs, score } = run(rs, [[{ type: 'r1/next' }, 14000], [buzz('t1', `c2.${rs.nonce}.${rs.win + 1}`, 15000), 15000], [{ type: 'r1/right' }, 16000]]));
   assert.equal(R.phoneFor(rs, ctx(16000), 't1').tone, 'good');
   assert.deepEqual(score.map((e) => [e.team, e.pts]), [['t1', 6]]); // joker: 3 × 2
 });
@@ -242,7 +248,7 @@ test('clock: price and the 20-s limit run only while the player really plays (lo
   // line: the 2.5-s fallback counts heard music too
   let l = R.init(FIX);
   ({ rs: l } = drive(l, 0, atCard('line')));
-  ({ rs: l } = run(l, [[{ type: 'r1/tick' }, l.cardUntil]]));
+  ({ rs: l } = run(l, [[{ type: 'r1/next' }, l.at + 3000]]));
   const T = l.phaseAt;
   ({ rs: l } = run(l, [[{ type: 'r1/tick' }, T + 12000 + 2500]]));
   assert.equal(l.phase, 'play');                                // never played: no «Продолжите»
@@ -255,21 +261,17 @@ test('clock: price and the 20-s limit run only while the player really plays (lo
 
 test('off screen (scoreboard / lobby): nothing moves by itself, phones pause; deadlines move by the time away', () => {
   const away = (rs, at, on) => R.reduce(rs, { type: 'r1/tick', away: on }, ctx(at)).rs;
-  // a block card: frozen while away, then the rest of its 3 s
+  // a rules card: frozen while away (phones pause), never moves by itself
   let rs = R.init(FIX);
-  ({ rs } = run(rs, [[{ type: 'r1/next' }, 0], [{ type: 'r1/next' }, 1000]]));
+  ({ rs } = run(rs, [[{ type: 'r1/next' }, 0]]));
   assert.equal(rs.phase, 'card');
-  const until = rs.cardUntil;                                   // 4000
-  rs = away(rs, 2000, true);
-  ({ rs } = run(rs, [[{ type: 'r1/tick' }, until + 60000]]));
+  rs = away(rs, 3000, true);
+  ({ rs } = run(rs, [[{ type: 'r1/tick' }, 60000]]));
   assert.equal(rs.phase, 'card');
-  assert.deepEqual(R.phoneFor(rs, ctx(until + 60000), 't1'), { view: 'wait', text: 'Пауза — на экране счёт' });
-  rs = away(rs, 12000, false);                                  // 10 s away
-  assert.equal(rs.cardUntil, until + 10000);
-  ({ rs } = run(rs, [[{ type: 'r1/tick' }, until + 9999]]));
+  assert.deepEqual(R.phoneFor(rs, ctx(60000), 't1'), { view: 'wait', text: 'Пауза — на экране счёт' });
+  rs = away(rs, 13000, false);
+  ({ rs } = run(rs, [[{ type: 'r1/tick' }, 900000]]));
   assert.equal(rs.phase, 'card');
-  ({ rs } = run(rs, [[{ type: 'r1/tick' }, until + 10000]]));
-  assert.equal(rs.phase, 'play');
   // a chorus: the clock stops, no 20-s reveal, ЗНАЕМ! closed and ignored; back -> clock again once the music plays
   let c = toChorus();                                           // heard from 5100
   c = away(c, 9100, true);
@@ -310,8 +312,8 @@ test('buzz and bid codes carry a random part per round init: an old press never 
   const b = R.init(FIX);
   assert.match(a.nonce, /^[0-9a-z]+$/);
   assert.notEqual(a.nonce, b.nonce);
-  let pa = R.reduce(a, { type: 'r1/next' }, ctx(1000)).rs;
-  let pb = R.reduce(b, { type: 'r1/next' }, ctx(1000)).rs;
+  let pa = R.reduce(R.reduce(a, { type: 'r1/next' }, ctx(0)).rs, { type: 'r1/next' }, ctx(1000)).rs;
+  let pb = R.reduce(R.reduce(b, { type: 'r1/next' }, ctx(0)).rs, { type: 'r1/next' }, ctx(1000)).rs;
   const old = R.phoneFor(pa, ctx(1000), 't1').qid;
   assert.notEqual(old, R.phoneFor(pb, ctx(1000), 't1').qid);
   assert.equal(R.reduce(pb, buzz('t1', old, 1500), ctx(1500)).rs, pb, 'old practice press ignored');
@@ -340,7 +342,7 @@ test('guard: a second next / right within 700 ms is a double press', () => {
   ({ rs } = run(rs, [[{ type: 'r1/next' }, 1000]]));
   const r = R.reduce(rs, { type: 'r1/next' }, ctx(1600));
   assert.equal(r.rs, rs);
-  assert.equal(R.reduce(rs, { type: 'r1/next' }, ctx(1700)).rs.phase, 'card');
+  assert.equal(R.reduce(rs, { type: 'r1/next' }, ctx(1700)).rs.phase, 'practice');
   // Enter does not skip a playing song (a buzz that did not arrive must not lose the song)
   let c = toChorus();
   assert.equal(R.reduce(c, { type: 'r1/right' }, ctx(9000)).rs, c);
@@ -365,8 +367,8 @@ test('reload mid-song: state survives JSON and continues identically', () => {
 test('line: plays to stopAt, then «Продолжите»; 1–4 toggle +1 for several teams; reveal resumes', () => {
   let rs = R.init(FIX);
   ({ rs } = drive(rs, 0, atCard('line')));
-  const T = rs.cardUntil - 11000;                               // times below are relative to the card end at "11000"
-  ({ rs } = run(rs, [[{ type: 'r1/tick' }, T + 11000]]));
+  const T = rs.at - 8000;                                       // the rules card showed at "8000"; Space at "11000"
+  ({ rs } = run(rs, [[{ type: 'r1/next' }, T + 11000]]));
   assert.equal(rs.phase, 'play');
   assert.deepEqual(rs.mcmd.clip, { yt: 'YL', alts: ['M1', 'P1', 'U1'], start: 50, dur: 12, starts: { M1: 55 } });
   ({ rs } = run(rs, [[{ type: 'r1/stopped', tok: R.runTok(rs) }, T + 23500]]));
@@ -385,7 +387,7 @@ test('line: plays to stopAt, then «Продолжите»; 1–4 toggle +1 for 
   // fallback when the player never says "ended": tick after stopAt + slack; reveal then plays from stopAt
   let l = R.init(FIX);
   ({ rs: l } = drive(l, 0, atCard('line')));
-  ({ rs: l } = run(l, [[{ type: 'r1/tick' }, l.cardUntil]]));
+  ({ rs: l } = run(l, [[{ type: 'r1/next' }, l.at + 3000]]));
   const T2 = l.phaseAt;
   ({ rs: l } = run(l, [[{ type: 'r1/next' }, T2 + 4000]]));        // Space while playing = stop now
   assert.equal(l.phase, 'cont');
@@ -400,7 +402,8 @@ test('line: plays to stopAt, then «Продолжите»; 1–4 toggle +1 for 
 function toAuction(extra) {
   let rs = R.init(FIX);
   ({ rs } = drive(rs, -100000, atCard('auction'), extra));
-  ({ rs } = run(rs, [[{ type: 'r1/tick' }, 23000, extra]]));
+  if (!(extra && extra.live)) ({ rs } = run(rs, [[{ type: 'r1/next' }, 21000, extra], [{ type: 'r1/next' }, 22000, extra]])); // practice bid -> shown
+  ({ rs } = run(rs, [[{ type: 'r1/next' }, 23000, extra]]));
   return rs;
 }
 
@@ -480,6 +483,9 @@ test('singalong: no points, Space ends the round; summary state', () => {
   ({ rs } = run(rs, [[{ type: 'r1/tick' }, 33600], [{ type: 'r1/next' }, 34400]]));
   ({ rs } = run(rs, [[{ type: 'r1/stopped', tok: R.runTok(rs) }, 40000]]));
   ({ rs } = run(rs, [[{ type: 'r1/next' }, 41000], [{ type: 'r1/next' }, 42000], [{ type: 'r1/tick' }, 45100]]));
+  assert.equal(rs.phase, 'card');                               // «Поём все» rules: the song starts only on Space
+  assert.equal(rs.mcmd.op, 'fade');
+  ({ rs } = run(rs, [[{ type: 'r1/next' }, 45100]]));
   assert.equal(rs.phase, 'sing');
   assert.equal(rs.mcmd.op, 'play');
   assert.deepEqual([rs.mcmd.clip.start, rs.mcmd.clip.dur], [30, 50]);
@@ -532,7 +538,7 @@ test('through the real host reducer: buzz and bid arrive as answer / bet kinds (
   const c = (now) => ({ now, rounds: { r1: R }, content: { r1: FIX } });
   st = S.reduce(st, { type: 'teams/set', teams: TEAMS.map((t) => ({ ...t, members: [] })) }, c(0));
   st = S.reduce(st, { type: 'round/start', id: 'r1' }, c(0));
-  for (const [a, now] of [[{ type: 'r1/next' }, 1000], [{ type: 'r1/next' }, 2000], [{ type: 'r1/tick' }, 8000]]) st = S.reduce(st, a, c(now));
+  for (const [a, now] of [[{ type: 'r1/next' }, 1000], [{ type: 'r1/next' }, 2000], [{ type: 'r1/next' }, 8000]]) st = S.reduce(st, a, c(now));
   const rs = st.rounds.r1;
   const pv = S.publicView(st, c(5200));
   assert.equal(pv.phones.t2.view, 'buzz');
@@ -554,7 +560,7 @@ test('real content/music2.json: 4 blocks, joker on a chorus, the whole round run
   let t = 0;
   for (let k = 0; k < 200 && rs.phase !== 'end'; k++) {
     t += 3000;
-    const a = rs.phase === 'buzz' ? { type: 'r1/right' } : rs.phase === 'auAnswer' ? { type: 'r1/wrong' } : { type: 'r1/next' };
+    const a = rs.phase === 'buzz' || rs.phase === 'lbuzz' ? { type: 'r1/right' } : rs.phase === 'auAnswer' ? { type: 'r1/wrong' } : { type: 'r1/next' };
     rs = R.reduce(rs, a, ctx(t)).rs;
     rs = R.reduce(rs, { type: 'r1/tick' }, ctx(t + 10)).rs;
   }
@@ -616,4 +622,111 @@ test('music.js: continueFor plays on from the paused point for the given time', 
   await until(() => m.status().state === 'ended', 3000);
   assert.ok(f.players[0].t > t + 4);
   m.stop();
+});
+
+// ---------------------------------------------------------------- flow-A 08.12: host-paced rules, practice bid, ЗНАЕМ! in the line block, hold, now/say
+test('flow-A auction: rules card -> practice bid (not counted) -> bids shown -> first auction song; live mode skips it', () => {
+  let rs = R.init(FIX);
+  ({ rs } = drive(rs, -100000, atCard('auction')));
+  assert.deepEqual(R.keyHints(rs, ctx(1)), ['Пробел — пробная ставка']);
+  ({ rs } = run(rs, [[{ type: 'r1/next' }, 1000]]));
+  assert.equal(rs.phase, 'bprac');
+  const v = R.phoneFor(rs, ctx(1000), 't1');
+  assert.deepEqual([v.view, v.practice, v.qid], ['bid', true, R.pbidQid(rs)]);
+  assert.equal(R.reduce(rs, { type: 'r1/tick' }, ctx(900000)).rs, rs, 'no timer on the practice bid');
+  let score;
+  ({ rs, score } = run(rs, [[bid('t1', R.pbidQid(rs), 3, 1500), 1500], [bid('t2', R.pbidQid(rs), 2, 1600), 1600], [bid('t2', R.pbidQid(rs), 1, 1650), 1650]]));
+  assert.deepEqual(R.answered(rs, ctx(1700)).sort(), ['t1', 't2']);
+  ({ rs } = run(rs, [[bid('t3', R.pbidQid(rs), 0, 1700), 1700]]));   // everyone bid -> shown
+  assert.equal(rs.phase, 'bpshow');
+  assert.deepEqual(R.pracWinner(rs), { team: 't2', secs: 2 });
+  assert.deepEqual(R.publicHost(rs, ctx(1700)).bids, { t1: 3, t2: 2, t3: 0 });
+  ({ rs, score } = run(rs, [[{ type: 'r1/next' }, 3000]]));
+  assert.deepEqual([rs.phase, rs.bpracDone, score.length], ['bid', true, 0]);
+  assert.deepEqual(rs.pts, {});
+  let l = R.init(FIX);
+  ({ rs: l } = drive(l, -100000, atCard('auction'), { live: true }));
+  ({ rs: l } = run(l, [[{ type: 'r1/next' }, 1000, { live: true }]]));
+  assert.equal(l.phase, 'bid');
+});
+
+test('flow-A line: music stops -> ЗНАЕМ! opens; first press sings; right +1, wrong locks and reopens', () => {
+  let rs = R.init(FIX);
+  ({ rs } = drive(rs, 0, atCard('line')));
+  assert.equal(R.rulesOf('line', false).some((x) => /ЗНАЕМ/.test(x)), true);
+  ({ rs } = run(rs, [[{ type: 'r1/next' }, rs.at + 1000]]));
+  assert.equal(rs.phase, 'play');
+  assert.equal(R.phoneFor(rs, ctx(rs.at), 't1').view, 'wait');             // no button while it plays
+  ({ rs } = run(rs, [[{ type: 'r1/stopped', tok: R.runTok(rs) }, rs.at + 13000]]));
+  assert.equal(rs.phase, 'cont');
+  const t0 = rs.at;
+  const q1 = R.buzzQid(rs);
+  assert.deepEqual([R.phoneFor(rs, ctx(t0), 't1').view, R.phoneFor(rs, ctx(t0), 't1').open], ['buzz', true]);
+  ({ rs } = run(rs, [[buzz('t2', q1, t0 + 500), t0 + 500], [buzz('t1', q1, t0 + 650), t0 + 650]]));
+  assert.deepEqual([rs.phase, rs.first], ['lbuzz', 't2']);
+  assert.equal(R.reduce(rs, { type: 'r1/next' }, ctx(t0 + 5000)).rs, rs, 'Space needs a verdict');
+  ({ rs } = run(rs, [[{ type: 'r1/wrong' }, t0 + 5000]]));
+  assert.deepEqual([rs.phase, rs.locked], ['cont', ['t2']]);
+  assert.notEqual(R.buzzQid(rs), q1);
+  assert.equal(R.phoneFor(rs, ctx(t0 + 5000), 't2').locked, true);
+  let score;
+  ({ rs, score } = run(rs, [[buzz('t3', R.buzzQid(rs), t0 + 6000), t0 + 6000], [{ type: 'r1/right' }, t0 + 7000]]));
+  assert.deepEqual(score.map((e) => [e.team, e.pts]), [['t3', 1]]);
+  assert.deepEqual([rs.phase, rs.verdict, rs.awarded], ['reveal', 'right', ['t3']]);
+  ({ rs, score } = run(rs, [[{ type: 'r1/d3' }, t0 + 8000]]));            // 3 on the answer screen takes it back
+  assert.deepEqual(score.map((e) => [e.team, e.pts]), [['t3', -1]]);
+});
+
+test('flow-A hold: the shell hold freezes the round like the scoreboard; both reasons must be off', () => {
+  let a = toAuction();                                          // bids close at 33000
+  const dl = a.deadline;
+  a = R.reduce(a, { type: 'r1/hold', on: true }, ctx(25000)).rs;
+  assert.notEqual(a.away, null);
+  assert.equal(R.phoneFor(a, ctx(25000), 't1').text, '⏸ Пауза — ждём ведущего');
+  assert.match(R.publicHost(a, ctx(25000)).now, /Пауза/);
+  ({ rs: a } = run(a, [[{ type: 'r1/tick' }, dl + 30000]]));
+  assert.equal(a.phase, 'bid');
+  a = R.reduce(a, { type: 'r1/tick', away: true }, ctx(30000)).rs;          // and the scoreboard on top
+  a = R.reduce(a, { type: 'r1/hold', on: false }, ctx(40000)).rs;
+  assert.notEqual(a.away, null, 'still away (screen)');
+  a = R.reduce(a, { type: 'r1/tick', away: false }, ctx(45000)).rs;
+  assert.equal(a.away, null);
+  assert.equal(a.deadline, dl + 20000);
+});
+
+test('flow-A now/say: every phase of the real content has both, short enough, never the song before the reveal', () => {
+  const content = JSON.parse(readFileSync(new URL('../content/music2.json', import.meta.url), 'utf8'));
+  let rs = R.init(content);
+  let t = 0;
+  const phases = new Set();
+  for (let k = 0; k < 400 && rs.phase !== 'end'; k++) {
+    t += 3000;
+    const h = R.publicHost(rs, ctx(t));
+    phases.add(rs.phase);
+    assert.ok(h.now && h.now.length <= 60 && h.say && h.say.length <= 160, `${rs.phase}: ${h.now} / ${h.say}`);
+    const it = R.current(rs);
+    if (it && rs.phase !== 'reveal') {
+      for (const x of [it.title, it.answerLine].filter((x) => x && x.length > 3)) assert.ok(!(h.now + h.say).includes(x), `${rs.phase} leaks ${x}`);
+    }
+    if (rs.phase === 'cont') rs = R.reduce(rs, buzz('t1', R.buzzQid(rs), t), ctx(t)).rs;
+    else rs = R.reduce(rs, rs.phase === 'buzz' || rs.phase === 'lbuzz' ? { type: 'r1/right' } : rs.phase === 'auAnswer' ? { type: 'r1/wrong' } : { type: 'r1/next' }, ctx(t)).rs;
+    rs = R.reduce(rs, { type: 'r1/tick' }, ctx(t + 10)).rs;
+  }
+  for (const p of ['intro', 'card', 'practice', 'play', 'cont', 'lbuzz', 'reveal', 'joker', 'bprac', 'bpshow', 'bid', 'bids', 'sing']) assert.ok(phases.has(p), p);
+  assert.ok(R.publicHost(rs, ctx(t)).say.length > 0);
+});
+
+test('flow-A summary: manual ± while r1 is current counts into the round table (ctx.manual)', () => {
+  const C = { rounds: { r1: R }, content: { r1: FIX } };
+  let st = S.initialState({ room: 'ROOMM' });
+  st = { ...st, teams: TEAMS.map((t) => ({ ...t })), screen: 'lobby' };
+  st = S.reduce(st, { type: 'score/add', team: 't1', pts: 5 }, { ...C, now: 1 });   // lobby, before r1: not r1's
+  st = S.reduce(st, { type: 'round/start', id: 'r1' }, { ...C, now: 2 });
+  st = S.reduce(st, { type: 'score/add', team: 't2', pts: 1 }, { ...C, now: 3 });
+  st = S.reduce(st, { type: 'screen/go', screen: 'scores' }, { ...C, now: 4 });
+  st = S.reduce(st, { type: 'score/add', team: 't2', pts: -2 }, { ...C, now: 5 });
+  assert.deepEqual(S.roundContext(st, { now: 6 }).manual, { t2: -1 });
+  st = S.reduce(st, { type: 'round/reset', id: 'r1' }, { ...C, now: 7 });
+  assert.deepEqual(S.roundContext(st, { now: 8 }).manual, {}, 'a reset round starts its table from zero');
+  assert.deepEqual(S.scores(st), { t1: 5, t2: -1, t3: 0 }, 'manual points stay in the game');
 });

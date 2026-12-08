@@ -1,24 +1,366 @@
 {
   "practice": {
     "id": "p0",
-    "q": "Какого цвета снег?",
+    "q": "Сколько дней в високосном году?",
     "options": [
-      "Белый",
-      "Зелёный",
-      "Синий",
-      "Оранжевый"
+      "364",
+      "365",
+      "366",
+      "367"
     ],
-    "correct": 0,
+    "correct": 2,
     "timeSec": 15,
-    "note": "Тренировка перед первым вопросом: не в счёт, только чтобы капитаны попробовали нажать"
+    "note": "Тренировка перед первым вопросом: не в счёт, только чтобы капитаны попробовали нажать",
+    "bgm": {
+      "yt": "279VzBwpx1Q",
+      "start": 6,
+      "alts": [
+        "ZnDmmiiFSUU",
+        "2TA3IKH8Y5c"
+      ],
+      "altStarts": [
+        20,
+        17
+      ]
+    }
   },
   "questions": [
     {
       "id": "q1",
       "for": "old",
-      "topic": "Казахстан",
+      "topic": "История",
       "type": "text",
       "lang": "ru",
+      "q": "Какой город был столицей Казахстана с 1925 по 1929 год — до Алма-Аты?",
+      "options": [
+        "Кызылорда",
+        "Оренбург",
+        "Семипалатинск",
+        "Туркестан"
+      ],
+      "correct": 0,
+      "src": "https://e-history.kz/en/news/show/7528 — «Between 1925 and 1929, Kyzylorda was the capital of the Soviet Kazakh Republic»; https://en.wikipedia.org/wiki/Kazakh_Autonomous_Socialist_Soviet_Republic — столицы: Orenburg (1920–1925), Kyzylorda (до 1929). Ведущему: решение о переносе в Алма-Ату — 1927, переезд — 1929 (ru.wikipedia, Кызылорда)",
+      "bgm": {
+        "yt": "KbhQJomUeKA",
+        "start": 24,
+        "alts": [
+          "yRv2ZEm0vlA",
+          "sgD-GVIbOuQ"
+        ],
+        "altStarts": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "q2",
+      "for": "young",
+      "topic": "Еда · а вы знали",
+      "type": "text",
+      "lang": "ru",
+      "q": "Какой из этих фруктов ботаники считают ягодой?",
+      "options": [
+        "Банан",
+        "Клубника",
+        "Малина",
+        "Вишня"
+      ],
+      "correct": 0,
+      "src": "https://en.wikipedia.org/wiki/Berry_(botany) — «Berries in the strictest sense: including bananas»; клубника — «aggregate accessory fruits», малина — «not berries», вишня — костянка; https://www.livescience.com/57477-why-are-bananas-considered-berries.html",
+      "bgm": {
+        "yt": "ZbZSe6N_BXs",
+        "start": 28,
+        "alts": [
+          "XQG89cwhmJU",
+          "4m-_cqRsoqA"
+        ],
+        "altStarts": [
+          23,
+          23
+        ]
+      }
+    },
+    {
+      "id": "q3",
+      "for": "all",
+      "topic": "География",
+      "type": "text",
+      "lang": "kz",
+      "q": "Қай көлдің батыс бөлігі тұщы, шығыс бөлігі тұзды?",
+      "options": [
+        "Алакөл",
+        "Зайсан",
+        "Балқаш",
+        "Қапшағай"
+      ],
+      "correct": 2,
+      "src": "https://kk.wikipedia.org/wiki/Балқаш_көлі — «батыс бөлігінің суы тұщы», «шығыс бөлігінің суы тұздылау»; https://en.wikipedia.org/wiki/Lake_Balkhash — «western part is fresh water and its eastern half is saline»; https://www.zakon.kz/stati/6465021-tayny-balkhasha-kak-obrazovalos-ozero-i-chto-proiskhodit-s-nim-segodnya.html",
+      "bgm": {
+        "yt": "roHb1UzXcqs",
+        "start": 0,
+        "alts": [
+          "6zJD3oCsXKk",
+          "Y1P3EuvtixQ"
+        ],
+        "altStarts": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "q4",
+      "for": "old",
+      "topic": "Советское кино",
+      "type": "text",
+      "lang": "ru",
+      "trap": true,
+      "q": "Как называется фильм, где Александр Калягин переодевается богатой тётушкой из Бразилии — донной Розой д’Альвадорес?",
+      "options": [
+        "«Здравствуйте, я ваша тётушка!»",
+        "«Здравствуйте, я ваша тётя!»",
+        "«Здравствуй, я твоя тётя!»",
+        "«Здравствуйте, я ваш дядя!»"
+      ],
+      "correct": 1,
+      "src": "https://ru.wikipedia.org/wiki/Здравствуйте,_я_ваша_тётя! — «Я тётушка Чарли из Бразилии, где в лесах очень много-много диких обезьян»; https://en.wikipedia.org/wiki/Hello,_I%27m_Your_Aunt! и https://www.kinopoisk.ru/film/77276/ — Калягин, Бабс Баберли, донна Роза д’Альвадорес, 1975",
+      "bgm": {
+        "yt": "5viIzp4rxC0",
+        "start": 44,
+        "alts": [
+          "jH8HCdDcRjI",
+          "iz2vgkbqq7A"
+        ],
+        "altStarts": [
+          8,
+          0
+        ]
+      }
+    },
+    {
+      "id": "q5",
+      "for": "young",
+      "topic": "Обычаи",
+      "type": "text",
+      "lang": "kz",
+      "q": "«Сүйінші!» деп қашан айтады?",
+      "options": [
+        "Қонақты шығарып салғанда",
+        "Дастарқанға отырғанда",
+        "Қуанышты хабар әкелгенде",
+        "Кешірім сұрағанда"
+      ],
+      "correct": 2,
+      "src": "https://www.nur.kz/society/2042319-baygazy-korimdik-suyinshi-kakovy-istoki-kazahskih-traditsiy-svyazannyh-s-prepodneseniem-podarkov/ — гонец с радостной вестью восклицал «Сүйінші!»; https://weproject.media/kz/articles/detail/aza-otbasylarynda-anday-salt-d-st-rlerden-a-sha-tabu-a-bolady/ — «„Сүйіншіні“ қуанышты жаңалық айтқысы келгенде айтады»",
+      "bgm": {
+        "yt": "YMmR_vtLx_A",
+        "start": 15,
+        "alts": [
+          "KCmlOVdhVLc",
+          "guUBbZbpYd0"
+        ],
+        "altStarts": [
+          13,
+          53
+        ]
+      }
+    },
+    {
+      "id": "q6",
+      "for": "all",
+      "topic": "Новый год в мире",
+      "type": "text",
+      "lang": "ru",
+      "q": "Где в новогоднюю ночь под бой курантов съедают 12 виноградин — по одной на каждый удар?",
+      "options": [
+        "Италия",
+        "Испания",
+        "Греция",
+        "Франция"
+      ],
+      "correct": 1,
+      "src": "https://en.wikipedia.org/wiki/Twelve_Grapes — «a Spanish tradition… eating a grape with each of the twelve clock bell strikes at midnight»; https://npr.org/sections/thesalt/2012/12/26/168092673/green-grapes-and-red-underwear-a-spanish-new-years-eve",
+      "bgm": {
+        "yt": "3Uo0JAUWijM",
+        "start": 45,
+        "alts": [
+          "6eLnnZnXcX8",
+          "Ff45c0lYj04"
+        ],
+        "altStarts": [
+          42,
+          28
+        ]
+      }
+    },
+    {
+      "id": "q7",
+      "for": "old",
+      "topic": "Мақал-мәтел",
+      "type": "text",
+      "lang": "kz",
+      "trap": true,
+      "q": "Мақалды жалғастыр: «Өнер алды — …»",
+      "options": [
+        "қызыл сөз",
+        "қара сөз",
+        "қызыл тіл",
+        "ақ жүрек"
+      ],
+      "correct": 2,
+      "src": "https://old.baq.kz/kk/news/asil_kazina_makalmatel/til_oneri_turali_makalmatelder__120161123_131100 — «Өнер алды – қызыл тіл»; https://kk.wikipedia.org/wiki/Әдебиет — «Қазақ та „Өнер алды — қызыл тіл“ деп тегін айтпаған»; https://egemen.kz/article/327668-til-ustartqannynh-tauday-dgumysy",
+      "bgm": {
+        "yt": "f1qCo1LRjHI",
+        "start": 10,
+        "alts": [
+          "dhg5SBObPBo",
+          "juoeZmu1JCU"
+        ],
+        "altStarts": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "q8",
+      "for": "young",
+      "topic": "Технологии",
+      "type": "text",
+      "lang": "ru",
+      "trap": true,
+      "q": "Что означает буква G в «4G» и «5G»?",
+      "options": [
+        "Gigabit — гигабит",
+        "Generation — поколение",
+        "Gigahertz — гигагерц",
+        "Global — глобальный"
+      ],
+      "correct": 1,
+      "src": "https://en.wikipedia.org/wiki/5G — «5G is the fifth generation of cellular network technology»; https://www.pbs.org/wgbh/nova/article/what-does-5g-really-mean/",
+      "bgm": {
+        "yt": "kSIMVnPA994",
+        "start": 30,
+        "alts": [
+          "1XY3vnwQzy8",
+          "KEZjFfk6fIQ"
+        ],
+        "altStarts": [
+          0,
+          30
+        ]
+      }
+    },
+    {
+      "id": "q9",
+      "for": "all",
+      "topic": "Спорт",
+      "type": "text",
+      "lang": "ru",
+      "trap": true,
+      "q": "В какой дисциплине Ольга Рыпакова стала олимпийской чемпионкой Лондона-2012?",
+      "options": [
+        "Прыжок в длину",
+        "Прыжок в высоту",
+        "Прыжок с шестом",
+        "Тройной прыжок"
+      ],
+      "correct": 3,
+      "src": "https://en.wikipedia.org/wiki/Olga_Rypakova — «won the gold medal in triple jump at the 2012 London Olympics»; https://worldathletics.org/news/report/london-2012-event-report-womens-triple-ju-1",
+      "bgm": {
+        "yt": "btPJPFnesV4",
+        "start": 0,
+        "alts": [
+          "04854XqcfCY"
+        ],
+        "altStarts": [
+          34
+        ]
+      }
+    },
+    {
+      "id": "q10",
+      "for": "old",
+      "topic": "Мелодия из кино",
+      "type": "audio",
+      "lang": "ru",
+      "q": "Из какого фильма эта мелодия?",
+      "options": [
+        "«Место встречи изменить нельзя»",
+        "«Приключения Шерлока Холмса и доктора Ватсона»",
+        "«Д’Артаньян и три мушкетёра»",
+        "«Гостья из будущего»"
+      ],
+      "correct": 1,
+      "src": "https://ru.wikipedia.org/wiki/Дашкевич,_Владимир_Сергеевич — музыка к циклу «Приключения Шерлока Холмса и доктора Ватсона» (1979–1986); https://ru.wikipedia.org/wiki/Место_встречи_изменить_нельзя — тема Евгения Геворгяна (у неверных вариантов другие композиторы: Дунаевский, Крылатов)",
+      "clip": {
+        "yt": "X2natwG3TDE",
+        "start": 0,
+        "dur": 12,
+        "alts": [
+          "Jdtwg-aNTj0",
+          "SZFqolKboeQ"
+        ],
+        "timingUnverified": true
+      },
+      "clipNote": "Владимир Дашкевич, увертюра к «Приключениям Шерлока Холмса и доктора Ватсона» (оркестр, без слов). Основная запись — RetroPanorama (190 с), запасные — feldrave (126 с) и виниловая пластинка (увертюра 0:00–2:17). Начало 0 с и 12 с звучания — оценка, на слух не проверено: перед игрой прослушать первые 20 с в «Проверке музыки» и при нужде сдвинуть старт. Название фильма в звуке не звучит; заголовок видео игрокам не показывать."
+    },
+    {
+      "id": "q11",
+      "for": "young",
+      "topic": "Ностальгия 2000-х",
+      "type": "text",
+      "lang": "ru",
+      "q": "Какая игра была встроена почти в каждый кнопочный Nokia?",
+      "options": [
+        "«Сапёр»",
+        "«Super Mario»",
+        "«Пасьянс»",
+        "«Змейка»"
+      ],
+      "correct": 3,
+      "src": "https://en.wikipedia.org/wiki/Snake_(video_game_genre) — «Snake was preloaded on Nokia mobile phones in 1998… Nokia 6110»; https://blogs.windows.com/devices/2009/01/20/history-of-nokia-part-2-snake/ (поиск: Танели Арманто сначала думал о «Тетрисе», но взял «Змейку» — поэтому «Тетрис» заменён на «Super Mario»)",
+      "bgm": {
+        "yt": "zOhH8cp93lE",
+        "start": 18,
+        "alts": [],
+        "altStarts": []
+      }
+    },
+    {
+      "id": "q12",
+      "for": "all",
+      "topic": "Алматы",
+      "type": "text",
+      "lang": "ru",
+      "q": "В каком году в Алматы открылось метро?",
+      "options": [
+        "2001",
+        "2008",
+        "2011",
+        "2015"
+      ],
+      "correct": 2,
+      "src": "https://en.wikipedia.org/wiki/Almaty_Metro — «first line… opened on 1 December 2011»; https://tengrinews.kz/kazakhstan_news/nazarbaev-stal-pervym-passazirom-metro-almaty-202846/",
+      "bgm": {
+        "yt": "vFL5VFto8oI",
+        "start": 42,
+        "alts": [
+          "zTi1DEBsbtw"
+        ],
+        "altStarts": [
+          42
+        ]
+      }
+    },
+    {
+      "id": "q13",
+      "for": "old",
+      "topic": "Алматы",
+      "type": "text",
+      "lang": "ru",
+      "spare": true,
       "q": "Как назывался Алматы до 1921 года?",
       "options": [
         "Акмолинск",
@@ -27,212 +369,27 @@
         "Гурьев"
       ],
       "correct": 2,
-      "src": "https://ru.wikipedia.org/wiki/Алматы — «5 февраля 1921 года было решено переименовать Верный в Алма-Ату»"
-    },
-    {
-      "id": "q2",
-      "for": "young",
-      "topic": "Тренды",
-      "type": "text",
-      "lang": "ru",
-      "q": "Как зовут зубастого плюшевого монстрика, брелок которого стал модным в 2024 году?",
-      "options": [
-        "Лабубу",
-        "Тамагочи",
-        "Поп-ит",
-        "Сквиш"
-      ],
-      "correct": 0,
-      "src": "https://en.wikipedia.org/wiki/Labubu — монстрик с девятью острыми зубами, тренд с апреля 2024 (брелок у Лисы из BLACKPINK)"
-    },
-    {
-      "id": "q3",
-      "for": "kid",
-      "topic": "Мультики",
-      "type": "emoji",
-      "lang": "ru",
-      "q": "Угадай мультфильм: ❄️👸👸⛄",
-      "options": [
-        "«Рапунцель»",
-        "«Моана»",
-        "«Золушка»",
-        "«Холодное сердце»"
-      ],
-      "correct": 3,
-      "src": "общеизвестно (две сестры и снеговик Олаф — https://en.wikipedia.org/wiki/Frozen_(2013_film))"
-    },
-    {
-      "id": "q4",
-      "for": "old",
-      "topic": "Кино",
-      "type": "emoji",
-      "lang": "ru",
-      "q": "Угадай фильм: 💎🖐️",
-      "options": [
-        "«Кавказская пленница»",
-        "«Бриллиантовая рука»",
-        "«Джентльмены удачи»",
-        "«Иван Васильевич меняет профессию»"
-      ],
-      "correct": 1,
-      "src": "общеизвестно"
-    },
-    {
-      "id": "q5",
-      "for": "young",
-      "topic": "Музыка",
-      "type": "text",
-      "lang": "kz",
-      "q": "«Айыптама» әнін қай топ орындайды?",
-      "options": [
-        "МузАРТ",
-        "Ninety One",
-        "Дос-Мұқасан",
-        "A'Studio"
-      ],
-      "correct": 1,
-      "src": "https://ru.wikipedia.org/wiki/Ninety_One — песня «Айыптама» вышла 1 сентября 2015 года, в день дебюта группы"
-    },
-    {
-      "id": "q6",
-      "for": "kid",
-      "topic": "Новый год",
-      "type": "audio",
-      "lang": "ru",
-      "q": "Продолжи строчку: «В лесу родилась ёлочка, в лесу она росла. Зимой и летом стройная…»",
-      "options": [
-        "…весёлая была",
-        "…пушистая была",
-        "…высокая была",
-        "…зелёная была"
-      ],
-      "correct": 3,
-      "clip": {
-        "yt": "USxdXJ-Ftc0",
-        "start": 5,
-        "dur": 10.5,
+      "src": "https://en.wikipedia.org/wiki/Almaty — «On 5 February 1921, Verny was renamed Alma-Ata»; https://www.zakon.kz/stati/6423309-ot-fortposta-do-krupnogo-megapolisa-103-goda-nazad-vernyy-pereimenovali-v-almaatu.html",
+      "bgm": {
+        "yt": "yzZONYPPq0o",
+        "start": 49,
         "alts": [
-          "D0lcD94QkTw",
-          "A8e2KoCBHUY"
+          "5fuyDRaniE4",
+          "R_JE5HQAMUw"
         ],
-        "timingUnverified": true
-      },
-      "clipNote": "«В лесу родилась ёлочка» (детская новогодняя песня), первый куплет с начала — остановить сразу после слов «зимой и летом стройная». Время: по синхронизированному тексту lrclib.net (id 11807841, «детские песни», 112 с: «Зимой и летом стройная» 14.5 с, «Зелёная была» 17.1 с; запасные — запись 129 с, id 15019790: 13.2 и 16.4 с) — конец фрагмента 15.5 с (08.12: было 16.5 — на запасной записи «Зелёная была» звучит с 16.4 с; у основной строка «Зимой и летом стройная» с 14.5 с будет оборвана на секунде — она есть в тексте вопроса); на слух не проверено",
-      "src": "https://nukadeti.ru/stihi/v-lesu-rodilas-jolochka (текст); авторство Р. Кудашевой — https://ru.wikipedia.org/wiki/В_лесу_родилась_ёлочка"
-    },
-    {
-      "id": "q13",
-      "for": "old",
-      "topic": "Мақал-мәтел",
-      "type": "text",
-      "lang": "kz",
-      "q": "Мақалды жалғастыр: «Жеті рет өлшеп, …»",
-      "options": [
-        "екі рет кес",
-        "жеті рет кес",
-        "бір рет кес",
-        "бір рет ойла"
-      ],
-      "correct": 2,
-      "src": "https://forbes.kz/articles/jet_ret_lshep_br_ret_kes (мақал «Жеті рет өлшеп, бір рет кес»)"
-    },
-    {
-      "id": "q11",
-      "for": "young",
-      "topic": "Казахстан",
-      "type": "text",
-      "lang": "ru",
-      "q": "Кто из казахстанцев первым получил «Грэмми» — за ремикс песни «Roses»?",
-      "options": [
-        "Димаш Кудайберген",
-        "Imanbek",
-        "Jah Khalib",
-        "Кайрат Нуртас"
-      ],
-      "correct": 1,
-      "src": "https://en.wikipedia.org/wiki/Imanbek — «In 2021, Imanbek won a Grammy for his remix of \"Roses\", becoming the first Grammy recipient from Kazakhstan»"
-    },
-    {
-      "id": "q9",
-      "for": "kid",
-      "topic": "Новый год",
-      "type": "text",
-      "lang": "kz",
-      "q": "Жаңа жылда балаларға сыйлық әкелетін кім?",
-      "options": [
-        "Алдар Көсе",
-        "Қожанасыр",
-        "Шық бермес Шығайбай",
-        "Аяз ата"
-      ],
-      "correct": 3,
-      "src": "общеизвестно; https://inbusiness.kz/kz/news/ayaz-atanyn-avtory-kim — Дед Мороз в Казахской ССР стал «Аяз Ата», раздаёт подарки у ёлки"
-    },
-    {
-      "id": "q10",
-      "for": "old",
-      "topic": "Песни из кино",
-      "type": "audio",
-      "lang": "ru",
-      "q": "Продолжи строчку: «Мне нравится, что вы больны не мной, мне нравится, что я больна не вами, что никогда тяжёлый шар земной…»",
-      "options": [
-        "…не закружится под нами",
-        "…не остановится над нами",
-        "…не уплывёт под нашими ногами",
-        "…не убежит из-под ладоней"
-      ],
-      "correct": 2,
-      "clip": {
-        "yt": "CoA8ghmbgVU",
-        "start": 2,
-        "dur": 21,
-        "alts": [
-          "vZzE_R0g2v0",
-          "KDkM2CJxBNM"
-        ],
-        "timingUnverified": true
-      },
-      "clipNote": "«Мне нравится, что вы больны не мной» (Алла Пугачёва, фильм «Ирония судьбы, или С лёгким паром!»), первый куплет с начала — остановить сразу после слов «тяжёлый шар земной». Время: по синхронизированному тексту lrclib.net (id 39803191 и 23940182 — две разметки одной записи 94 с расходятся на 2,5 с: «Что никогда тяжёлый шар земной» 18.8–21.3 с, «Не уплывёт…» 23.7–26.1 с) — конец фрагмента 23 с, раньше ответа при любой разметке; на слух не проверено",
-      "src": "https://ru.wikisource.org/wiki/Мне_нравится,_что_Вы_больны_не_мной_(Цветаева) (текст стихотворения М. Цветаевой, 1915); вокал Пугачёвой в фильме — https://ru.wikipedia.org/wiki/Ирония_судьбы,_или_С_лёгким_паром!"
+        "altStarts": [
+          45,
+          45
+        ]
+      }
     },
     {
       "id": "q14",
-      "for": "young",
-      "topic": "Музыка",
-      "type": "text",
-      "lang": "ru",
-      "q": "С кем Бруно Марс спел хит «APT.»?",
-      "options": [
-        "Дуа Липа",
-        "Rosé (BLACKPINK)",
-        "Тейлор Свифт",
-        "Билли Айлиш"
-      ],
-      "correct": 1,
-      "src": "https://en.wikipedia.org/wiki/APT._(song) — песня Rosé и Bruno Mars, 18 октября 2024"
-    },
-    {
-      "id": "q12",
-      "for": "kid",
-      "topic": "Мультики",
-      "type": "text",
-      "lang": "ru",
-      "q": "Как называется группа девушек-героинь в мультфильме «Охотницы на демонов»?",
-      "options": [
-        "HUNTR/X",
-        "Saja Boys",
-        "BLACKPINK",
-        "BTS"
-      ],
-      "correct": 0,
-      "src": "https://en.wikipedia.org/wiki/KPop_Demon_Hunters — девушки: Huntrix (Руми, Мира, Зои); Saja Boys — бойз-бэнд демонов"
-    },
-    {
-      "id": "q7",
       "for": "old",
-      "topic": "Кино",
+      "topic": "Казахское кино",
       "type": "text",
       "lang": "kz",
+      "spare": true,
       "q": "«Қыз Жібек» фильміндегі Жібектің сүйген жігіті кім?",
       "options": [
         "Төлеген",
@@ -241,93 +398,130 @@
         "Алпамыс"
       ],
       "correct": 0,
-      "src": "https://ru.wikipedia.org/wiki/Кыз-Жибек_(фильм) — возлюбленный Толеген, Бекежан — соперник-разбойник; фильм 1970",
-      "spare": true
-    },
-    {
-      "id": "q8",
-      "for": "young",
-      "topic": "Кино",
-      "type": "emoji",
-      "lang": "ru",
-      "q": "Угадай фильм: 🕷️🕸️🦸‍♂️",
-      "options": [
-        "«Бэтмен»",
-        "«Железный человек»",
-        "«Человек-паук»",
-        "«Супермен»"
-      ],
-      "correct": 2,
-      "src": "общеизвестно",
-      "spare": true
-    },
-    {
-      "id": "q17",
-      "for": "kid",
-      "topic": "Мультики",
-      "type": "text",
-      "lang": "ru",
-      "q": "Как зовут снеговика из «Холодного сердца»?",
-      "options": [
-        "Свен",
-        "Олаф",
-        "Кристофф",
-        "Ханс"
-      ],
-      "correct": 1,
-      "src": "https://en.wikipedia.org/wiki/Frozen_(2013_film) — снеговик Olaf, олень Sven, Kristoff — продавец льда",
-      "spare": true
+      "src": "https://kk.wikipedia.org/wiki/Қыз_Жібек_(фильм) — «Жібекті қызғанып, жол тосқан Бекежан қапыда Төлегенді өлтіріп»; https://kazpravda.kz/n/pochemu-film-yz-zhbek-nazyvayut-vizitkoy-velikoy-stepi/ (Толеген — Куман Тастанбеков, Бекежан — Асанали Ашимов)",
+      "bgm": {
+        "yt": "tp75EcO5stU",
+        "start": 0,
+        "alts": [
+          "hBA2xQQAtG4",
+          "KCQHrCTS6oM"
+        ],
+        "altStarts": [
+          8,
+          0
+        ]
+      }
     },
     {
       "id": "q15",
-      "for": "old",
-      "topic": "Традиции",
+      "for": "young",
+      "topic": "Наука · а вы знали",
       "type": "text",
-      "lang": "kz",
-      "q": "Наурыз көже әдетте неше түрлі заттан жасалады?",
+      "lang": "ru",
+      "spare": true,
+      "q": "Сколько сердец у осьминога?",
       "options": [
-        "5",
-        "9",
-        "12",
-        "7"
+        "1",
+        "2",
+        "3",
+        "8"
       ],
-      "correct": 3,
-      "src": "https://ru.wikipedia.org/wiki/Наурыз-коже — «Обычно суп состоит из семи основных ингредиентов»",
-      "spare": true
+      "correct": 2,
+      "src": "https://en.wikipedia.org/wiki/Octopus — «They have three hearts»; https://www.smithsonianmag.com/science-nature/ten-curious-facts-about-octopuses-7625828/",
+      "bgm": {
+        "yt": "A7coEcXjd7Q",
+        "start": 10,
+        "alts": [
+          "BynfJeqdwQU",
+          "ChNJ_FMtSnk"
+        ],
+        "altStarts": [
+          10,
+          29
+        ]
+      }
     },
     {
       "id": "q16",
       "for": "young",
-      "topic": "Тренды",
+      "topic": "Ностальгия 90-х",
       "type": "text",
       "lang": "ru",
-      "q": "Как называются короткие видео на YouTube?",
+      "spare": true,
+      "trap": true,
+      "q": "Как правильно пишется название электронного питомца 90-х в брелоке-яйце?",
       "options": [
-        "Shorts",
-        "Reels",
-        "Snaps",
-        "Кружочки"
+        "Тамагучи",
+        "Тамагочи",
+        "Томагочи",
+        "Тамагоччи"
       ],
-      "correct": 0,
-      "src": "https://support.google.com/youtube/answer/10059070?hl=ru — «короткие видео длиной до 3 минут. Такой формат называется Shorts»",
-      "spare": true
+      "correct": 1,
+      "src": "https://ru.wikipedia.org/wiki/Тамагочи — «Тамагочи… виртуальный домашний питомец»; https://www.techinsider.ru/technologies/1721927-eto-vam-ne-igrushki-neveroyatnaya-istoriya-tamagochi/",
+      "bgm": {
+        "yt": "gJLIiF15wjQ",
+        "start": 47,
+        "alts": [],
+        "altStarts": []
+      }
+    },
+    {
+      "id": "q17",
+      "for": "all",
+      "topic": "Новый год в мире",
+      "type": "text",
+      "lang": "ru",
+      "spare": true,
+      "q": "Сколько раз бьют в колокол в японских буддийских храмах в новогоднюю ночь?",
+      "options": [
+        "12",
+        "100",
+        "108",
+        "365"
+      ],
+      "correct": 2,
+      "src": "https://en.wikipedia.org/wiki/Joya_no_Kane — «Most temples ring the bell 108 times»; https://www.nippon.com/en/articles/-/19533. Ведущему: «традиционно 108»",
+      "bgm": {
+        "yt": "uv_psyOU9UM",
+        "start": 0,
+        "alts": [
+          "wsRej3CM6M8",
+          "3fJ0oVboB0w"
+        ],
+        "altStarts": [
+          0,
+          0
+        ]
+      }
     },
     {
       "id": "q18",
       "for": "all",
-      "topic": "Казахстан",
+      "topic": "Ұлттық тағам",
       "type": "text",
-      "lang": "ru",
-      "q": "Что означает название «Алматы»?",
+      "lang": "kz",
+      "spare": true,
+      "q": "Жылқының қабырға етін майымен ішекке салып жасайтын ұлттық тағам қалай аталады?",
       "options": [
-        "«Горное»",
-        "«Снежное»",
-        "«Яблоневое»",
-        "«Цветущее»"
+        "Қарта",
+        "Қазы",
+        "Жая",
+        "Жал"
       ],
-      "correct": 2,
-      "src": "https://ru.wikipedia.org/wiki/Алматы — «по старинному названию урочища Алматы („Яблоневое“)»",
-      "spare": true
+      "correct": 1,
+      "src": "https://kk.wikipedia.org/wiki/Қазы_(тағам) — жылқы ішегіне «жылқы қабырғасын майымен тығып»; https://en.wikipedia.org/wiki/Kazakh_cuisine — zhal: lard from a horse's neck; zhaya: meat from a horse's hip",
+      "bgm": {
+        "yt": "SxrmHzYaYR8",
+        "start": 7,
+        "alts": [
+          "m-680rNFGn8",
+          "FerfE1mEQLM"
+        ],
+        "altStarts": [
+          6,
+          0
+        ]
+      }
     }
   ]
 }

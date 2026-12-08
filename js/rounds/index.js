@@ -5,12 +5,13 @@ const FILES = [
   ['r0', './r0-warmup.js', 'Разминка'],          // captains' warm-up, no points
   ['r1', './r1-music2.js', 'Угадай мелодию'],  // v2 08.12 (old: ./r1-melody.js)
   ['r2', './r2-quiz.js', 'Битва поколений'],
-  ['r3c', './r3-croc.js', 'Крокодил'],          // round 3 candidate A (owner picks one or none)
+  ['r3c', './r3-croc.js', 'Крокодил'],          // round 3 candidate A — hidden from the lobby since flow-A (screens.js SHOW_CROC)
   ['r3t', './r3-tableau.js', 'Живая картина'],  // round 3 candidate B
   ['r3k', './r3k-kino.js', 'Кино и мемы'],      // round 3 candidate C
   ['r3w', './r3w-wave.js', 'Длина волны'],      // round 3 candidate D
   ['r4', './r4-bat.js', 'Только неправильные ответы'],
-  ['r5', './r5-final.js', 'Финал со ставками'],
+  ['r5', './r5-final.js', 'Ставки'],
+  ['fin', '../host/finale.js', 'Итоги'],        // flow-A 08.12: final standings, its own lobby card (no points)
 ];
 
 const loaded = await Promise.all(FILES.map(async ([id, path, title]) => {

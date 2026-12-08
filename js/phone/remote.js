@@ -25,14 +25,45 @@ const PHASE_CROC = { intro: 'Правила на экране', show: 'Пока�
 const PHASE_TAB = { intro: 'Правила на экране', pose: 'Повторяют картину', freeze: 'Замри! Фото — в семейный чат', score: 'Звёзды командам', final: 'Итоги' };
 // music-v2 round 1 (view 'music2'), CONTRACT «CHANGES 08.12 music-v2»
 const PHASE_M2 = {
-  intro: 'Вступление', practice: 'Тренировка «ЗНАЕМ!»', card: 'Заставка части', joker: 'Заставка «Джокер»', play: 'Играет',
-  buzz: 'Отвечает команда', cont: 'Поют строчку', bid: 'Ставки', bids: 'Ставки открыты', auPlay: 'Слушает команда со ставкой',
+  intro: 'Вступление', practice: 'Тренировка «ЗНАЕМ!»', card: 'Правила части', joker: 'Заставка «Джокер»', play: 'Играет',
+  buzz: 'Отвечает команда', cont: 'Музыка оборвалась — ждём «ЗНАЕМ!»', lbuzz: 'Поёт команда', bprac: 'Пробная ставка', bpshow: 'Пробные ставки открыты', bid: 'Ставки', bids: 'Ставки открыты', auPlay: 'Слушает команда со ставкой',
   auAnswer: 'Ответ команды со ставкой', auSteal: 'Отвечают другие', reveal: 'Ответ на экране', sing: 'Поём все', end: 'Раунд окончен', empty: 'Нет песен',
 };
 // r0 «Разминка капитанов» (view 'warmup') and r3k «Кино и мемы» (view 'kino'), CHANGES 08.12 review-fix 5
 const PHASE_KINO = { intro: 'Правила на экране', title: 'Заставка блока', item: 'Вопрос на экране', reveal: 'Ответ на экране', bsum: 'Итоги блока', done: 'Раунд окончен', empty: 'Нет вопросов' };
 const CONTENT_RETRY_MS = 7000; // a content file the remote reads itself (music2, kino): retry after a failed fetch
 const SCREEN = { start: 'Старт', setup: 'Настройка', teams: 'Команды', lobby: 'Лобби', round: 'Раунд', scores: 'Счёт', 'music-check': 'Проверка музыки' };
+const LOBBY_ARM_MS = 3000; // flow-A: «В лобби» needs a second tap within 3 s (a stray tap does nothing)
+// flow-A: the remote's own styles (now / say block, scoreboard, armed button); css/phone.css belongs to another builder
+const REMOTE_CSS = `
+.say{border:2px solid var(--team,#F2C14E);background:rgba(242,193,78,.08);border-radius:16px;padding:12px 14px;margin-bottom:12px}
+.say-now{margin:0;font-size:15px;font-weight:800;color:#F2C14E;letter-spacing:.02em}
+.say-t{margin:6px 0 0;font-size:19px;line-height:1.3;font-weight:600;color:#F7F4EC}
+.say-k{font-size:12px;text-transform:uppercase;letter-spacing:.12em;color:#C5CBDC;margin-right:6px;font-weight:700}
+.rsb-row{display:flex;align-items:center;gap:8px;padding:8px 10px;margin:6px 0;border-radius:12px;background:rgba(255,255,255,.05);border-left:6px solid var(--c,#888)}
+.rsb-pl{width:22px;color:#F2C14E;font-weight:800;text-align:center}
+.rsb-nm{flex:1;min-width:0;font-weight:700;font-size:17px;line-height:1.15;overflow-wrap:anywhere}
+.rsb-sc{font-size:22px;font-weight:900;min-width:30px;text-align:right}
+.rsb-row .btn-sm{min-width:50px;padding:6px 4px;font-size:21px}
+.btn.is-armed{background:#E21B3C;color:#fff;border-color:#E21B3C}
+.grid2 .btn-lobby{grid-column:1 / -1}
+.r4lv{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:10px 0 14px}
+.r4lv .btn{font-size:26px}
+.hearts{color:#E21B3C;font-size:18px;letter-spacing:1px;white-space:nowrap}
+.hearts s{color:rgba(255,255,255,.22);text-decoration:none}
+.seat.r4s{grid-template-columns:auto minmax(0,1fr) auto auto}
+.seat.r4s .btn-out,.seat.r4s .seat-x{min-width:70px}
+.btn-out.btn-xl{margin:10px 0}
+`;
+function remoteStyle() {
+  try {
+    if (typeof document.getElementById !== 'function' || document.getElementById('ng-remote-style')) return;
+    const st = document.createElement('style');
+    st.id = 'ng-remote-style';
+    st.textContent = REMOTE_CSS;
+    (document.head || document.documentElement).appendChild(st);
+  } catch { /* tests: no DOM */ }
+}
 
 export function createRemote({ room, hostKey, els, send, getState, info }) {
   let pressing = null; // {seq, at, id}
@@ -52,7 +83,8 @@ export function createRemote({ room, hostKey, els, send, getState, info }) {
     );
   }
 
-  const GLOBAL_ACTIONS = new Set(['screen/go', 'score/add', 'score/undo', 'live/toggle', 'music/pause', 'music/replay', 'game/restart-keep-teams']);
+  const GLOBAL_ACTIONS = new Set(['screen/go', 'screen/back', 'score/add', 'score/undo', 'live/toggle', 'music/pause', 'game/pause', 'music/replay', 'game/restart-keep-teams']);
+  let lobbyArm = 0; // when «В лобби» was tapped once (flow-A)
   // the press was handled: the control seq moved past the seq it was made on (answers and pings
   // raise only seq), or the host restarted (new boot)
   const newer = (st, boot, seq) => (st.boot ?? 0) !== boot || (st.ctlSeq ?? st.seq) > seq;
@@ -96,6 +128,12 @@ export function createRemote({ room, hostKey, els, send, getState, info }) {
     return `<button class="btn ${cls}${on ? ' is-on' : ''}${busy ? ' is-busy' : ''}"${style} data-id="${esc(id)}" data-a="${esc(JSON.stringify(action))}"${dis}>${label}</button>`;
   }
 
+  // r4 «Бита» (CHANGES 08.12 r4 (C) item 8): setup → rules (lives 1/2/3) → play (−♥ per seat) → final
+  const hearts = (n, of) => {
+    const k = Math.max(0, Number(n) || 0);
+    const m = Math.max(k, Number(of) || 0);
+    return `<span class="hearts" aria-label="жизней: ${k}">${'♥'.repeat(k)}<s>${'♥'.repeat(m - k)}</s></span>`;
+  };
   function batHtml(s, hr) {
     const seats = Array.isArray(hr.seats) ? hr.seats : [];
     const tm = (id) => teamById(s, id);
@@ -109,28 +147,39 @@ export function createRemote({ room, hostKey, els, send, getState, info }) {
         )
         .join('');
       return `<section class="panel"><p class="kick">Бита · расстановка</p><p class="mute">Сколько игроков от каждой команды</p>${rows}
-        ${btn('r4start', 'Начать', { type: 'r4/next' }, 'btn-gold btn-xl')}</section>`;
+        ${btn('r4start', 'Дальше: правила ▶', { type: 'r4/next' }, 'btn-gold btn-xl')}</section>`;
+    }
+    if (hr.phase === 'rules') {
+      const L = Number(hr.lives) || 0;
+      const opts = [1, 2, 3].map((n) => btn(`lives${n}`, `${n} ${hearts(n, 0)}`, { type: 'r4/lives', n }, 'btn-sm', n === L)).join('');
+      return `<section class="panel"><p class="kick">Бита · правила на экране</p><p class="mute">Жизней у каждого игрока</p><div class="r4lv">${opts}</div>
+        ${btn('r4go', 'Начать ▶', { type: 'r4/next' }, 'btn-gold btn-xl')}
+        ${btn('r4back', '← К рассадке', { type: 'r4/undo' }, 'btn-ghost')}</section>`;
     }
     if (hr.phase === 'final') {
       const w = seats.find((x) => x.seat === hr.winner);
       return `<section class="panel"><p class="kick">Бита · итог</p><h2 class="rq">Победило место ${esc(hr.winner ?? '?')} ${w ? chip(tm(w.team)) : ''}</h2>
-        ${btn('r4undo', 'Вернуть последнее выбывание', { type: 'r4/undo' }, 'btn-ghost')}</section>`;
+        ${btn('r4undo', 'Вернуть жизнь', { type: 'r4/undo' }, 'btn-ghost')}</section>`;
     }
     const next = (Array.isArray(hr.next) ? hr.next : []).map((q) => `<li>${esc(q)}</li>`).join('');
+    const max = Number(hr.lives) || 0;
     const seatBtns = seats
       .map((x) => {
         const t = tm(x.team);
         const turn = x.seat === hr.turn ? ' is-turn' : '';
         const out = x.out ? ' is-out' : '';
-        const act = x.out ? '<span class="seat-x">выбыл</span>' : btn(`out${x.seat}`, 'выбыл', { type: 'r4/out', seat: x.seat }, 'btn-out');
-        return `<div class="seat${turn}${out}" style="--c:${safeColor(t && t.color)}"><span class="seat-n">${esc(x.seat)}</span><span class="seat-t">${esc(t ? t.name : '')}</span>${act}</div>`;
+        const act = x.out ? '<span class="seat-x">выбыл</span>' : btn(`out${x.seat}`, '−♥', { type: 'r4/out', seat: x.seat }, 'btn-out');
+        return `<div class="seat r4s${turn}${out}" style="--c:${safeColor(t && t.color)}"><span class="seat-n">${esc(x.seat)}</span><span class="seat-t">${esc(t ? t.name : '')}</span>${hearts(x.lives, max)}${act}</div>`;
       })
       .join('');
+    const cur = seats.find((x) => x.seat === hr.turn);
+    const minus = cur && !cur.out ? btn('r4minus', `−жизнь · место ${esc(hr.turn)}`, { type: 'r4/out', seat: hr.turn }, 'btn-out btn-xl') : '';
     return `<section class="panel"><p class="kick">Бита · ход места ${esc(hr.turn ?? '—')}</p>
       <h2 class="rq">${esc(hr.q || '—')}</h2>${next ? `<p class="mute">Следующие вопросы:</p><ol class="rnext">${next}</ol>` : ''}
+      ${minus}
       ${btn('r4next', 'Следующий вопрос', { type: 'r4/next' }, 'btn-gold btn-xl')}
       <div class="seats">${seatBtns}</div>
-      ${btn('r4undo', 'Вернуть', { type: 'r4/undo' }, 'btn-ghost')}</section>`;
+      ${btn('r4undo', 'Вернуть жизнь', { type: 'r4/undo' }, 'btn-ghost')}</section>`;
   }
 
   function melodyHtml(s, hr) {
@@ -208,7 +257,7 @@ export function createRemote({ room, hostKey, els, send, getState, info }) {
     const done = hr.phase === 'done';
     const head = `<p class="kick">${esc(s.roundTitle || 'Разминка капитанов')}${!done && hr.total ? ` · шаг ${esc(hr.n)} из ${esc(hr.total)}` : ''} · без очков</p>`;
     if (done) return `<section class="panel">${head}<p class="phase">Разминка окончена</p><p class="mute small">«Дальше» — первый раунд</p></section>`;
-    const chips = hr.step === 'join' ? '' : `<div class="chips">${teamsOf(s).map((t) => chip(t, answered.includes(t.id) ? ' ✓' : '')).join('')}</div><p class="mute small">${hr.all ? 'Все капитаны справились — шаг сменится сам' : '✓ — капитан справился; «Дальше» — не ждать'}</p>`;
+    const chips = hr.step === 'join' ? '' : `<div class="chips">${teamsOf(s).map((t) => chip(t, answered.includes(t.id) ? ' ✓' : '')).join('')}</div><p class="mute small">${hr.all ? 'Все капитаны справились — жмите «Дальше»' : '✓ — капитан справился; «Дальше» — не ждать'}</p>`;
     return `<section class="panel">${head}<p class="phase">${esc(hr.title || '')}</p>${chips}</section>`;
   }
 
@@ -234,10 +283,15 @@ export function createRemote({ room, hostKey, els, send, getState, info }) {
     let ctl = '';
     if (ph === 'practice') ctl = s.live ? teamBtns('Кто крикнул первым:', () => false) : '';
     else if (ph === 'play' && mode === 'chorus') ctl = teamBtns('Кто первый (если кричат вслух):', () => false, (id) => locked.includes(id));
-    else if (ph === 'buzz') {
+    else if (ph === 'buzz' || ph === 'lbuzz') {
       const f = tm(hr.first);
-      ctl = `<p class="croc-ph">Отвечают ${chip(f)} · на кону ${esc((hr.price || 0) * (hr.joker ? 2 : 1))}</p>${verdict}${teamBtns('Отвечает другая команда:', (id) => id === hr.first, (id) => locked.includes(id))}`;
+      ctl = `<p class="croc-ph">${ph === 'lbuzz' ? 'Поют' : 'Отвечают'} ${chip(f)} · на кону ${esc((hr.price || 0) * (hr.joker ? 2 : 1))}</p>${verdict}${teamBtns(ph === 'lbuzz' ? 'Поёт другая команда:' : 'Отвечает другая команда:', (id) => id === hr.first, (id) => locked.includes(id))}`;
     } else if (mode === 'line' && (ph === 'play' || ph === 'cont' || ph === 'reveal')) ctl = teamBtns('Кто спел верно (+1, можно несколько):', (id) => awarded.includes(id));
+    else if (ph === 'bprac' || ph === 'bpshow') {
+      const bidded = Array.isArray(hr.bidded) ? hr.bidded : [];
+      const bids = hr.bids && typeof hr.bids === 'object' ? hr.bids : null;
+      ctl = `<div class="chips">${teamsOf(s).map((t) => chip(t, bids ? (bids[t.id] == null ? ' · —' : bids[t.id] ? ` · ${bids[t.id]} с` : ' · пас') : bidded.includes(t.id) ? ' ✓' : '')).join('')}</div><p class="mute small">Тренировка — очки не считаются</p>`;
+    }
     else if (ph === 'bid') {
       if (s.live) {
         const secs = [1, 2, 3, 5].map((n) => btn(`m2s${n}`, `${n} с`, { type: 'r1/secs', n }, 'btn-sm', hr.liveN === n, null, !hr.liveTeam)).join('');
@@ -433,6 +487,14 @@ export function createRemote({ room, hostKey, els, send, getState, info }) {
     return `<section class="panel">${head}<p class="phase">Правила на экране</p><p class="mute small">«Дальше» — пробный ход (не в счёт). На каждом ходу здесь появится сектор: покажите его одному игроку команды, чей ход</p></section>`;
   }
 
+  // «Итоги» (flow-A, js/host/finale.js): only the places already on the TV
+  function finaleHtml(s, hr) {
+    const rows = Array.isArray(hr.rows) ? hr.rows : [];
+    const list = rows.map((r) => { const t = teamById(s, r.team); return `<div class="rsb-row" style="--c:${safeColor(t && t.color)}"><span class="rsb-pl">${esc(r.place)}</span><span class="rsb-nm">${esc(t ? t.name : r.team)}</span><b class="rsb-sc">${esc(r.score)}</b></div>`; }).join('');
+    const left = Math.max(0, (Number(hr.total) || 0) - (Number(hr.shown) || 0));
+    return `<section class="panel"><p class="kick">Итоги игры · открыто ${esc(hr.shown || 0)} из ${esc(hr.total || 0)}</p><p class="phase">${hr.phase === 'done' ? 'Победитель на экране' : left ? `Дальше — ${esc(hr.nextPlace)}-е место` : ''}</p>${list}</section>`;
+  }
+
   function roundPanel(s) {
     const hr = s.hostRemote;
     if (!hr || typeof hr !== 'object') {
@@ -447,7 +509,38 @@ export function createRemote({ room, hostKey, els, send, getState, info }) {
     if (hr.view === 'wave') return waveHtml(s, hr);
     if (hr.view === 'kino') return kinoHtml(s, hr);
     if (hr.view === 'warmup') return warmupHtml(s, hr);
+    if (hr.view === 'finale') return finaleHtml(s, hr);
     return quizHtml(s, hr);
+  }
+
+  // flow-A: the remote shows the scoreboard too: place, team, score, ±1 (the TV shows the same table)
+  function boardHtml(s) {
+    const sc = (t) => (s.scores && Number.isFinite(s.scores[t.id]) ? s.scores[t.id] : 0);
+    const rows = teamsOf(s).map((t, k) => ({ t, v: sc(t), k })).sort((a, b) => b.v - a.v || a.k - b.k);
+    let place = 0;
+    let last = null;
+    const html = rows.map((x, j) => {
+      if (x.v !== last) { place = j + 1; last = x.v; }
+      return `<div class="rsb-row" style="--c:${safeColor(x.t.color)}"><span class="rsb-pl">${place}</span><span class="rsb-nm">${esc(x.t.name)}</span><b class="rsb-sc">${x.v}</b>${btn(`m${x.t.id}`, '−1', { type: 'score/add', team: x.t.id, pts: -1, note: 'пульт' }, 'btn-sm')}${btn(`p${x.t.id}`, '+1', { type: 'score/add', team: x.t.id, pts: 1, note: 'пульт' }, 'btn-sm btn-plus')}</div>`;
+    }).join('');
+    return `<section class="panel"><p class="kick">Счёт на экране</p>${html || '<p class="mute">Команд ещё нет</p>'}${btn('undo', 'Отменить последнее ручное очко', { type: 'score/undo' }, 'btn-ghost')}</section>`;
+  }
+  // what is on the TV and what the host says now: the round's own lines (hostRemote.now / say), else the shell's
+  function sayHtml(s) {
+    const hr = s.hostRemote || {};
+    let now = '';
+    let say = '';
+    if (s.screen === 'round' && s.roundId) { now = hr.now || ''; say = hr.say || ''; }
+    else if (s.screen === 'scores') {
+      const ts = teamsOf(s);
+      const best = Math.max(...ts.map((t) => (s.scores && s.scores[t.id]) || 0));
+      const lead = ts.filter((t) => ((s.scores && s.scores[t.id]) || 0) === best);
+      now = 'Счёт на экране';
+      say = ts.length && best > 0 ? (lead.length > 1 ? `Пока ничья: ${lead.map((t) => t.name).join(' и ')} — по ${best}!` : `Лидирует ${lead[0].name} — ${best}!`) : 'Вот такой счёт. Всё ещё впереди!';
+    } else if (s.screen === 'lobby') { now = 'Лобби: выбор раунда'; say = 'Следующий раунд — выбираю на ноутбуке. Капитаны, телефоны не закрывайте!'; }
+    else now = `Экран: ${SCREEN[s.screen] || s.screen || ''}`;
+    if (!now && !say) return '';
+    return `<section class="say">${now ? `<p class="say-now"><span class="say-k">на экране</span>${esc(now)}</p>` : ''}${say ? `<p class="say-t"><span class="say-k">скажите</span>${esc(say)}</p>` : ''}</section>`;
   }
 
   function mainHtml(s, i) {
@@ -464,14 +557,21 @@ export function createRemote({ room, hostKey, els, send, getState, info }) {
     const nextLabel = hr.view === 'croc' && hr.phase === 'ready' ? 'Начать ▶' : (hr.view === 'wave' && WAVE_NEXT[hr.phase]) || 'Дальше ▶';
     // off the round screen the big button never moves the round: «← К раунду» on the scoreboard, nothing in the lobby
     let nextBtn = '';
-    if (inRound) nextBtn = !isBat && !crocShow ? btn('next', nextLabel, { type: `${rid}/next` }, 'btn-gold btn-xl') : '';
-    else if (rid && s.screen === 'scores') nextBtn = btn('toround', '← К раунду', { type: 'screen/go', screen: 'round' }, 'btn-gold btn-xl');
+    const backLabel = s.back === 'round' ? '← К раунду' : s.back === 'lobby' ? '← В лобби' : '← Назад';
+    if (inRound) nextBtn = !isBat && !crocShow ? btn('next', hr.view === 'finale' ? (hr.phase === 'done' ? 'В лобби ▶' : 'Следующее место ▶') : nextLabel, { type: `${rid}/next` }, 'btn-gold btn-xl') : '';
+    else if (s.screen === 'scores') nextBtn = btn('toround', backLabel, { type: 'screen/back' }, 'btn-gold btn-xl'); // where the host was: the lobby stays the lobby
     const replay = rid === 'r1' && inRound ? { type: 'r1/replay' } : { type: 'music/replay' };
     // «↻ Повтор музыки» only while a round with music (r1 songs, r2 clips) is on the TV: in the lobby an
     // accidental tap would replay the last song (review-fix 12)
     const musicRound = inRound && (rid === 'r1' || rid === 'r2');
     const scoresOn = s.screen === 'scores';
-    const scoresAct = scoresOn ? { type: 'screen/go', screen: rid ? 'round' : 'lobby' } : { type: 'screen/go', screen: 'scores' };
+    const scoresAct = scoresOn ? { type: 'screen/back' } : { type: 'screen/go', screen: 'scores' };
+    // «пауза игры» while a round is on the TV or under the scoreboard (flow-A: the round's timers stop too)
+    const pauseOn = !!rid && (inRound || (scoresOn && s.back === 'round'));
+    // «Итоги» on the TV: no «Счёт» until the winner is out (the scoreboard would spoil the reveal)
+    const finHide = inRound && hr.view === 'finale' && hr.phase !== 'done';
+    const armed = lobbyArm && Date.now() - lobbyArm < LOBBY_ARM_MS;
+    const lobbyBtn = s.screen !== 'lobby' && s.screen !== 'start' && !(scoresOn && s.back === 'lobby') ? btn('tolobby', armed ? 'Точно в лобби? Нажмите ещё раз' : 'В лобби', { type: 'screen/go', screen: 'lobby' }, `btn-ghost btn-lobby${armed ? ' is-armed' : ''}`) : '';
     const teams = teamsOf(s)
       .map((t) => {
         const sc = s.scores && Number.isFinite(s.scores[t.id]) ? s.scores[t.id] : 0;
@@ -480,21 +580,25 @@ export function createRemote({ room, hostKey, els, send, getState, info }) {
       .join('');
     const panel = inRound
       ? roundPanel(s)
-      : `<section class="panel"><p class="kick">Экран ведущего</p><h2 class="rq">${esc(SCREEN[s.screen] || s.screen || '')}</h2>${rid ? `<p class="mute">Раунд: ${esc(s.roundTitle || rid)}</p>` : ''}</section>`;
-    return `${panel}
+      : scoresOn
+        ? boardHtml(s)
+        : `<section class="panel"><p class="kick">Экран ведущего</p><h2 class="rq">${esc(SCREEN[s.screen] || s.screen || '')}</h2>${rid ? `<p class="mute">Раунд: ${esc(s.roundTitle || rid)}</p>` : ''}</section>`;
+    return `${sayHtml(s)}${panel}
       ${nextBtn}
       <div class="grid2">
         ${musicRound ? btn('replay', '↻ Повтор музыки', replay, 'btn-ghost') : ''}
-        ${btn('pause', '⏯ Пауза', { type: 'music/pause' }, 'btn-ghost')}
-        ${btn('scores', scoresOn ? '← К раунду' : 'Счёт', scoresAct, 'btn-ghost', scoresOn)}
+        ${pauseOn ? btn('pause', s.paused ? '▶ Продолжить игру' : '⏸ Пауза игры', { type: 'game/pause', on: !s.paused }, 'btn-ghost', !!s.paused) : ''}
+        ${finHide ? '' : btn('scores', scoresOn ? backLabel : 'Счёт', scoresAct, 'btn-ghost', scoresOn)}
         ${btn('live', `Живой режим: ${s.live ? 'вкл' : 'выкл'}`, { type: 'live/toggle' }, 'btn-ghost', !!s.live)}
+        ${lobbyBtn}
       </div>
-      <section class="panel"><p class="kick">Очки вручную</p>${teams || '<p class="mute">Команд ещё нет</p>'}
-        ${btn('undo', 'Отменить последнее ручное очко', { type: 'score/undo' }, 'btn-ghost')}</section>
+      ${scoresOn ? '' : `<section class="panel"><p class="kick">Очки вручную</p>${teams || '<p class="mute">Команд ещё нет</p>'}
+        ${btn('undo', 'Отменить последнее ручное очко', { type: 'score/undo' }, 'btn-ghost')}</section>`}
       ${s.screen === 'lobby' && (s.roundId || Object.values(s.scores || {}).some((v) => v)) ? btn('restart', 'Заново с этими командами', { type: 'game/restart-keep-teams' }, 'btn-ghost') : ''}`;
   }
 
   function render() {
+    remoteStyle();
     const s = getState();
     if (pressing && s && newer(s, pressing.boot, pressing.seq)) pressing = null;
     noteDeadline(s);
@@ -521,7 +625,15 @@ export function createRemote({ room, hostKey, els, send, getState, info }) {
       return;
     }
     if (action && action.type === 'game/restart-keep-teams' && !window.confirm('Начать заново с этими командами? Все очки и раунды обнулятся.')) return;
-    press(action, b.getAttribute('data-id'));
+    const bid = b.getAttribute('data-id');
+    if (bid === 'tolobby') {
+      // flow-A: first tap arms, a second tap within 3 s (not a double tap) goes to the lobby
+      const now = Date.now();
+      if (!lobbyArm || now - lobbyArm >= LOBBY_ARM_MS) { lobbyArm = now; render(); return; }
+      if (now - lobbyArm < DOUBLE_TAP_MS) return;
+      lobbyArm = 0;
+    }
+    press(action, bid);
   });
 
   return { render, tick, hello, onReopen() {} };

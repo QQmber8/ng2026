@@ -22,7 +22,8 @@ function freeze(o) {
 }
 
 // Driver with a game-wide scoreboard: `base` = points from earlier rounds; ctx.scores = base + this round.
-function game({ live = false, base = { t1: 0, t2: 0, t3: 0 }, content = CONTENT } = {}) {
+// oprac = true: stop on the ordering rules card; default: walk through the ordering practice (not counted)
+function game({ live = false, base = { t1: 0, t2: 0, t3: 0 }, content = CONTENT, oprac = false } = {}) {
   const g = { rs: R.init(content), now: 5_000_000, log: [], live, base: { ...base } };
   g.scores = () => {
     const s = { ...g.base };
@@ -36,7 +37,12 @@ function game({ live = false, base = { t1: 0, t2: 0, t3: 0 }, content = CONTENT 
     g.log.push(...r.score);
     return r;
   };
-  g.next = () => { g.now += 2000; return g.do({ type: 'r5/next' }); };
+  g.next = () => {
+    g.now += 2000;
+    const r = g.do({ type: 'r5/next' });
+    if (!oprac && g.rs.phase === 'oprac') for (let k = 0; k < 3; k++) { g.now += 2000; g.do({ type: 'r5/next' }); }
+    return r;
+  };
   g.phone = (team, kind, payload, at = g.now) => g.do({ type: 'r5/phone', team, kind, payload, at });
   g.bet = (team, bet, qid = R.cur(g.rs).id) => g.phone(team, 'bet', { qid, bet });
   g.ans = (team, choice, qid = R.cur(g.rs).id) => g.phone(team, 'answer', { qid, choice });
@@ -77,7 +83,7 @@ test('missing bet = 1; correct +bet, wrong -bet, no answer -bet', () => {
   g.closeByTick();                 // t3 no answer
   assert.equal(g.rs.phase, 'reveal');
   assert.deepEqual(g.scores(), { t1: 3, t2: -2, t3: -1 });
-  assert.equal(R.phoneFor(g.rs, g.ctx(), 't1').text, '+3 · правильно');
+  assert.equal(R.phoneFor(g.rs, g.ctx(), 't1').text, '+3 · правильно (ставка 3)');
   assert.equal(R.phoneFor(g.rs, g.ctx(), 't3').text.startsWith('−1 · нет ответа'), true);
 });
 
@@ -175,70 +181,36 @@ function playToEnd(g, answers) {
   }
 }
 
-test('no tie for first -> final standings revealed last to first, then done', () => {
-  const g = game({ base: { t1: 10, t2: 5, t3: 1 } });
-  playToEnd(g, []);
-  g.next();
-  assert.equal(g.rs.phase, 'final');
-  assert.deepEqual(R.standings(g.rs, g.ctx()).map((s) => s.team), ['t1', 't2', 't3']);
-  for (let k = 1; k <= 3; k++) { g.next(); assert.equal(g.rs.shown, k); assert.equal(R.done(g.rs), false); }
-  g.next();
-  assert.equal(g.rs.phase, 'done');
-  assert.equal(R.done(g.rs), true);
-  assert.equal(R.phoneFor(g.rs, g.ctx(), 't1').text, '🏆 1 место — победа!');
-  assert.equal(R.phoneFor(g.rs, g.ctx(), 't3').text, '3 место · −2');
-});
-
-test('tie for first -> tiebreak: only tied teams answer, closest +1, then final', () => {
+// battle 08.12: r5 is mid-game — no tiebreak, no game standings; the round ends on its own summary
+test('after the last reveal -> done (round summary), even on a tie for first; phones get the round total', () => {
   const g = game({ base: { t1: 10, t2: 10, t3: 2 } });
   playToEnd(g, [{ t1: 2, t2: 2 }, { t1: 0, t2: 0 }, { t1: [1, 3, 0, 2], t2: [1, 3, 0, 2] }]);
   assert.equal(g.scores().t1, g.scores().t2);
   g.next();
-  assert.equal(g.rs.phase, 'tbintro');
-  assert.deepEqual(g.rs.tbTeams, ['t1', 't2']);
-  g.next();
-  assert.equal(g.rs.phase, 'tbq');
-  assert.equal(R.phoneFor(g.rs, g.ctx(), 't3').view, 'wait');
-  assert.deepEqual(R.phoneFor(g.rs, g.ctx(), 't1'), { view: 'number', qid: 'tb1', msLeft: R.TIEBREAK_MS, mine: null });
-  g.num('t3', 372);                 // not tied: ignored
-  assert.equal(g.rs.answers.t3, undefined);
-  g.num('t1', 'abc');               // not a number
-  assert.equal(g.rs.answers.t1, undefined);
-  g.num('t1', 350);
-  g.num('t1', 372);                 // duplicate
-  g.num('t2', '400');               // numeric string accepted
-  assert.equal(g.rs.phase, 'tbreveal');
-  assert.deepEqual(g.rs.marks, ['t1']);
-  assert.equal(g.scores().t1 - g.scores().t2, 1);
-  g.next();
-  assert.equal(g.rs.phase, 'final');
-  assert.equal(R.standings(g.rs, g.ctx())[0].team, 't1');
+  assert.equal(g.rs.phase, 'done');
+  assert.equal(R.done(g.rs), true);
+  assert.deepEqual(g.rs.pts, { t1: 3, t2: 3, t3: -3 });
+  assert.equal(R.phoneFor(g.rs, g.ctx(), 't1').text, 'Ставки сыграны: +3 очка за этот раунд. Смотрите на экран');
+  assert.equal(R.phoneFor(g.rs, g.ctx(), 't3').tone, 'bad');
+  assert.match(R.publicHost(g.rs, g.ctx()).now, /Итоги ставок/);
 });
 
-test('tiebreak still tied -> second tiebreak; no more -> final with shared first place', () => {
+test('old saves: final standings or a tiebreak in progress still end in done', () => {
   const g = game({ base: { t1: 4, t2: 4, t3: 0 } });
   playToEnd(g, []);
-  g.next(); g.next();
-  g.num('t1', 360); g.num('t2', 384);     // both 12 away -> both +1, still tied
-  assert.deepEqual(g.rs.marks.sort(), ['t1', 't2']);
+  g.rs = { ...g.rs, phase: 'final', shown: 1 };
   g.next();
-  assert.equal(g.rs.phase, 'tbintro');
-  assert.equal(g.rs.tbi, 1);
-  g.next();
-  g.closeByTick();                        // nobody answers
-  assert.deepEqual(g.rs.marks, []);
-  g.next();
-  assert.equal(g.rs.phase, 'final');
-  const st = R.standings(g.rs, g.ctx());
-  assert.equal(st[0].place, 1);
-  assert.equal(st[1].place, 1);
-});
-
-test('tie without tiebreak content goes straight to final', () => {
-  const g = game({ base: { t1: 3, t2: 3, t3: 0 }, content: { questions: CONTENT.questions } });
-  playToEnd(g, []);
-  g.next();
-  assert.equal(g.rs.phase, 'final');
+  assert.equal(g.rs.phase, 'done');
+  const t = game({ base: { t1: 4, t2: 4, t3: 0 } });
+  playToEnd(t, []);
+  t.rs = { ...t.rs, phase: 'tbintro', tbi: 0, tbTeams: ['t1', 't2'] };
+  t.next();
+  assert.equal(t.rs.phase, 'tbq');
+  t.num('t1', 360); t.num('t2', 400);
+  assert.equal(t.rs.phase, 'tbreveal');
+  assert.deepEqual(t.rs.marks, ['t1']);
+  t.next();
+  assert.equal(t.rs.phase, 'done');
 });
 
 test('double next is one step; early close guard', () => {
@@ -321,7 +293,7 @@ test('practice bet: topic «Тренировка» -> 15 s question -> answer sc
   assert.deepEqual(g.log, [], 'practice gives no points');
   assert.deepEqual(g.rs.pts, {});
   assert.deepEqual(g.scores(), { t1: 4, t2: 4, t3: 1 });
-  assert.match(R.phoneFor(g.rs, g.ctx(), 't1').text, /Тренировка: было бы \+3/);
+  assert.match(R.phoneFor(g.rs, g.ctx(), 't1').text, /Тренировка: ставка 3 → было бы \+3/);
   assert.match(R.phoneFor(g.rs, g.ctx(), 't2').text, /было бы −2/);
   assert.equal(R.publicHost(g.rs).practice, true);
   g.next();
@@ -349,8 +321,8 @@ test('practice: skipped in live mode and when content has none; award ignored on
   assert.deepEqual(g.do({ type: 'r5/award', team: 't1' }).score, []);
 });
 
-test('«Ва-банк»: title, B key, key hints; real final.json has 3 questions + practice + tiebreak', async () => {
-  assert.equal(R.title, 'Ва-банк');
+test('«Битва поколений · ставки»: title, B key, key hints; real final.json has questions + practice', async () => {
+  assert.equal(R.title, 'Битва поколений · ставки');
   assert.equal(R.keys.b, 'r5/bed');
   assert.equal(R.keys['И'], 'r5/bed');
   const g = game();
@@ -360,11 +332,105 @@ test('«Ва-банк»: title, B key, key hints; real final.json has 3 question
   const fs = await import('node:fs/promises');
   const raw = JSON.parse(await fs.readFile(new URL('../content/final.json', import.meta.url), 'utf8'));
   const rs = R.init(raw);
-  assert.equal(rs.qs.length, 3);
-  assert.equal(rs.practice.q, 'Сколько будет 2 + 2?');
-  assert.equal(rs.practice.topic, 'Тренировка');
-  assert.ok(rs.tbs.length >= 1);
-  assert.match(R.phoneFor(rs, {}, null).text, /^Ва-банк/);
+  assert.ok(rs.qs.length >= 3);
+  assert.ok(rs.practice && rs.practice.topic === 'Тренировка');
+  assert.match(R.phoneFor(rs, {}, null).text, /^Битва поколений · ставки/);
   const src = await fs.readFile(new URL('../js/rounds/r5-final.js', import.meta.url), 'utf8');
-  assert.equal((src.match(/Финал со ставками/g) || []).length, 1, 'only in the header comment');
+  assert.doesNotMatch(src, /Финал|финал|Итоги игры|Финальный счёт|Ва-банк|Счёт перед/, 'the word «финал» never shows (owner 08.12)');
 });
+
+// ---- battle 08.12: ordering warning + practice right before the first order question
+test('order practice: rules card -> practice ordering (not counted) -> topic of the order question; once', () => {
+  const g = game({ oprac: true, content: { ...CONTENT, practice: PRACTICE }, base: { t1: 1, t2: 1, t3: 1 } });
+  g.next(); g.next(); g.closeByTick();            // practice bet -> practice question -> reveal
+  for (let k = 0; k < 2; k++) { g.next(); g.next(); g.closeByTick(); }
+  const before = g.scores();
+  g.next();
+  assert.equal(g.rs.phase, 'oprac');
+  assert.match(R.phoneFor(g.rs, g.ctx(), 't1').text, /по порядку/);
+  assert.match(R.publicHost(g.rs, g.ctx()).say, /по порядку/);
+  g.next();
+  assert.equal(g.rs.phase, 'question');
+  assert.equal(g.rs.p, 'order');
+  assert.equal(R.cur(g.rs).id, 'po');
+  assert.equal(g.rs.deadline - g.now, 30000);
+  const v = R.phoneFor(g.rs, g.ctx(), 't1');
+  assert.deepEqual([v.view, v.qid, v.items, v.practice], ['order', 'po', ['3', '1', '4', '2'], true]);
+  assert.match(v.hint, /от меньшего к большему/);
+  g.ord('t1', [1, 3, 0, 2], 'po'); g.ord('t2', [0, 1, 2, 3], 'po');
+  g.closeByTick();
+  assert.equal(g.rs.phase, 'reveal');
+  assert.deepEqual(g.rs.marks, ['t1']);
+  assert.deepEqual(g.scores(), before, 'ordering practice gives no points');
+  assert.match(R.phoneFor(g.rs, g.ctx(), 't1').text, /порядок верный/);
+  assert.match(R.phoneFor(g.rs, g.ctx(), 't3').text, /ответа не было/);
+  g.next();
+  assert.equal(g.rs.phase, 'topic');
+  assert.equal(g.rs.p, false);
+  assert.equal(R.cur(g.rs).id, 'f3');
+  assert.equal(R.phoneFor(g.rs, g.ctx(), 't1').hint, 'Этот вопрос — расставить по порядку');
+  g.next(); g.ord('t1', [1, 3, 0, 2]); g.closeByTick();
+  assert.equal(g.scores().t1 - before.t1, 1, 'the real order question counts (default bet 1)');
+  assert.equal(g.rs.odone, true);
+});
+
+test('order practice: none in live mode, none without an order question, none with practiceOrder:false; custom one', () => {
+  const live = game({ live: true, oprac: true });
+  for (let k = 0; k < 2; k++) { live.next(); live.next(); live.closeByTick(); }
+  live.next();
+  assert.equal(live.rs.phase, 'topic');
+  assert.equal(R.init({ questions: CONTENT.questions.slice(0, 2) }).opractice, null);
+  assert.equal(R.init({ ...CONTENT, practiceOrder: false }).opractice, null);
+  const c = R.init({ ...CONTENT, practiceOrder: { q: 'По алфавиту', options: ['в', 'а', 'б'], correct: [1, 2, 0], timeSec: 20 } });
+  assert.deepEqual([c.opractice.q, c.opractice.options.length, c.opractice.ms], ['По алфавиту', 3, 20000]);
+  const first = game({ oprac: true, content: { questions: [CONTENT.questions[2], CONTENT.questions[0]] } });
+  first.next();
+  assert.equal(first.rs.phase, 'oprac', 'order question first: the card comes right after the rules');
+  assert.equal(first.rs.i, -1);
+});
+
+test('hold: question timer frozen and shifted, no bets / answers while held, phones «Пауза»', () => {
+  const g = game();
+  g.next();
+  g.do({ type: 'r5/hold', on: true });
+  g.bet('t1', 3);
+  assert.deepEqual(g.rs.bets, {}, 'no bet while held');
+  assert.match(R.phoneFor(g.rs, g.ctx(), 't1').text, /Пауза/);
+  g.do({ type: 'r5/hold', on: false });
+  g.bet('t1', 3);
+  assert.equal(g.rs.bets.t1.bet, 3);
+  g.next();
+  const d0 = g.rs.deadline;
+  g.now += 4000; g.do({ type: 'r5/hold', on: true });
+  g.ans('t1', 2);
+  assert.equal(g.rs.answers.t1, undefined);
+  g.now = d0 + 50000; g.do({ type: 'r5/tick' });
+  assert.equal(g.rs.phase, 'question');
+  g.do({ type: 'r5/hold', on: false });
+  assert.equal(g.rs.deadline, g.now + 16000);
+  g.ans('t1', 2);
+  assert.ok(g.rs.answers.t1);
+  g.now += 1000; g.do({ type: 'r5/hold', on: true });
+  g.next();
+  assert.equal(g.rs.phase, 'reveal', 'Space while held releases and closes');
+  assert.equal(g.rs.hold, 0);
+});
+
+test('host lines: now ≤ 60, say ≤ 160 in every phase; never the answer before the reveal', () => {
+  const g = game({ oprac: true, content: { ...CONTENT, practice: PRACTICE } });
+  const look = () => {
+    const h = R.publicHost(g.rs, g.ctx());
+    assert.ok(typeof h.now === 'string' && h.now.length > 0 && h.now.length <= 60, h.now);
+    assert.ok(typeof h.say === 'string' && h.say.length <= 160, h.say);
+    if (g.rs.phase !== 'reveal') assert.equal(h.answer, null);
+  };
+  look();
+  for (let k = 0; k < 30 && !R.done(g.rs); k++) {
+    g.next(); look();
+    if (g.rs.phase === 'question') { g.do({ type: 'r5/hold', on: true }); look(); g.do({ type: 'r5/hold', on: false }); }
+  }
+  assert.equal(R.done(g.rs), true);
+  look();
+  g.live = true; look();
+});
+

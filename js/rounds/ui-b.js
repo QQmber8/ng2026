@@ -60,6 +60,32 @@ export function ringHtml(deadline, total, now) {
   return `<div class="rb-ring" data-deadline="${deadline}"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="rb-ring-bg" cx="60" cy="60" r="52"/><circle class="rb-ring-fg" cx="60" cy="60" r="52" style="animation-duration:${total}ms;animation-delay:-${elapsed}ms"/></svg><span class="rb-ring-n">${Math.ceil(left / 1000)}</span></div>`;
 }
 
+// Host hold (battle 08.12): the ring stands at the time left (animation paused there, ticker skips data-wait).
+export function heldRingHtml(leftMs, total) {
+  const left = Math.max(0, Math.min(total, Number(leftMs) || 0));
+  return `<div class="rb-ring is-held" data-wait="1" title="пауза"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="rb-ring-bg" cx="60" cy="60" r="52"/><circle class="rb-ring-fg" cx="60" cy="60" r="52" style="animation-duration:${total}ms;animation-delay:-${total - left}ms;animation-play-state:paused"/></svg><span class="rb-ring-n">${Math.ceil(left / 1000)}</span><span class="rb-ring-p">пауза</span></div>`;
+}
+
+// Volume of the YouTube player (r2 background songs, battle 08.12). music.js has no volume option, so the
+// player is reached directly: YT.get(iframe id) (IFrame API), else the API's own postMessage command.
+// Also unmutes (background songs start muted, so a failure here means silence, never a loud song).
+export function ytVolume(doc, music, vol) {
+  const win = doc && doc.defaultView;
+  if (!win) return;
+  let frames = [...doc.querySelectorAll('#music iframe')];
+  if (!frames.length) frames = [...doc.querySelectorAll('iframe')].filter((f) => /youtube/.test(f.src || ''));
+  for (const f of frames) {
+    let p = null;
+    try { p = win.YT && typeof win.YT.get === 'function' && f.id ? win.YT.get(f.id) : null; } catch { p = null; }
+    if (p && typeof p.setVolume === 'function') {
+      try { p.setVolume(vol); if (typeof p.unMute === 'function') p.unMute(); continue; } catch { /* fall through */ }
+    }
+    for (const [func, args] of [['setVolume', [vol]], ['unMute', []]]) {
+      try { f.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args, id: f.id, channel: 'widget' }), '*'); } catch { /* ignore */ }
+    }
+  }
+}
+
 // Rebuild el only when the key changes. Returns the new root, or null if nothing was rebuilt.
 // The key lives on the DOM node, so another round writing into el forces a rebuild.
 export function mount(el, key, html) {
@@ -208,6 +234,15 @@ export function phoneChoiceHtml(tap = 2) {
 export function phoneBetHtml(topic = 'Новый год', max = 3, tap = 1) {
   const btns = Array.from({ length: max }, (_, k) => `<span class="rb-ph-bet${k + 1 === tap ? ' is-tap' : ''}">${k + 1}</span>`).join('');
   return `<div class="rb-phone is-bet" aria-hidden="true"><div class="rb-ph-head">Ставка</div><div class="rb-ph-grow"></div><div class="rb-ph-k">Тема</div><div class="rb-ph-topic">${esc(topic)}</div><div class="rb-ph-mute">Сколько очков ставите?</div><div class="rb-ph-bets">${btns}</div><div class="rb-ph-mute is-small">Угадали — плюс ставка, не угадали — минус</div><div class="rb-ph-grow"></div></div>`;
+}
+
+// Order question (r5, battle 08.12): the captain's list, `seq` = items already tapped (numbers shown), the last one pulses.
+export function phoneOrderHtml(items = ['3', '1', '4', '2'], seq = [1, 3]) {
+  const rows = items.map((t, k) => {
+    const pos = seq.indexOf(k);
+    return `<span class="rb-ph-ord${pos >= 0 ? ' is-on' : ''}${pos >= 0 && pos === seq.length - 1 ? ' is-tap' : ''}"><b>${pos >= 0 ? pos + 1 : ''}</b><span>${esc(t)}</span></span>`;
+  }).join('');
+  return `<div class="rb-phone is-ord" aria-hidden="true"><div class="rb-ph-head">Нажимайте по порядку</div><div class="rb-ph-ords">${rows}</div><span class="rb-ph-done">Готово ✓</span></div>`;
 }
 
 // Numbered steps; items are trusted HTML from the round (may contain <b>).
@@ -396,6 +431,25 @@ background:rgba(255,255,255,.55);box-shadow:0 0 0 ${px(4)} rgba(255,255,255,.8);
 .rb-go{flex:none;text-align:center;font-size:${px(52)};font-weight:800;color:var(--gold)}
 .rb-go .rb-dim{font-size:${px(34)};margin-left:${px(18)}}
 .rb-toast{position:absolute;left:50%;bottom:${px(24)};transform:translateX(-50%);z-index:6;padding:${px(14)} ${px(34)};border-radius:999px;background:rgba(11,16,36,.92);border:${px(2)} solid var(--hair);font-size:${px(36)};font-weight:700;color:var(--ink);white-space:nowrap;animation:rb-rise .3s both}
+.rb-ring.is-held{opacity:.8}
+.rb-ring-p{position:absolute;left:0;right:0;bottom:${px(30)};text-align:center;font-size:${px(17)};font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--gold)}
+.rb-ring.is-held .rb-ring-n{padding-bottom:${px(14)}}
+.rb-chip-bet{flex:none;min-width:${px(54)};padding:0 ${px(12)};border-radius:${px(12)};background:var(--gold);color:var(--deep);font-weight:800;text-align:center}
+.rb-chip-bet:empty{display:none}
+.rb-warn{display:flex;align-items:center;gap:${px(18)};padding:${px(14)} ${px(26)};border-radius:${px(20)};border:${px(3)} solid var(--gold);background:rgba(242,193,78,.1);font-size:${px(38)};font-weight:700;line-height:1.2}
+.rb-warn b{color:var(--gold)}
+.rb-r5 .rb-step{font-size:${px(40)}}
+.rb-r5 .rb-step-n{width:${px(58)};height:${px(58)};font-size:${px(34)}}
+.rb-r5 .rb-howto-l .rb-title{font-size:${px(92)}}
+.rb-howto.is-pbet .rb-phone.is-bet{height:${px(560)};width:${px(350)}}
+.rb-ph-ords{flex:1;display:flex;flex-direction:column;gap:${px(12)};justify-content:center}
+.rb-ph-ord{position:relative;display:flex;align-items:center;gap:${px(14)};min-height:${px(76)};padding:0 ${px(16)};border-radius:${px(18)};background:#1D2650;border:${px(3)} solid #3A4677;font-size:${px(36)};font-weight:800;color:var(--ink)}
+.rb-ph-ord b{flex:none;width:${px(48)};height:${px(48)};border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.08);font-size:${px(30)}}
+.rb-ph-ord.is-on{border-color:var(--gold)}
+.rb-ph-ord.is-on b{background:var(--gold);color:var(--deep)}
+.rb-ph-done{display:block;text-align:center;padding:${px(12)};border-radius:${px(18)};background:var(--gold);color:var(--deep);font-size:${px(32)};font-weight:800;opacity:.55}
+.rb-ph-ord.is-tap::after{content:"";position:absolute;left:50%;top:50%;width:${px(70)};height:${px(70)};margin:${px(-35)} 0 0 ${px(-35)};border-radius:50%;
+background:rgba(255,255,255,.55);box-shadow:0 0 0 ${px(4)} rgba(255,255,255,.8);animation:rb-tap 2.2s ease-out infinite}
 @keyframes rb-tap{0%{transform:scale(.4);opacity:0}15%{opacity:1}60%{transform:scale(1.25);opacity:0}100%{opacity:0}}
 @keyframes rb-ring{to{stroke-dashoffset:326.73}}
 @keyframes rb-pop{0%{transform:scale(.94)}55%{transform:scale(1.04)}100%{transform:scale(1)}}

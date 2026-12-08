@@ -46,7 +46,12 @@ test('r4: final awards, Backspace, then Z -> each point removed once; manual poi
   const g = game();
   g.d({ type: 'score/add', team: 't1', pts: 1, note: 'вручную' });
   g.d({ type: 'round/start', id: 'r4' });
-  g.d({ type: 'r4/next' });                                            // setup -> play (2 seats per team)
+  g.d({ type: 'r4/next' });                                            // setup -> rules (2 seats per team)
+  assert.equal(g.s.rounds.r4.phase, 'rules');
+  g.d({ type: 'r4/lives1' });                                          // one life each (key 1)
+  g.d({ type: 'r4/hold', on: true });                                  // host pause: ignored, nothing breaks
+  g.d({ type: 'r4/next' });                                            // rules -> play
+  assert.equal(g.s.rounds.r4.phase, 'play');
   for (const seat of [1, 2, 3, 4, 5]) g.d({ type: 'r4/out', seat });  // 6 (t3) +3, 5 (t2) +2, 4 (t1) +1
   assert.equal(g.s.rounds.r4.phase, 'final');
   assert.deepEqual(scores(g.s), { t1: 2, t2: 2, t3: 3 });

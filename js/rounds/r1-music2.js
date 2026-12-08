@@ -1,4 +1,4 @@
-// Round 1 v2 — «Угадай мелодию» (music-v2, 08.12): intro → тренировка → «По припеву» → «Продолжи строчку»
+// Round 1 v2 — «Угадай мелодию» (music-v2, 08.12): intro → тренировка → «С первых нот» (mode 'chorus') → «Продолжи строчку»
 // → «Аукцион» → «Поём все» → итоги. Content: content/music2.json {items:[{mode:'chorus'|'line'|'auction'|'singalong', …}]}.
 // Pure part (init / reduce / done / publicPhone / phoneFor / answered / publicHost / keyHints) runs in Node;
 // render() needs a DOM. Music: the reducer never touches the player. It writes a command `rs.mcmd`
@@ -49,11 +49,32 @@ const AFTER_S = 12, RESUME_S = 8, SING_S = 55, LINE_DUR_S = 15, CHORUS_DUR_S = 1
 
 const MODES = ['chorus', 'line', 'auction', 'singalong'];
 export const BLOCKS = [
-  { mode: 'chorus', title: 'По припеву', rule: 'Капитан жмёт «ЗНАЕМ!» — первые отвечают. Раньше — дороже: 3 → 2 → 1' },
-  { mode: 'line', title: 'Продолжи строчку', rule: 'Музыка замолчит — пойте, что дальше! Спели верно — +1' },
+  { mode: 'chorus', title: 'С первых нот', rule: 'Капитан жмёт «ЗНАЕМ!» — первые отвечают. Раньше — дороже: 3 → 2 → 1' },
+  { mode: 'line', title: 'Продолжи строчку', rule: 'Музыка оборвётся — первый «ЗНАЕМ!» поёт, что дальше. Верно — +1' },
   { mode: 'auction', title: 'Аукцион', rule: 'Тайная ставка: с какой секунды угадаете? Меньше всех — слушает и отвечает' },
   { mode: 'singalong', title: 'Поём все', rule: 'Без очков — просто поём вместе!' },
 ];
+// Rules screen of each block (flow-A 08.12: host-paced, Space goes on): what happens, how to answer, points.
+// [phones mode, live mode]; the host reads them aloud (the remote gets `say`).
+export const RULES = {
+  chorus: [
+    ['Играет песня с самого начала', 'Знаете — капитан жмёт «ЗНАЕМ!» на телефоне. Кто первый — отвечает вслух', 'Верно: первые 5 с — 3 очка, потом 2, потом 1. Неверно — ждёте следующую песню'],
+    ['Играет песня с самого начала', 'Знаете — кричите «Знаем!». Ведущий отметит, кто первый', 'Верно: первые 5 с — 3 очка, потом 2, потом 1. Неверно — ждёте следующую песню'],
+  ],
+  line: [
+    ['Играет песня — и вдруг музыка обрывается', 'Кто знает, как дальше, — капитан жмёт «ЗНАЕМ!», и команда поёт следующую строчку', 'Спели верно — 1 очко. Неверно — отвечают другие'],
+    ['Играет песня — и вдруг музыка обрывается', 'Знаете, как дальше, — пойте следующую строчку!', 'Спели верно — 1 очко (может получить и не одна команда)'],
+  ],
+  auction: [
+    ['Тайная ставка на телефоне: за сколько секунд узнаете песню — 1, 2, 3 или 5. Или «Пас»', 'Меньше всех — слушает столько секунд и отвечает вслух', 'Верно: за 1–2 с — 3 очка, за 3–5 с — 2. Неверно — другие кричат ответ за 1 очко'],
+    ['Ставки вслух: за сколько секунд узнаете песню — 1, 2, 3 или 5', 'Меньше всех — слушает столько секунд и отвечает', 'Верно: за 1–2 с — 3 очка, за 3–5 с — 2. Неверно — другие кричат ответ за 1 очко'],
+  ],
+  singalong: [
+    ['Последняя песня — без очков', 'Слова на экране — поём все вместе!', 'Песня начнётся, когда ведущий нажмёт «Дальше»'],
+    ['Последняя песня — без очков', 'Слова на экране — поём все вместе!', 'Песня начнётся, когда ведущий нажмёт «Дальше»'],
+  ],
+};
+export const rulesOf = (mode, live) => (RULES[mode] || [[], []])[live ? 1 : 0];
 
 const NONE = (rs) => ({ rs, score: [] });
 const num = (v, d) => (v === null || v === '' || v === undefined || !Number.isFinite(Number(v)) ? d : Number(v));
@@ -142,6 +163,9 @@ export function init(content) {
     playAt: 0, natural: false, awarded: [],
     bids: {}, bidSeq: 0, deadline: 0, winner: null, secs: 0, liveTeam: null, liveN: null, bidMode: null,
     verdict: null, got: {}, pts: {}, prac: { win: 0, presses: [] },
+    // flow-A: the ЗНАЕМ! practice runs once, before the first block that uses the button; the auction gets a
+    // practice bid before its first song (phones mode). `awayBy`: why the round is frozen (screen / hold).
+    pracDone: false, bprac: null, bpracDone: false, awayBy: {},
   };
 }
 
@@ -222,13 +246,29 @@ function startItem(rs, i, now) {
   return playCmd({ ...base, phase: 'sing' }, it.start, it.dur);
 }
 
-// go to item i: block title card first when the block changes, the joker card before the joker song
+// go to item i: the block's rules screen first when the block changes, the joker card before the joker song.
+// Both wait for the host (Space / remote «Дальше»): nothing moves by itself (flow-A 08.12).
 function enter(rs, i, now) {
   if (i >= rs.items.length) return cmd({ ...rs, ...FRESH, phase: 'end', i: rs.items.length, at: now, phaseAt: now }, { op: 'fade' });
   const b = blockOf(rs, i);
-  if (b !== rs.b) return cmd({ ...rs, ...FRESH, phase: 'card', i, b, at: now, phaseAt: now, cardUntil: now + CARD_MS }, { op: 'fade' });
-  if (i === rs.joker && rs.phase !== 'joker') return cmd({ ...rs, ...FRESH, phase: 'joker', i, at: now, phaseAt: now, cardUntil: now + CARD_MS }, { op: 'fade' });
+  if (b !== rs.b) return cmd({ ...rs, ...FRESH, phase: 'card', i, b, at: now, phaseAt: now, cardUntil: 0 }, { op: 'fade' });
+  if (i === rs.joker && rs.phase !== 'joker') return cmd({ ...rs, ...FRESH, phase: 'joker', i, at: now, phaseAt: now, cardUntil: 0 }, { op: 'fade' });
   return startItem(rs, i, now);
+}
+const BUZZ_MODES = ['chorus', 'line'];
+// after a block's rules screen: the practice that block needs (once), else its first song
+function afterCard(rs, now, ctx) {
+  const it = current(rs);
+  const mode = it ? it.mode : null;
+  if (BUZZ_MODES.includes(mode) && !rs.pracDone) return { ...rs, phase: 'practice', at: now, phaseAt: now, prac: { win: rs.prac.win + 1, presses: [] } };
+  if (mode === 'auction' && !rs.bpracDone && !ctx.live) return { ...rs, phase: 'bprac', at: now, phaseAt: now, bprac: { bids: {}, n: 0 } };
+  return enter(rs, rs.i, now);
+}
+export function pbidQid(rs) { return `pb.${rs.nonce || ''}`; }
+// practice bid: lowest wins, a tie goes to the earlier one (same rule as the real bids)
+export function pracWinner(rs) {
+  const list = Object.entries((rs.bprac && rs.bprac.bids) || {}).filter(([, b]) => b.n > 0).sort((a, b) => a[1].n - b[1].n || a[1].k - b[1].k);
+  return list.length ? { team: list[0][0], secs: list[0][1].n } : null;
 }
 
 function reveal(rs, now, verdict) {
@@ -264,8 +304,14 @@ function press(rs, team, at, byHost) {
     return { rs: { ...rs, prac: { ...rs.prac, presses: [...rs.prac.presses, { team, at, host: !!byHost }] } }, score: [] };
   }
   const it = current(rs);
-  if (!it || it.mode !== 'chorus' || rs.locked.includes(team) || rs.presses.some((p) => p.team === team)) return NONE(rs);
+  if (!it || !BUZZ_MODES.includes(it.mode) || rs.locked.includes(team) || rs.presses.some((p) => p.team === team)) return NONE(rs);
   const presses = [...rs.presses, { team, at, host: !!byHost }];
+  if (it.mode === 'line') {
+    // «Продолжи строчку»: the button opens when the music stopped (cont); the first press sings
+    if (rs.phase === 'cont') return { rs: { ...rs, phase: 'lbuzz', presses, first: team, buzzPrice: LINE_PTS }, score: [] };
+    if (rs.phase === 'lbuzz') return { rs: { ...rs, presses }, score: [] };
+    return NONE(rs);
+  }
   if (rs.phase === 'play') {
     const ms = played(rs, at);
     return { rs: cmd({ ...rs, phase: 'buzz', presses, first: team, buzzPrice: priceAt(ms), playedMs: ms, runFrom: null }, { op: 'pause' }), score: [] };
@@ -277,9 +323,13 @@ function press(rs, team, at, byHost) {
 function next(rs, now, ctx) {
   const it = current(rs);
   switch (rs.phase) {
-    case 'intro': return { rs: { ...rs, phase: 'practice', at: now, phaseAt: now, prac: { win: rs.prac.win + 1, presses: [] } }, score: [] };
-    case 'practice': return { rs: enter(rs, 0, now), score: [] };
-    case 'card': case 'joker': return { rs: enter(rs, rs.i, now), score: [] };
+    case 'intro': return { rs: enter(rs, 0, now), score: [] };   // → the first block's rules
+    case 'practice': return { rs: enter({ ...rs, pracDone: true }, rs.i < 0 ? 0 : rs.i, now), score: [] };
+    case 'card': return { rs: afterCard(rs, now, ctx), score: [] };
+    case 'joker': return { rs: enter(rs, rs.i, now), score: [] };
+    case 'bprac': return { rs: { ...rs, phase: 'bpshow', at: now, phaseAt: now }, score: [] };
+    case 'bpshow': return { rs: enter({ ...rs, bpracDone: true }, rs.i, now), score: [] };
+    case 'lbuzz': return NONE(rs);                                // a verdict is needed: Enter / N
     case 'play':
       if (it.mode === 'chorus') return now - rs.phaseAt >= EARLY_MS ? { rs: reveal(rs, now, 'none'), score: [] } : NONE(rs);
       return { rs: cmd({ ...rs, phase: 'cont', at: now, natural: false }, { op: 'pause' }), score: [] };
@@ -303,12 +353,24 @@ function right(rs, now, ctx) {
     const pts = auctionPts(rs.secs);
     return { rs: reveal(give(rs, rs.winner, pts), now, 'right'), score: [{ team: rs.winner, pts, note: note(rs, ` · ${rs.secs} с`) }] };
   }
+  if (rs.phase === 'lbuzz' && rs.first) {
+    // the team that pressed sang the line right: +1 (as a toggle, so 1–4 on the answer screen can take it back)
+    if (rs.awarded.includes(rs.first)) return { rs: reveal(rs, now, 'right'), score: [] };
+    const r = give({ ...rs, awarded: [...rs.awarded, rs.first] }, rs.first, LINE_PTS);
+    return { rs: reveal(r, now, 'right'), score: [{ team: rs.first, pts: LINE_PTS, note: note(rs) }] };
+  }
   // Enter elsewhere = Space, except while a song plays or bids are open (a lost buzz must not skip the song)
-  if (rs.phase === 'play' || rs.phase === 'bid' || rs.phase === 'buzz' || rs.phase === 'auAnswer' || (rs.phase === 'auPlay')) return NONE(rs);
+  if (rs.phase === 'play' || rs.phase === 'bid' || rs.phase === 'bprac' || rs.phase === 'buzz' || rs.phase === 'lbuzz' || rs.phase === 'auAnswer' || (rs.phase === 'auPlay')) return NONE(rs);
   return next(rs, now, ctx);
 }
 
 function wrong(rs, now, ctx) {
+  if (rs.phase === 'lbuzz' && rs.first) {
+    const locked = [...rs.locked, rs.first];
+    const ids = teamIds(ctx);
+    if (ids.length && ids.every((t) => locked.includes(t))) return { rs: reveal({ ...rs, locked }, now, 'wrong'), score: [] };
+    return { rs: { ...rs, phase: 'cont', at: now, locked, first: null, presses: [], win: rs.win + 1 }, score: [] };
+  }
   if (rs.phase === 'buzz' && rs.first) {
     const locked = [...rs.locked, rs.first];
     const ids = teamIds(ctx);
@@ -331,6 +393,9 @@ function teamAct(rs, team, now, ctx) {
     if (rs.phase === 'play') return press(rs, team, now, true);                 // the host saw who was first (live mode, shouting)
     if (rs.phase === 'buzz' && team !== rs.first && !rs.locked.includes(team)) return { rs: { ...rs, first: team }, score: [] }; // host override
     return NONE(rs);
+  }
+  if (it.mode === 'line' && rs.phase === 'lbuzz') {
+    return team !== rs.first && !rs.locked.includes(team) ? { rs: { ...rs, first: team }, score: [] } : NONE(rs); // another team sings
   }
   if (it.mode === 'line' && (rs.phase === 'play' || rs.phase === 'cont' || rs.phase === 'reveal')) return toggle(rs, team, LINE_PTS);
   if (it.mode === 'auction') {
@@ -366,8 +431,8 @@ function replay(rs, now) {
     // the song from the top: price back to 3, fresh buttons; teams that were wrong stay out
     return { rs: playCmd({ ...rs, presses: [], first: null, playedMs: 0, runFrom: null, phaseAt: now, win: rs.win + 1 }, it.start, CHORUS_MAX_MS / 1000 + 1), score: [] };
   }
-  if (it.mode === 'line' && (rs.phase === 'play' || rs.phase === 'cont')) {
-    return { rs: playCmd({ ...rs, phase: 'play', playAt: now, natural: false, playedMs: 0, runFrom: null }, it.start, it.stopAt - it.start), score: [] };
+  if (it.mode === 'line' && (rs.phase === 'play' || rs.phase === 'cont' || rs.phase === 'lbuzz')) {
+    return { rs: playCmd({ ...rs, phase: 'play', playAt: now, natural: false, playedMs: 0, runFrom: null, presses: [], first: null, win: rs.win + 1 }, it.start, it.stopAt - it.start), score: [] };
   }
   if (rs.phase === 'auPlay' || rs.phase === 'auAnswer') {
     return { rs: playCmd({ ...rs, phase: 'auPlay', playAt: now, natural: false, playedMs: 0, runFrom: null }, it.start, rs.secs), score: [] };
@@ -406,7 +471,19 @@ function phoneIn(rs, a, ctx) {
   if (a.kind === 'answer') {
     if (rs.phase === 'practice' && p.qid === pracQid(rs)) return press(rs, a.team, at, false);
     if (it && it.mode === 'chorus' && (rs.phase === 'play' || rs.phase === 'buzz') && p.qid === buzzQid(rs)) return press(rs, a.team, at, false);
+    if (it && it.mode === 'line' && (rs.phase === 'cont' || rs.phase === 'lbuzz') && p.qid === buzzQid(rs)) return press(rs, a.team, at, false);
     return NONE(rs);
+  }
+  // auction practice bid (not counted): every team bid -> the bids are shown
+  if (a.kind === 'bet' && rs.phase === 'bprac' && p.qid === pbidQid(rs)) {
+    const pb = rs.bprac || { bids: {}, n: 0 };
+    if (pb.bids[a.team]) return NONE(rs);
+    const v = Number(p.value ?? p.bet ?? p.choice);
+    if (!(v === 0 || BID_OPTIONS.includes(v))) return NONE(rs);
+    const r = { ...rs, bprac: { bids: { ...pb.bids, [a.team]: { n: v, k: pb.n } }, n: pb.n + 1 } };
+    const ids = teamIds(ctx);
+    if (ids.length && ids.every((t) => r.bprac.bids[t])) return { rs: { ...r, phase: 'bpshow', at, phaseAt: at }, score: [] };
+    return { rs: r, score: [] };
   }
   if (a.kind === 'bet' && it && it.mode === 'auction' && rs.phase === 'bid' && p.qid === bidQid(rs)) {
     if (rs.bids[a.team] || at > rs.deadline) return NONE(rs);
@@ -423,7 +500,7 @@ function phoneIn(rs, a, ctx) {
 
 function tick(rs, now, ctx) {
   const it = current(rs);
-  if ((rs.phase === 'card' || rs.phase === 'joker') && now >= rs.cardUntil) return { rs: enter(rs, rs.i, now), score: [] };
+  // rules screens and the joker card no longer move by themselves (flow-A): only Space / remote «Дальше»
   if (!it) return NONE(rs);
   if (rs.phase === 'play' && it.mode === 'chorus' && played(rs, now) >= CHORUS_MAX_MS) return { rs: reveal(rs, now, 'none'), score: [] };
   if (rs.phase === 'play' && it.mode === 'line' && played(rs, now) >= (it.stopAt - it.start) * 1000 + STOP_SLACK_MS) {
@@ -442,19 +519,28 @@ function clockAct(rs, c, now) {
   if (on === (rs.runFrom != null)) return NONE(rs);
   return { rs: on ? { ...rs, runFrom: now } : { ...rs, playedMs: played(rs, now), runFrom: null }, score: [] };
 }
-// render: the round left the screen (scoreboard / lobby) or came back; deadlines move by the time away
-function awayAct(rs, away, now) {
-  if (away) {
-    if (rs.away != null || done(rs)) return NONE(rs);
-    return { rs: { ...rs, away: now, playedMs: played(rs, now), runFrom: null }, score: [] };
+// The round is frozen (rs.away = since when) while any reason holds: 'screen' — render saw the stage hidden
+// (scoreboard / lobby), 'hold' — the shell's hold (flow-A: P «пауза игры», scoreboard, lobby). It thaws when
+// every reason is off; deadlines move by the time frozen. An old save without awayBy counts as 'screen'.
+function freeze(rs, why, on, now) {
+  const by = { ...(rs.awayBy || (rs.away != null ? { screen: true } : {})) };
+  if (!!by[why] === !!on) return NONE(rs);
+  if (on) by[why] = true; else delete by[why];
+  const any = Object.keys(by).length > 0;
+  if (any && rs.away == null) {
+    if (done(rs)) return NONE(rs);
+    return { rs: { ...rs, away: now, awayBy: by, playedMs: played(rs, now), runFrom: null }, score: [] };
   }
-  if (rs.away == null) return NONE(rs);
-  const d = Math.max(0, now - rs.away);
-  const r = { ...rs, away: null, phaseAt: (rs.phaseAt || 0) + d, playAt: (rs.playAt || 0) + d };
-  if (rs.phase === 'card' || rs.phase === 'joker') r.cardUntil = rs.cardUntil + d;
-  if (rs.phase === 'bid') r.deadline = rs.deadline + d;
-  return { rs: r, score: [] };
+  if (!any && rs.away != null) {
+    const d = Math.max(0, now - rs.away);
+    const r = { ...rs, away: null, awayBy: by, phaseAt: (rs.phaseAt || 0) + d, playAt: (rs.playAt || 0) + d };
+    if (rs.phase === 'bid') r.deadline = rs.deadline + d;
+    return { rs: r, score: [] };
+  }
+  return { rs: { ...rs, awayBy: by }, score: [] };
 }
+// render: the round left the screen (scoreboard / lobby) or came back
+function awayAct(rs, away, now) { return freeze(rs, 'screen', away, now); }
 export function reduce(rs, action, ctx = {}) {
   if (!rs || !action || typeof action.type !== 'string' || !action.type.startsWith('r1/')) return NONE(rs);
   const t = action.type.slice(3);
@@ -471,6 +557,7 @@ export function reduce(rs, action, ctx = {}) {
     case 'replay': return replay(rs, now);
     case 'spare': return spare(rs, now);
     case 'phone': return phoneIn(rs, action, ctx);
+    case 'hold': return freeze(rs, 'hold', !!action.on, now);   // shell: P «пауза игры» / scoreboard / lobby (flow-A)
     case 'tick':
       if (action.away != null) return awayAct(rs, !!action.away, now);
       if (action.clock) return clockAct(rs, action.clock, now);
@@ -496,8 +583,9 @@ export function done(rs) { return !!rs && (rs.phase === 'end' || rs.phase === 'e
 export function answered(rs) {
   if (!rs) return [];
   if (rs.phase === 'practice') return rs.prac.presses.map((p) => p.team);
-  if (rs.phase === 'play' || rs.phase === 'buzz') return rs.presses.map((p) => p.team);
+  if (rs.phase === 'play' || rs.phase === 'buzz' || rs.phase === 'cont' || rs.phase === 'lbuzz') return rs.presses.map((p) => p.team);
   if (rs.phase === 'bid') return Object.keys(rs.bids);
+  if (rs.phase === 'bprac') return Object.keys((rs.bprac && rs.bprac.bids) || {});
   return [];
 }
 
@@ -517,9 +605,17 @@ export function phoneFor(rs, ctx = {}, team = null) {
   const it = current(rs);
   const wait = (text) => ({ view: 'wait', text });
   const live = !!ctx.live;
-  if (rs.away != null && !['intro', 'end', 'empty'].includes(rs.phase)) return wait('Пауза — на экране счёт');
+  if (rs.away != null && !['intro', 'end', 'empty'].includes(rs.phase)) return wait(rs.awayBy && !rs.awayBy.screen ? '⏸ Пауза — ждём ведущего' : 'Пауза — на экране счёт');
   switch (rs.phase) {
-    case 'intro': return wait(live ? 'Угадай мелодию — отвечаем вслух' : 'Угадай мелодию — сейчас тренировка: большая кнопка «ЗНАЕМ!»');
+    case 'intro': return wait(live ? 'Угадай мелодию — отвечаем вслух' : 'Угадай мелодию — смотрите правила на экране');
+    case 'bprac': {
+      const pb = rs.bprac || { bids: {} };
+      return { view: 'bid', qid: pbidQid(rs), options: BID_OPTIONS.slice(), pass: true, practice: true, mine: team && pb.bids[team] ? pb.bids[team].n : null };
+    }
+    case 'bpshow': {
+      const w = pracWinner(rs);
+      return wait(`Тренировка: ${w ? `меньше всех — ${teamName(ctx, w.team)}, ${w.secs} с` : 'никто не поставил'}. Не в счёт`);
+    }
     case 'practice': {
       if (live) return wait('Тренировка — кричите «Знаем!»');
       const mine = rankOf(rs.prac.presses, team);
@@ -529,7 +625,7 @@ export function phoneFor(rs, ctx = {}, team = null) {
     case 'card': { const b = rs.blocks[rs.b]; return wait(b ? `${b.title}: ${b.rule}` : 'Смотрите на экран'); }
     case 'joker': return wait('🃏 Джокер! Эта песня — очки ×2');
     case 'play': case 'buzz': {
-      if (it.mode === 'line') return wait('Слушайте — музыка замолчит, и вы поёте дальше! 🎤');
+      if (it.mode === 'line') return wait(live ? 'Слушайте — музыка замолчит, и вы поёте дальше! 🎤' : 'Слушайте — музыка оборвётся, тогда жмите «ЗНАЕМ!» 🎤');
       if (live) return wait('Знаете? Кричите «Знаем!»');
       const qid = buzzQid(rs);
       if (team && rs.locked.includes(team)) return { view: 'buzz', qid, open: false, mine: null, locked: true, text: 'Ваша команда уже ответила — ждите следующую песню' };
@@ -540,7 +636,17 @@ export function phoneFor(rs, ctx = {}, team = null) {
       }
       return { view: 'buzz', qid, open: true, mine, joker: isJoker(rs), text: null };
     }
-    case 'cont': return wait('Пойте дальше! 🎤');
+    case 'cont': case 'lbuzz': {
+      if (live) return wait('Пойте дальше! 🎤');
+      const qid = buzzQid(rs);
+      if (team && rs.locked.includes(team)) return { view: 'buzz', qid, open: false, mine: null, locked: true, text: 'Ваша команда уже пела — ждите следующую песню' };
+      const mine = rankOf(rs.presses, team);
+      if (rs.phase === 'lbuzz') {
+        if (team && team === rs.first) return { view: 'buzz', qid, open: false, mine: mine || 1, first: true, text: 'Вы первые! Пойте дальше 🎤' };
+        return { view: 'buzz', qid, open: false, mine, text: `Поют ${teamName(ctx, rs.first) || 'другие'}` };
+      }
+      return { view: 'buzz', qid, open: true, mine, text: 'Знаете, как дальше? Жмите!' };
+    }
     case 'bid':
       if (live) return wait('Аукцион — ставки вслух');
       return { view: 'bid', qid: bidQid(rs), options: BID_OPTIONS.slice(), pass: true, msLeft: Math.max(0, rs.deadline - (ctx.now || 0)),
@@ -562,6 +668,56 @@ export function phoneFor(rs, ctx = {}, team = null) {
 }
 export function publicPhone(rs, ctx = {}) { return phoneFor(rs, ctx, null); }
 
+// flow-A: what is on the TV now (`now`, ≤ 60 chars) and what the host says aloud (`say`, ≤ 160) for every phase.
+// Goes to every phone with hostRemote: never the song or the line before the reveal.
+const RULE_SAY = {
+  chorus: ['Играет песня с начала. Знаете — капитан жмёт «ЗНАЕМ!», кто первый — отвечает. Раньше — дороже: 3, 2 или 1 очко. Все поняли?',
+    'Играет песня с начала. Знаете — кричите «Знаем!», кто первый — отвечает. Раньше — дороже: 3, 2 или 1 очко. Все поняли?'],
+  line: ['Музыка оборвётся — допойте следующую строчку. Кто первый нажмёт «ЗНАЕМ!», отвечает. Верно — 1 очко. Все поняли?',
+    'Музыка оборвётся — допойте следующую строчку вслух. Спели верно — 1 очко. Все поняли?'],
+  auction: ['Тайная ставка: за сколько секунд узнаете песню — 1, 2, 3 или 5. Меньше всех слушает и отвечает. Сначала пробная ставка.',
+    'Ставки вслух: за сколько секунд узнаете песню — 1, 2, 3 или 5. Меньше всех слушает и отвечает. Все поняли?'],
+  singalong: ['Последняя песня — без очков. Слова будут на экране, поём все вместе! Готовы?',
+    'Последняя песня — без очков. Слова будут на экране, поём все вместе! Готовы?'],
+};
+export function hostLines(rs, ctx = {}) {
+  const it = current(rs);
+  const live = !!ctx.live;
+  const blk = rs.blocks[rs.b];
+  const nm = (t) => teamName(ctx, t) || 'команда';
+  const pos = blk && it ? ` · ${rs.i - blk.from + 1} из ${blk.to - blk.from + 1}` : '';
+  const L = (now, say) => ({ now: String(now).slice(0, 60), say: String(say).slice(0, 160) });
+  if (rs.away != null && !['intro', 'end', 'empty'].includes(rs.phase)) {
+    return rs.awayBy && !rs.awayBy.screen ? L('⏸ Пауза — раунд стоит', 'Пауза. Продолжим, когда все готовы.') : L('Раунд на паузе — не на экране', 'Вернитесь к раунду — он продолжится с того же места.');
+  }
+  switch (rs.phase) {
+    case 'empty': return L('Песни не загружены', 'Песни не загрузились — переходим к другому раунду.');
+    case 'intro': return L(`Угадай мелодию: ${rs.blocks.length} ${plural(rs.blocks.length, 'часть', 'части', 'частей')}`, `Угадай мелодию! Части: ${rs.blocks.map((b) => b.title.toLowerCase()).join(', ')}. Перед каждой — правила.`);
+    case 'card': return L(`Правила: ${blk ? blk.title : ''}`, (RULE_SAY[blk ? blk.mode : ''] || ['', ''])[live ? 1 : 0] || 'Правила на экране. Все поняли?');
+    case 'practice': return L('Тренировка «ЗНАЕМ!» — не в счёт', live ? 'Тренировка: кричите «Знаем!» — я отмечу, кто первый. Не в счёт.' : 'Капитаны, нажмите «ЗНАЕМ!» — проверим, что у всех работает. Не в счёт.');
+    case 'bprac': return L('Пробная ставка — не в счёт', 'Капитаны, сделайте пробную ставку: 1, 2, 3 или 5 секунд, или «Пас». Не в счёт.');
+    case 'bpshow': {
+      const w = pracWinner(rs);
+      return L('Пробные ставки открыты', w ? `Меньше всех — ${nm(w.team)}: слушали бы ${w.secs} с и отвечали. Понятно? Дальше — по-настоящему.` : 'Все спасовали. Так тоже можно. Дальше — по-настоящему.');
+    }
+    case 'joker': return L('Джокер: эта песня ×2', 'Внимание, джокер! За следующую песню очки удваиваются.');
+    case 'play':
+      if (it && it.mode === 'line') return L(`Играет песня${pos}`, live ? 'Слушаем — сейчас музыка оборвётся, и вы поёте дальше.' : 'Слушаем — сейчас музыка оборвётся. Тогда жмите «ЗНАЕМ!».');
+      return L(`Слушаем с первых нот${pos}`, live ? 'Слушаем с первых нот! Знаете — кричите «Знаем!».' : 'Слушаем с первых нот! Знаете — жмите «ЗНАЕМ!».');
+    case 'buzz': return L(`Отвечает ${nm(rs.first)}`, `${nm(rs.first)}, ваш ответ? Название или исполнитель.`);
+    case 'cont': return L('Музыка оборвалась — как дальше?', live ? 'Кто знает, как дальше? Пойте!' : 'Кто знает, как дальше? Жмите «ЗНАЕМ!» и пойте!');
+    case 'lbuzz': return L(`Поёт ${nm(rs.first)}`, `${nm(rs.first)}, пойте следующую строчку!`);
+    case 'bid': return L(`Ставки на секунды${pos}`, live ? 'За сколько секунд узнаете песню? Называйте: 1, 2, 3 или 5.' : 'Капитаны, ставьте: за сколько секунд узнаете песню?');
+    case 'bids': return L(rs.winner ? `Слушают ${nm(rs.winner)} — ${rs.secs} с` : `Ставок нет — слушают все ${rs.secs} с`, rs.winner ? `Меньше всех — ${nm(rs.winner)}: слушаете ${rs.secs} ${secW(rs.secs)} и отвечаете!` : 'Никто не рискнул — слушают все, кто знает — кричит!');
+    case 'auPlay': return L(rs.winner ? `Слушают ${nm(rs.winner)}` : 'Слушают все', rs.winner ? `${nm(rs.winner)}, слушайте внимательно!` : 'Слушаем все. Знаете — кричите!');
+    case 'auAnswer': return L(`Отвечает ${nm(rs.winner)}`, `${nm(rs.winner)}, ваш ответ?`);
+    case 'auSteal': return L('Кто знает? +1', 'Кто знает ответ? Кричите — одно очко!');
+    case 'reveal': return L('Ответ на экране', 'Вот что это было! Дальше — следующая песня.');
+    case 'sing': return L('Поём все!', 'Поём все вместе! Слова на экране.');
+    default: return L('Раунд окончен — очки за раунд', 'Раунд окончен! На экране — очки каждой команды за раунд.');
+  }
+}
+
 // Host remote. It goes to every phone: no title / artist / answer line before the reveal (CONTRACT).
 // The remote shows the answer any time by looking up `id` in content/music2.json itself.
 export function publicHost(rs, ctx = {}) {
@@ -575,7 +731,10 @@ export function publicHost(rs, ctx = {}) {
     presses: (rs.phase === 'practice' ? rs.prac.presses : rs.presses).map((p) => p.team),
     bidded: Object.keys(rs.bids), winner: rs.winner, secs: rs.secs, liveTeam: rs.liveTeam, liveN: rs.liveN,
     altLeft: altsLeft(rs), spareLeft: sparesLeft(rs), verdict: rs.verdict, got: { ...rs.got },
+    ...hostLines(rs, ctx),
   };
+  if (rs.phase === 'bprac' || rs.phase === 'bpshow') out.bidded = Object.keys((rs.bprac && rs.bprac.bids) || {});
+  if (rs.phase === 'bpshow') out.bids = Object.fromEntries(Object.entries((rs.bprac && rs.bprac.bids) || {}).map(([t, b]) => [t, b.n]));
   if (rs.phase === 'bid' && !ctx.live) out.msLeft = Math.max(0, rs.deadline - (ctx.now || 0));
   if (['bids', 'auPlay', 'auAnswer', 'auSteal', 'reveal'].includes(rs.phase) && it && it.mode === 'auction') {
     out.bids = Object.fromEntries(Object.entries(rs.bids).map(([t, b]) => [t, b.n]));
@@ -589,14 +748,23 @@ export function keyHints(rs, ctx = {}) {
   const live = !!ctx.live;
   const X = altsLeft(rs) > 0 || sparesLeft(rs) > 0 ? ['X — запасная запись'] : [];
   switch (rs && rs.phase) {
-    case 'intro': return ['Пробел — тренировка'];
-    case 'practice': return ['Пробел — начинаем', 'R — тренировка ещё раз', ...(live ? ['1–4 — кто первый'] : [])];
-    case 'card': case 'joker': return ['Пробел — дальше'];
+    case 'intro': return ['Пробел — правила первой части'];
+    case 'practice': return ['Пробел — первая песня', 'R — тренировка ещё раз', ...(live ? ['1–4 — кто первый'] : [])];
+    case 'card': {
+      const m = it ? it.mode : null;
+      const what = BUZZ_MODES.includes(m) && !rs.pracDone ? 'тренировка' : m === 'auction' && !rs.bpracDone && !live ? 'пробная ставка' : m === 'singalong' ? 'песня' : 'первая песня';
+      return [`Пробел — ${what}`];
+    }
+    case 'joker': return ['Пробел — песня'];
+    case 'bprac': return ['Пробел — открыть ставки'];
+    case 'bpshow': return ['Пробел — первая песня'];
+    case 'lbuzz': return ['Enter — верно', 'N — неверно', '1–4 — поёт другая'];
     case 'play':
       if (it.mode === 'line') return ['Пробел — стоп', '1–4 — спели верно (+1)', 'R — ещё раз', ...X];
       return [live ? '1–4 — кто крикнул первым' : '1–4 — первые (если кричат)', 'Пробел — никто, ответ', 'R — сначала', ...X];
     case 'buzz': return ['Enter — верно', 'N — неверно', '1–4 — отвечает другая'];
     case 'cont': return ['1–4 — спели верно (+1)', 'Пробел — правильный ответ', 'R — ещё раз'];
+    case 'end': return ['Пробел — в лобби'];
     case 'bid': return live ? ['1–4 — команда, потом 1 / 2 / 3 / 5 — секунды', 'Пробел — слушать'] : ['Пробел — закрыть ставки'];
     case 'bids': return ['Пробел — слушать'];
     case 'auPlay': case 'auAnswer': return ['Enter — верно', 'N — неверно', 'R — ещё раз', ...X];
@@ -657,7 +825,7 @@ background:radial-gradient(70% 60% at 10% -10%,rgba(242,193,78,.15),transparent 
 .m2-w{--u:calc(100cqw / 1920);position:relative;height:100%;display:flex;flex-direction:column;padding:calc(var(--u)*34) calc(var(--u)*72) calc(var(--u)*30)}
 .m2-hd{display:flex;justify-content:space-between;align-items:baseline;font-size:calc(var(--u)*36);color:var(--mute)}
 .m2-kk{color:var(--gold);letter-spacing:.12em;text-transform:uppercase;font-weight:700}
-.m2-main{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:calc(var(--u)*22)}
+.m2-main{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:safe center;text-align:center;gap:calc(var(--u)*22)}
 .m2-ft{display:flex;justify-content:center;gap:calc(var(--u)*24);flex-wrap:nowrap;min-height:calc(var(--u)*92);min-width:0}
 .m2-sc{width:100%;display:flex;flex-direction:column;align-items:center;gap:calc(var(--u)*22);animation:m2in .4s cubic-bezier(.2,.8,.2,1) both}
 @keyframes m2in{from{opacity:0;transform:translateY(calc(var(--u)*20)) scale(.985)}to{opacity:1;transform:none}}
@@ -765,6 +933,12 @@ border:calc(var(--u)*4) solid color-mix(in oklab,var(--c) 70%,transparent);backg
 .m2-tr{--c:#888;display:flex;align-items:center;gap:calc(var(--u)*30);max-width:calc(var(--u)*1500);overflow-wrap:anywhere;font-size:calc(var(--u)*60);font-weight:800;padding:calc(var(--u)*14) calc(var(--u)*40);border-radius:calc(var(--u)*24);background:color-mix(in oklab,var(--c) 22%,#0A0F1E);border-left:calc(var(--u)*14) solid var(--c);animation:m2in .5s both}
 .m2-tr .pl{color:var(--gold);width:calc(var(--u)*60)}
 .m2-tr .sc{margin-left:auto;color:var(--gold)}
+.m2-rules{gap:calc(var(--u)*20)}
+.m2-dec.m2-dec-r{font-size:calc(var(--u)*124)}
+.m2-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:calc(var(--u)*14);max-width:calc(var(--u)*1560);text-align:left}
+.m2-steps li{display:flex;align-items:center;gap:calc(var(--u)*26);font-size:calc(var(--u)*45);font-weight:600;line-height:1.2;padding:calc(var(--u)*13) calc(var(--u)*32);border-radius:calc(var(--u)*24);background:#ffffff0d;border:calc(var(--u)*2) solid #ffffff1f;animation:m2in .5s both;text-wrap:pretty}
+.m2-steps li b{flex:none;display:grid;place-items:center;width:calc(var(--u)*72);height:calc(var(--u)*72);border-radius:50%;background:var(--gold);color:#0A0F1E;font-size:calc(var(--u)*42);font-weight:900}
+.m2-next{margin:0;font-size:calc(var(--u)*40);color:var(--gold);font-weight:700}
 `;
 function ensureCss(doc) {
   if (!doc || doc.getElementById('ngm2-style')) return;
@@ -842,11 +1016,35 @@ ${live ? '' : phoneArt(false, 'сначала — тренировка')}</div>`
     case 'practice':
       return { main: `<div class="m2-row">${live ? '' : phoneArt(true)}<div class="m2-col"><div class="m2-eb">Тренировка · не считается</div>
 <h1 class="m2-h2">${live ? 'Кричите «Знаем!»' : 'Капитаны, нажмите «ЗНАЕМ!»'}</h1>${orderHtml(rs.prac.presses, teams)}</div></div>` };
-    case 'card':
-      return { main: `<div class="m2-sc"><div class="m2-eb">Часть ${rs.b + 1} из ${rs.blocks.length}</div><div class="m2-dec">${esc(blk ? blk.title : '')}</div>
-<p class="m2-rule">${esc(blk ? (live && blk.mode === 'chorus' ? 'Знаете — кричите «Знаем!». Раньше — дороже: 3 → 2 → 1' : live && blk.mode === 'auction' ? 'Ставка вслух: с какой секунды угадаете? Меньше всех — слушает и отвечает' : blk.rule) : '')}</p><div class="m2-cbar"><b data-cbar></b></div></div>` };
+    case 'card': {
+      // the block's rules screen (flow-A): stays until the host presses Space
+      const steps = blk ? rulesOf(blk.mode, live) : [];
+      const pr = blk && BUZZ_MODES.includes(blk.mode) && !rs.pracDone ? 'Сначала — тренировка, не в счёт' : blk && blk.mode === 'auction' && !rs.bpracDone && !live ? 'Сначала — пробная ставка, не в счёт' : '';
+      return { main: `<div class="m2-sc m2-rules"><div class="m2-eb">Часть ${rs.b + 1} из ${rs.blocks.length} · правила</div><div class="m2-dec m2-dec-r">${esc(blk ? blk.title : '')}</div>
+<ol class="m2-steps">${steps.map((x, k) => `<li style="animation-delay:${0.15 + k * 0.12}s"><b>${k + 1}</b><span>${esc(x)}</span></li>`).join('')}</ol>
+${pr ? `<p class="m2-next">${esc(pr)}</p>` : ''}</div>` };
+    }
     case 'joker':
-      return { main: '<div class="m2-sc"><div class="m2-jk">🃏</div><div class="m2-dec">Джокер!</div><p class="m2-rule">Эта песня — очки ×2</p><div class="m2-cbar"><b data-cbar></b></div></div>' };
+      return { main: '<div class="m2-sc"><div class="m2-jk">🃏</div><div class="m2-dec">Джокер!</div><p class="m2-rule">Эта песня — очки ×2</p></div>' };
+    case 'bprac': {
+      const pb = rs.bprac || { bids: {} };
+      return { main: `<div class="m2-sc"><div class="m2-eb">Аукцион · пробная ставка · не в счёт</div><h1 class="m2-h2">Капитаны, сделайте пробную ставку</h1>
+<p class="m2-lead">На телефоне: <b>1, 2, 3 или 5 секунд</b> — или «Пас». Ставки тайные: откроются, когда все поставят</p></div>`,
+        foot: chips(teams, (t) => ({ on: !!pb.bids[t.id], x: pb.bids[t.id] ? '✓' : '' })) };
+    }
+    case 'bpshow': {
+      const pb = rs.bprac || { bids: {} };
+      const w = pracWinner(rs);
+      const wt = w ? tm(w.team) : null;
+      const rows = `<div class="m2-brs${teams.length >= 4 ? ' n4' : ''}">${teams.map((t, k) => {
+        const b = pb.bids[t.id];
+        const v = !b ? '—' : b.n ? `${b.n} с` : 'Пас';
+        return `<div class="m2-br${w && t.id === w.team ? ' win' : ''}${!b || !b.n ? ' pass' : ''}" style="--c:${safeColor(t.color)};animation-delay:${k * 0.15}s"><span class="nm" style="font-size:calc(var(--u)*${bidNameSize(teams)})">${esc(t.name)}</span><span class="bv">${v}</span></div>`;
+      }).join('')}</div>`;
+      return { main: `<div class="m2-sc"><div class="m2-eb">Пробная ставка · не в счёт</div>${rows}
+<h1 class="m2-h2" style="color:${wt ? safeColor(wt.color) : 'inherit'}">${wt ? `Слушали бы ${esc(wt.name)} — ${w.secs} ${secW(w.secs)}` : 'Все спасовали — тогда слушают все'}</h1>
+<p class="m2-lead">${wt ? 'Меньше всех — слушает и отвечает. Дальше — по-настоящему' : 'Дальше — по-настоящему'}</p></div>` };
+    }
     case 'play':
       if (it.mode === 'line') {
         return { main: `<div class="m2-sc">${tag}${eqHtml(false)}<p class="m2-call">Слушайте — музыка замолчит, и вы поёте дальше!</p></div>`,
@@ -866,8 +1064,16 @@ ${live ? '' : phoneArt(false, 'сначала — тренировка')}</div>`
         foot: chips(teams, (t) => ({ on: t.id === rs.first, off: rs.locked.includes(t.id) })) };
     }
     case 'cont':
-      return { main: `<div class="m2-sc">${tag}${it.prevLine ? `<p class="m2-prev" style="font-size:calc(var(--u)*${lineSize(it.prevLine)})">«${esc(it.prevLine)}…»</p>` : ''}<div class="m2-mic">Продолжите! 🎤</div></div>`,
-        foot: chips(teams, (t) => ({ on: rs.awarded.includes(t.id), x: rs.awarded.includes(t.id) ? `+${LINE_PTS}` : '' })) };
+      return { main: `<div class="m2-sc">${tag}${it.prevLine ? `<p class="m2-prev" style="font-size:calc(var(--u)*${lineSize(it.prevLine)})">«${esc(it.prevLine)}…»</p>` : ''}<div class="m2-mic">Продолжите! 🎤</div>${live ? '' : '<p class="m2-lead">Знаете, как дальше? Капитан — жми <b>«ЗНАЕМ!»</b></p>'}</div>`,
+        foot: chips(teams, (t) => ({ on: rs.awarded.includes(t.id), off: rs.locked.includes(t.id), x: rs.awarded.includes(t.id) ? `+${LINE_PTS}` : '' })) };
+    case 'lbuzz': {
+      const f = tm(rs.first);
+      const lead = rs.presses[0];
+      return { main: `<div class="m2-sc">${tag}<div class="m2-bz" style="--c:${safeColor(f.color)}"><div class="m2-bz-n" style="font-size:calc(var(--u)*${nameSize(f.name)})">${esc(f.name)}</div><div class="m2-bz-t">поют!</div>
+<p class="m2-bz-s">Как дальше? Верно — +${LINE_PTS}</p></div>
+<div class="m2-ties">${ties(rs).map((p) => `<span class="m2-oth" style="--c:${safeColor(tm(p.team).color)}">${esc(tm(p.team).name)}<span>${fmtGap(p.at - lead.at)}</span></span>`).join('')}</div></div>`,
+        foot: chips(teams, (t) => ({ on: t.id === rs.first, off: rs.locked.includes(t.id) })) };
+    }
     case 'bid': {
       if (live) {
         const t = rs.liveTeam ? tm(rs.liveTeam) : null;
@@ -910,8 +1116,10 @@ ${it.year !== '' ? `<div class="m2-yr">${esc(it.year)}</div>` : ''}${it.mode ===
       return { main: `<div class="m2-sc"><div class="m2-sing-t">Поём все! 🎄</div>${eqHtml(true)}<div class="m2-l0" data-l0>${esc(it.title)}</div><div class="m2-l1" data-l1>${esc(it.artist)}</div>
 <div class="m2-sing-s" data-ls>${esc(it.title)} — ${esc(it.artist)}</div></div>` };
     default: {
-      const rows = teams.map((t, k) => ({ t, p: rs.pts[t.id] || 0, k })).sort((a, b) => b.p - a.p || a.k - b.k)
-        .map(({ t, p }, k) => `<div class="m2-tr" style="--c:${safeColor(t.color)};animation-delay:${k * 0.15}s"><span class="pl">${k + 1}</span><span>${esc(t.name)}</span><span class="sc">+${p}</span></div>`).join('');
+      // «за раунд» = the round's own points + manual ± the host gave while this round was current (ctx.manual, flow-A)
+      const man = ctx.manual && typeof ctx.manual === 'object' ? ctx.manual : {};
+      const rows = teams.map((t, k) => ({ t, p: (rs.pts[t.id] || 0) + (Number(man[t.id]) || 0), k })).sort((a, b) => b.p - a.p || a.k - b.k)
+        .map(({ t, p }, k) => `<div class="m2-tr" style="--c:${safeColor(t.color)};animation-delay:${k * 0.15}s"><span class="pl">${k + 1}</span><span>${esc(t.name)}</span><span class="sc">${p < 0 ? '−' : '+'}${Math.abs(p)}</span></div>`).join('');
       return { main: `<div class="m2-sc"><div class="m2-eb">Угадай мелодию</div><h1 class="m2-h2">Раунд окончен</h1><p class="m2-mute">очки за раунд — уже в общем счёте</p><div class="m2-tbl">${rows}</div></div>` };
     }
   }

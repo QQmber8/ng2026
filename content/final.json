@@ -1,33 +1,89 @@
 {
   "practice": {
-    "id": "p0", "topic": "Тренировка", "maxBet": 3, "timeSec": 15,
+    "id": "p0",
+    "topic": "Тренировка",
+    "maxBet": 3,
+    "timeSec": 15,
     "q": "Сколько будет 2 + 2?",
-    "options": ["3", "4", "5", "22"],
+    "options": [
+      "3",
+      "4",
+      "5",
+      "22"
+    ],
     "correct": 1,
     "note": "Тренировочная ставка перед первой темой: не в счёт"
   },
   "questions": [
     {
-      "id": "f1", "topic": "Новый год", "type": "choice", "maxBet": 3,
-      "q": "В каком мультфильме звучит песня «Кабы не было зимы»?",
-      "options": ["«Ну, погоди!»", "«Двенадцать месяцев»", "«Зима в Простоквашино»", "«Умка»"],
-      "correct": 2,
-      "src": "https://ru.wikipedia.org/wiki/Зима_в_Простоквашино — мультфильм 1984 года, песню «Кабы не было зимы» исполняет Валентина Толкунова"
-    },
-    {
-      "id": "f2", "topic": "Казахстан", "type": "choice", "maxBet": 3,
+      "id": "f1",
+      "topic": "Горы Казахстана",
+      "type": "choice",
+      "maxBet": 3,
+      "level": "лёгкий",
       "q": "Какая вершина — самая высокая точка Казахстана?",
-      "options": ["Белуха", "Хан-Тенгри", "Пик Талгар", "Пик Ленина"],
+      "options": [
+        "Белуха",
+        "Хан-Тенгри",
+        "Пик Талгар",
+        "Пик Ленина"
+      ],
       "correct": 1,
-      "src": "https://ru.wikipedia.org/wiki/География_Казахстана — «Самая высокая — пик Хан-Тенгри — 6995 м» (7010 м с ледяной шапкой)"
+      "src": "https://en.wikipedia.org/wiki/Khan_Tengri — «the highest point in Kazakhstan» (6995 м, со льдом 7010 м); https://www.britannica.com/place/Khan-Tangiri-Peak",
+      "bgm": {
+        "yt": "OqvHWUZZdP0",
+        "start": 0,
+        "alts": [
+          "0nZhw3wifeY"
+        ],
+        "altStarts": [
+          0
+        ]
+      }
     },
     {
-      "id": "f3", "topic": "Песни по годам", "type": "order", "maxBet": 5, "timeSec": 30,
-      "q": "Расставьте песни от самой ранней к самой поздней",
-      "options": ["Ninety One — «Айыптама»", "Алла Пугачёва — «Миллион алых роз»", "Jazzdauren — «Дарите женщинам цветы»", "Мурат Насыров — «Мальчик хочет в Тамбов»"],
-      "years": [2015, 1982, 2024, 1997],
-      "correct": [1, 3, 0, 2],
-      "src": "1982 — https://ru.wikipedia.org/wiki/Миллион_алых_роз (сингл 1982); 1997 — https://ru.wikipedia.org/wiki/Насыров,_Мурат_Исмаилович (afisha.ru: «Мальчик хочет в Тамбов» (1997)); 2015 — https://ru.wikipedia.org/wiki/Ninety_One (1 сентября 2015); 2024 — https://tengrinews.kz/handsomely/kazahskiy-yura-shatunov-izvestno-ispolnitele-hita-landyishi-535320/ (YouTube 1 марта 2024)"
+      "id": "f2",
+      "topic": "Старые названия городов",
+      "type": "choice",
+      "maxBet": 3,
+      "level": "средний",
+      "q": "Как называлась Астана в 1960–1980-е годы?",
+      "options": [
+        "Акмолинск",
+        "Акмола",
+        "Целиноград",
+        "Нур-Султан"
+      ],
+      "correct": 2,
+      "src": "https://ru.wikipedia.org/wiki/Астана — «до 1961 — Акмолинск», «до 1992 — Целиноград», «до 1998 — Акмола»; https://informburo.kz/stati/istoriya-pereimenovaniy-stolicy-kazahstana-kak-akmolinsk-prevratilsya-v-nur-sultan.html (год возврата «Акмолы» 1991/1992 в источниках расходится — в вопросе его нет)",
+      "bgm": {
+        "yt": "MKTqgAZG9YQ",
+        "start": 45,
+        "alts": [],
+        "altStarts": []
+      }
+    },
+    {
+      "id": "f3",
+      "topic": "Космос",
+      "type": "choice",
+      "maxBet": 3,
+      "level": "сложный",
+      "q": "Кто первым из казахов полетел в космос?",
+      "options": [
+        "Талгат Мусабаев",
+        "Тохтар Аубакиров",
+        "Айдын Аимбетов",
+        "Владимир Джанибеков"
+      ],
+      "correct": 1,
+      "src": "https://ru.wikipedia.org/wiki/Аубакиров,_Тохтар_Онгарбаевич — «первый космонавт казахской национальности», старт 2 октября 1991; https://www.gov.kz/memleket/entities/kazcosmos/press/news/details/856960?lang=en — «first flight of a Kazakh astronaut». Мусабаев — 1994, Аимбетов — 2015, Джанибеков — 1978, не казах по национальности (родился в Казахской ССР, сейчас это Узбекистан)",
+      "bgm": {
+        "yt": "iPIiMvyO-SQ",
+        "start": 38,
+        "alts": [],
+        "altStarts": []
+      }
     }
   ],
   "tiebreak": [

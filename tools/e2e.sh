@@ -83,7 +83,7 @@ wait_js "__ng.state.teams.length === 3 && __ng.state.people.length === 12" 5 && 
 shot teams-names
 "$B" click '[data-act="lobby"]' >/dev/null 2>&1
 wait_js "__ng.state.screen === 'lobby'" 5 || bad "lobby"
-[ "$(js "document.querySelectorAll('.rcard').length + '|' + document.querySelectorAll('.rcard[data-round=r5]').length + '|' + /ва-банк/.test(document.querySelector('.rcard[data-round=r2]').textContent)")" = "8|0|true" ] && ok "lobby: r5 inside the r2 card («+ ва-банк»), 8 cards (r0 warm-up, r1, r2, 4 round-3 candidates, r4)" || bad "lobby cards: $(js "[...document.querySelectorAll('.rcard')].map(c => c.dataset.round).join(',')")"
+[ "$(js "document.querySelectorAll('.rcard').length + '|' + document.querySelectorAll('.rcard[data-round=r5]').length + '|' + /ставки/.test(document.querySelector('.rcard[data-round=r2]').textContent) + '|' + !!document.querySelector('.rcard[data-round=r3c]') + '|' + !!document.querySelector('.rcard[data-round=fin]')")" = "8|0|true|false|true" ] && ok "lobby: r5 inside the r2 card («· ставки»), 8 cards (r0, r1, r2, 3 round-3 candidates without «Крокодил», r4, «Итоги»)" || bad "lobby cards: $(js "[...document.querySelectorAll('.rcard')].map(c => c.dataset.round).join(',')")"
 # host remote QR overlay: opens big, Esc closes it and stays in the lobby
 "$B" click '[data-act="remote"]' >/dev/null 2>&1
 wait_js "!!document.querySelector('.rq-ovl svg')" 3 && ok "«Пульт ведущего» -> big QR overlay" || bad "remote overlay"
@@ -193,8 +193,35 @@ shot live
 key l
 key Escape
 wait_js "__ng.state.screen === 'lobby'" 3
-[ "$(js "document.querySelectorAll('.rcard.done').length + '|' + document.querySelector('.rcard.done')?.dataset.round")" = "1|r2" ] && ok "lobby marks «Битва поколений + ва-банк» as played" || bad "lobby done marks: $(js "document.querySelectorAll('.rcard.done').length")"
+[ "$(js "document.querySelectorAll('.rcard.done').length + '|' + document.querySelector('.rcard.done')?.dataset.round")" = "1|r2" ] && ok "lobby marks «Битва поколений · ставки» as played" || bad "lobby done marks: $(js "document.querySelectorAll('.rcard.done').length")"
 shot lobby-after
+
+# ---- 7. flow-A: scoreboard from the lobby comes back to the lobby; r1 host-paced rules; P pause; «Итоги»
+key s
+wait_js "__ng.state.screen === 'scores'" 3 && key Escape
+wait_js "__ng.state.screen === 'lobby'" 3 && ok "S in the lobby -> scoreboard -> Esc -> lobby (not the round's end screen)" || bad "scoreboard from the lobby went to $(js "__ng.state.screen")"
+"$B" click '.rcard[data-round=r1]' >/dev/null 2>&1
+wait_js "__ng.state.roundId === 'r1' && __ng.state.rounds.r1.phase === 'intro'" 5 || bad "r1 did not start"
+sleep 0.8; key Space
+wait_js "__ng.state.rounds.r1.phase === 'card'" 3 && sleep 4
+[ "$(js "__ng.state.rounds.r1.phase + '|' + !!document.querySelector('.m2-steps li') + '|' + /правила/.test(__ng.view().hostRemote.now.toLowerCase())")" = "card|true|true" ] && ok "r1 rules screen stays 4 s (no auto-advance), now/say for the remote" || bad "r1 rules: $(js "__ng.state.rounds.r1.phase")"
+shot r1-rules
+sleep 0.8; key Space
+wait_js "__ng.state.rounds.r1.phase === 'practice'" 3 && ok "Space -> ЗНАЕМ! practice" || bad "r1 practice: $(js "__ng.state.rounds.r1.phase")"
+key p
+wait_js "__ng.state.paused === true && __ng.state.rounds.r1.away != null && document.body.classList.contains('is-paused')" 3 && ok "P -> game paused, r1 held, pause overlay" || bad "P pause: $(js "JSON.stringify([__ng.state.paused, __ng.state.rounds.r1.away])")"
+shot r1-paused
+key p
+wait_js "!__ng.state.paused && __ng.state.rounds.r1.away == null" 3 && ok "P again -> resumed" || bad "P resume"
+key Escape
+wait_js "__ng.state.screen === 'lobby'" 3
+"$B" click '.rcard[data-round=fin]' >/dev/null 2>&1
+wait_js "__ng.state.roundId === 'fin' && __ng.view().scoresHidden === true" 5 && ok "«Итоги» opened, totals hidden on phones" || bad "finale start"
+for k in 1 2 3; do sleep 0.8; key Space; done
+wait_js "__ng.state.rounds.fin.phase === 'done' && !!document.querySelector('.rb-row.is-winner')" 4 && ok "«Итоги»: last place to first, winner shown" || bad "finale: $(js "JSON.stringify(__ng.state.rounds.fin)")"
+sleep 1.5; shot finale
+sleep 0.8; key Space
+wait_js "__ng.state.screen === 'lobby'" 3 && ok "Space on the finished «Итоги» -> lobby" || bad "finale end -> $(js "__ng.state.screen")"
 [ -z "$(${B} console --errors 2>/dev/null | grep -i '\[error\]' | grep -v 'favicon')" ] && ok "no console errors" || { bad "console errors:"; "$B" console --errors 2>/dev/null | grep -i '\[error\]' | head -5; }
 
 # ---- copy screenshots into the repo

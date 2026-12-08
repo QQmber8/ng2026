@@ -181,23 +181,31 @@ export function createCaptain({ room, els, send, getState, info }) {
     return `${head('Ваш ответ')}<div class="sent">${optHtml(value, 'div', lab(value))}${sentLine(st)}<p class="mute">Ваш ответ: ${lab(value) ? esc(lab(value)).toLowerCase() : OPTS[value].l}. Изменить нельзя.</p></div>`;
   }
 
+  // bet (r5 «ставки», battle 08.12: clear for 65+ and kids): what a bet does in one line, big buttons with the word
+  // under the number; optional `practice` (head «Тренировочная ставка») and `hint` (e.g. «Этот вопрос — по порядку»)
   function betHtml(v, st, pick) {
     const min = Number.isInteger(v.min) ? v.min : 1;
     const max = Number.isInteger(v.max) && v.max >= min ? Math.min(v.max, min + 9) : min + 2;
     const topic = v.topic ? `<p class="topic-k">Тема</p><h1 class="topic">${esc(v.topic)}</h1>` : '';
     const withCd = typeof v.msLeft === 'number';
+    const h = v.practice ? 'Тренировочная ставка · не в счёт' : 'Ставка';
+    const hint = typeof v.hint === 'string' && v.hint ? `<p class="note">${esc(v.hint)}</p>` : '';
     if (st === 'open' || st === 'retry') {
       const btns = [];
-      for (let k = min; k <= max; k++) btns.push(`<button class="btn btn-bet" data-act="bet" data-v="${k}">${k}</button>`);
-      return `${head('Ставка', withCd)}${topic}<p class="mute">Сколько очков ставите? Угадали — плюс ставка, не угадали — минус.</p>${retryNote(st)}<div class="bets">${btns.join('')}</div>`;
+      for (let k = min; k <= max; k++) {
+        btns.push(`<button class="btn btn-bet" data-act="bet" data-v="${k}" aria-label="Ставка ${k}">${k}<small style="display:block;font-size:17px;font-weight:700;line-height:1.1;opacity:.85">${plural(k, 'очко', 'очка', 'очков')}</small></button>`);
+      }
+      return `${head(h, withCd)}${topic}${hint}<p class="wait-t" style="margin:4px 0 0">Сколько очков ставите?</p><p class="mute">Угадаете — получите столько очков. Не угадаете — столько же потеряете.</p>${retryNote(st)}<div class="bets">${btns.join('')}</div>`;
     }
     if (st === 'closed') return closedHtml();
     const value = pick ? pick.value : v.mine;
-    if (!Number.isInteger(value)) return head('Ставка', withCd) + topic + teamAnsweredHtml('Ставка вашей команды уже принята');
+    if (!Number.isInteger(value)) return head(h, withCd) + topic + teamAnsweredHtml('Ставка вашей команды уже принята');
     const ok = st === 'accepted' ? '<p class="sent-t is-ok">Ставка принята ✓</p>' : sentLine(st);
-    return `${head('Ставка', withCd)}${topic}<div class="sent"><div class="sent-big">${value}</div>${ok}<p class="mute">${value} ${plural(value, 'очко', 'очка', 'очков')}. Изменить нельзя.</p></div>`;
+    return `${head(h, withCd)}${topic}<div class="sent"><div class="sent-big">${value}</div>${ok}<p class="mute">Ставка ${value} ${plural(value, 'очко', 'очка', 'очков')}. Изменить нельзя. Теперь ждите вопрос на экране</p></div>`;
   }
 
+  // order (r5, battle 08.12: clear for 65+ and kids): the question as the head line (optional `hint`), tap in turn,
+  // «Нажато N из M», then «Готово ✓»; optional `practice`
   function orderHtml(v, st, pick, key) {
     const items = Array.isArray(v.items) ? v.items : [];
     if (st === 'open' || st === 'retry') {
@@ -207,8 +215,12 @@ export function createCaptain({ room, els, send, getState, info }) {
         return `<button class="ord${pos >= 0 ? ' is-on' : ''}" data-act="ord" data-v="${k}"><span class="ord-n">${pos >= 0 ? pos + 1 : ''}</span><span class="ord-t">${esc(it)}</span></button>`;
       });
       const all = items.length > 0 && draft.seq.length === items.length;
-      return `${head('Нажимайте по порядку')}<p class="mute">Сначала то, что раньше. Цифры появятся сами.</p>${retryNote(st)}<div class="order">${rows.join('')}</div>
-        <div class="row"><button class="btn btn-ghost" data-act="ord-reset"${draft.seq.length ? '' : ' disabled'}>Сбросить</button><button class="btn btn-gold" data-act="ord-done"${all ? '' : ' disabled'}>Готово</button></div>`;
+      const q = typeof v.hint === 'string' && v.hint ? `<p class="wait-t" style="margin:2px 0;font-size:21px;line-height:1.25">${esc(v.hint)}</p>` : '';
+      const step = all
+        ? '<p class="sent-t is-ok" style="margin:0">Всё нажато — проверьте и нажмите «Готово»</p>'
+        : `<p class="mute" style="margin:0">Нажмите ${draft.seq.length ? 'следующий' : '<b>первый</b>'} вариант. Нажато: ${draft.seq.length} из ${items.length}</p>`;
+      return `${head(v.practice ? 'Тренировка · по порядку' : 'Расставьте по порядку')}${q}${retryNote(st)}${step}<div class="order">${rows.join('')}</div>
+        <div class="row"><button class="btn btn-ghost" data-act="ord-reset"${draft.seq.length ? '' : ' disabled'}>Сбросить</button><button class="btn btn-gold" data-act="ord-done"${all ? '' : ' disabled'}>Готово ✓</button></div>`;
     }
     if (st === 'closed') return closedHtml();
     const value = pick ? pick.value : v.mine;

@@ -116,7 +116,7 @@ test('publicView has no people, members, hostKey, secret or devices', () => {
   for (const bad of ['Тест', 'people', 'members', KEY, 'hostKey', 'devices', 'devA', 'secret', SECRET]) {
     assert.ok(!json.includes(bad), `publicView/hostView leaks "${bad}"`);
   }
-  assert.deepEqual(Object.keys(v).sort(), ['answered', 'ctlSeq', 'hostRemote', 'live', 'phone', 'phones', 'room', 'roundId', 'roundTitle', 'scores', 'scoresHidden', 'screen', 'seq', 'teams'].sort());
+  assert.deepEqual(Object.keys(v).sort(), ['answered', 'back', 'ctlSeq', 'hostRemote', 'live', 'paused', 'phone', 'phones', 'room', 'roundId', 'roundTitle', 'scores', 'scoresHidden', 'screen', 'seq', 'teams'].sort());
   assert.equal(v.ctlSeq, s.ctlSeq);
   assert.equal(v.scoresHidden, false);
   assert.deepEqual(v.teams, [{ id: 't1', name: 'Мандарины', color: '#FF8F00' }, { id: 't2', name: 'Ёлки', color: '#2E9E4F' }]);

@@ -7,7 +7,10 @@ const SCREENS = ['start', 'setup', 'teams', 'lobby', 'round', 'scores', 'music-c
 // repeated press is dropped by the same ctlSeq rule.
 // 'game/restart-keep-teams': back to the lobby with the same people, teams and phones; all points and
 // round states are dropped (rehearsal -> real game).
-const HOST_GLOBAL_ACTIONS = new Set(['screen/go', 'score/add', 'score/undo', 'live/toggle', 'remote/ack', 'game/restart-keep-teams']);
+// 'screen/back': from the scoreboard / music check back to where the host was (state.back), for the keyboard and the
+// remote alike. 'game/pause' {on?}: the host's «пауза игры» (P / remote); the current round gets '<rid>/hold' (flow-A).
+const HOST_GLOBAL_ACTIONS = new Set(['screen/go', 'screen/back', 'score/add', 'score/undo', 'live/toggle', 'remote/ack', 'game/restart-keep-teams', 'game/pause']);
+const OVERLAYS = new Set(['scores', 'music-check']);
 const PHONE_KINDS = new Set(['answer', 'bet', 'order', 'number']);
 
 // Team names: a captain may rename the team from the phone, the host on the laptop — only off the
@@ -33,7 +36,41 @@ export const CHAIN_START_GUARD_MS = 1000;
 
 function finalRevealPending(state) {
   const rs = state.rounds ? state.rounds[state.roundId] : null;
+  // «Итоги» (js/host/finale.js, id 'fin'): standings go from the last place up — totals stay hidden until 'done'
+  if (state.roundId === 'fin') return state.screen === 'round' && !!rs && rs.phase !== 'done';
   return state.roundId === 'r5' && state.screen === 'round' && !!rs && rs.phase === 'final' && (rs.shown || 0) < (state.teams || []).length;
+}
+
+// Manual points (src 'host') given while a round is current (its screen or the scoreboard over it) carry `rid`:
+// the round's own summary («Раунд окончен» / «за раунд») adds them (ctx.manual).
+export function manualFor(state, id) {
+  const out = {};
+  if (!id) return out;
+  for (const e of state.scoreLog || []) if (e.src === 'host' && e.rid === id) out[e.team] = (out[e.team] || 0) + e.pts;
+  return out;
+}
+
+// Where «назад» from the scoreboard / music check goes: the saved screen, never a round that does not exist.
+export function backTarget(state) {
+  let to = state.back;
+  if (!to || to === 'start' || OVERLAYS.has(to)) to = state.roundId ? 'round' : ((state.teams || []).length ? 'lobby' : 'setup');
+  if (to === 'round' && !(state.roundId && state.rounds && state.rounds[state.roundId] !== undefined)) to = 'lobby';
+  return to;
+}
+
+// Hold (flow-A): the current round is held while the game is paused (P / remote) or not on the TV (scoreboard, lobby,
+// any other screen). The round gets '<rid>/hold' {on} only when that changes (state.held keeps what was sent);
+// rounds with timers move their deadlines by the held time, others ignore it.
+function syncHold(state, ctx, seq) {
+  const id = state.roundId;
+  if (!id || !state.rounds || state.rounds[id] === undefined) return state;
+  const want = state.screen !== 'round' || !!state.paused;
+  const held = state.held || {};
+  if (!!held[id] === want) return state;
+  const nh = { ...held };
+  if (want) nh[id] = true; else delete nh[id];
+  const next = { ...state, held: nh };
+  return applyRound(next, id, { type: `${id}/hold`, on: want }, ctx, seq) || next;
 }
 
 // `secret` (string): kept in the host state only (save file / localStorage), never in publicView/hostView.
@@ -73,7 +110,7 @@ function publicTeams(state) {
 }
 
 function roundCtx(state, ctx) {
-  return { now: ctx && typeof ctx.now === 'number' ? ctx.now : 0, teams: publicTeams(state), live: !!state.live, scores: scores(state), devices: state.devices };
+  return { now: ctx && typeof ctx.now === 'number' ? ctx.now : 0, teams: publicTeams(state), live: !!state.live, scores: scores(state), devices: state.devices, manual: manualFor(state, state.roundId), paused: !!state.paused };
 }
 
 // Exported so the host shell builds the same ctx for round.render (r5 needs total scores).
@@ -92,7 +129,7 @@ function roundIdOf(type) {
 
 // Actions the host screen sends by itself (timer ticks, player reports «failed» / «stopped») and
 // phone input: never control actions, never accepted from the host remote.
-const AUTO_SUFFIXES = ['/tick', '/clock', '/phone', '/failed', '/stopped']; // '/clock': alias of the r1 / r2 playback tick
+const AUTO_SUFFIXES = ['/tick', '/clock', '/phone', '/failed', '/stopped', '/hold']; // '/hold': sent by the reducer itself (flow-A), never by the remote // '/clock': alias of the r1 / r2 playback tick
 const isAuto = (type) => AUTO_SUFFIXES.some((x) => type.endsWith(x));
 
 // Actions that move the game on (keyboard, host remote, menus). Phone answers,
@@ -219,10 +256,11 @@ function chainStep(state, id, ctx, seq) {
   const to = ROUND_CHAIN[id];
   const rounds = ctx && ctx.rounds ? ctx.rounds : {};
   const rs = state.rounds ? state.rounds[id] : undefined;
-  if (!to || state.screen !== 'round' || !roundDone(rounds[id], rs)) return null;
+  if (state.screen !== 'round' || !roundDone(rounds[id], rs)) return null;
   const now = ctx && typeof ctx.now === 'number' ? ctx.now : 0;
   if (rs && Number.isFinite(rs.at) && now - rs.at < CHAIN_GUARD_MS) return null;
-  if (!rounds[to] || roundDone(rounds[to], state.rounds[to])) return { ...state, screen: 'lobby' };
+  // no chain (flow-A): «next» on a finished round's summary goes back to the lobby
+  if (!to || !rounds[to] || roundDone(rounds[to], state.rounds[to])) return { ...state, screen: 'lobby' };
   const r = step(state, { type: 'round/start', id: to }, ctx, seq);
   return r ? { ...r.next, chainAt: now } : null;
 }
@@ -243,8 +281,26 @@ function step(state, action, ctx, seq) {
 
   switch (type) {
     case 'screen/go':
-      if (SCREENS.includes(action.screen) && action.screen !== state.screen) next = { ...state, screen: action.screen };
+      if (SCREENS.includes(action.screen) && action.screen !== state.screen) {
+        next = { ...state, screen: action.screen };
+        // remember where the scoreboard / music check was opened from (keyboard or remote alike)
+        if (OVERLAYS.has(action.screen) && !OVERLAYS.has(state.screen)) next.back = state.screen;
+      }
       break;
+    case 'screen/back':
+      if (OVERLAYS.has(state.screen)) {
+        const to = backTarget(state);
+        if (to !== state.screen) next = { ...state, screen: to };
+      }
+      break;
+    case 'game/pause': {
+      // on only while a round is on the TV or under the scoreboard; off any time
+      const on = action.on == null ? !state.paused : !!action.on;
+      const can = !!state.roundId && state.rounds && state.rounds[state.roundId] !== undefined && (state.screen === 'round' || (state.screen === 'scores' && state.back === 'round'));
+      if (on && can && !state.paused) next = { ...state, paused: true };
+      else if (!on && state.paused) next = { ...state, paused: false };
+      break;
+    }
     case 'people/set':
       if (Array.isArray(action.people)) next = { ...state, people: action.people.map((p) => ({ ...p })) };
       break;
@@ -258,13 +314,17 @@ function step(state, action, ctx, seq) {
       const round = ctx && ctx.rounds ? ctx.rounds[id] : undefined;
       if (!round) break;
       let rounds = state.rounds;
+      let held = state.held;
       if (rounds[id] === undefined) {
         const rs = safe(() => round.init(ctx.content ? ctx.content[id] : undefined), undefined);
         if (rs === undefined) break;
         rounds = { ...rounds, [id]: rs };
+        if (held && held[id]) { held = { ...held }; delete held[id]; } // a fresh round state was never held
       }
       if (rounds === state.rounds && state.roundId === id && state.screen === 'round') break;
       next = { ...state, rounds, roundId: id, screen: 'round' };
+      if (held !== state.held) next.held = held;
+      if (state.roundId !== id) next.paused = false; // another round: the pause belonged to the old one
       break;
     }
     case 'round/reset': {
@@ -278,12 +338,17 @@ function step(state, action, ctx, seq) {
         const rs = safe(() => round.init(ctx.content ? ctx.content[id] : undefined), undefined);
         if (rs !== undefined) rounds[id] = rs;
       }
-      next = { ...state, rounds, scoreLog: state.scoreLog.filter((e) => e.src !== id) };
+      // manual points stay in the game total; they no longer count into the new run's «за раунд»
+      const log = state.scoreLog.filter((e) => e.src !== id).map((e) => (e.rid === id ? (({ rid, ...rest }) => rest)(e) : e));
+      next = { ...state, rounds, scoreLog: log };
+      if (state.held && state.held[id]) { next.held = { ...state.held }; delete next.held[id]; }
+      if (state.roundId === id) next.paused = false;
       break;
     }
     case 'score/add':
       if (hasTeam(state, action.team) && Number.isFinite(action.pts) && action.pts !== 0) {
         const entry = { team: action.team, pts: action.pts, src: 'host', note: action.note == null ? '' : String(action.note), seq };
+        if (state.roundId && (state.screen === 'round' || state.screen === 'scores')) entry.rid = state.roundId;
         next = { ...state, scoreLog: state.scoreLog.concat([entry]) };
       }
       break;
@@ -298,8 +363,8 @@ function step(state, action, ctx, seq) {
     }
     case 'game/restart-keep-teams':
       // Rehearsal -> real game: same room, keys, people, teams and phones; points and rounds from zero.
-      if (state.scoreLog.length || Object.keys(state.rounds || {}).length || state.roundId != null || state.live || state.screen !== 'lobby') {
-        next = { ...state, scoreLog: [], rounds: {}, roundId: null, live: false, screen: 'lobby' };
+      if (state.scoreLog.length || Object.keys(state.rounds || {}).length || state.roundId != null || state.live || state.screen !== 'lobby' || state.paused) {
+        next = { ...state, scoreLog: [], rounds: {}, roundId: null, live: false, screen: 'lobby', paused: false, held: {} };
       }
       break;
     case 'live/toggle':
@@ -328,10 +393,29 @@ function step(state, action, ctx, seq) {
 export function reduce(state, action, ctx) {
   if (!state || !action || typeof action.type !== 'string') return state;
   const seq = state.seq + 1;
-  const r = step(state, action, ctx || {}, seq);
+  const c = ctx || {};
+  // a round command (keyboard / remote) while paused un-pauses first, so the round leaves its hold before it moves
+  // (a phase opened during the hold must not get the held time added to its deadline)
+  const base = state.paused && isRoundCommand(state, action) ? syncHold({ ...state, paused: false }, c, seq) : state;
+  const r = step(base, action, c, seq);
   if (!r) return state;
-  const bump = r.control || roundMoved(state, r.next);
-  return { ...r.next, seq, ctlSeq: bump ? seq : state.ctlSeq || 0 };
+  let next = r.next;
+  // the pause ends when the round leaves the TV for anything but the scoreboard (lobby, setup…)
+  if (next.paused && !(next.screen === 'round' || next.screen === 'scores')) next = { ...next, paused: false };
+  next = syncHold(next, c, seq);
+  const bump = r.control || roundMoved(state, next);
+  return { ...next, seq, ctlSeq: bump ? seq : state.ctlSeq || 0 };
+}
+
+// keyboard / remote action of the round on screen (not a tick, phone input, player report or the shell's hold)
+function isRoundCommand(state, action) {
+  let t = action.type;
+  if (t === 'phone/in') {
+    const m = action.msg;
+    if (!m || m.kind !== 'host' || !m.payload || !m.payload.action || typeof m.payload.action.type !== 'string') return false;
+    t = m.payload.action.type;
+  }
+  return state.screen === 'round' && !!state.roundId && roundIdOf(t) === state.roundId && !isAuto(t) && !t.endsWith('/hold');
 }
 
 export function scores(state) {
@@ -383,6 +467,8 @@ export function publicView(state, ctx) {
     room: state.room,
     screen: state.screen,
     live: !!state.live,
+    paused: !!state.paused, // flow-A: «пауза игры» (P / remote)
+    back: OVERLAYS.has(state.screen) ? backTarget(state) : null, // where «назад» from the scoreboard goes
     teams: publicTeams(state),
     scores: scores(state),
     // r5 standings are revealed from the last place up: phones must not show totals before the TV does

@@ -208,13 +208,12 @@ test('chain: r5 already started continues; r5 finished -> lobby; no chain for ot
   // r2 done and r5 done: next -> lobby
   g.do({ type: 'r2/next' });
   assert.equal(g.s.screen, 'lobby');
-  // r1 has no chain: next on its finished state changes nothing
+  // r1 has no chain: next on its finished state goes back to the lobby (flow-A)
   g.do({ type: 'round/start', id: 'r1' });
   g.do({ type: 'r1/next' });
   g.advance(5000);
-  const s = g.s;
   g.do({ type: 'r1/next' });
-  assert.equal(g.s, s);
+  assert.equal(g.s.screen, 'lobby');
 });
 
 test('chain still works after r2 is reset; works from the host remote; not while r2 is still playing', () => {

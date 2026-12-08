@@ -97,7 +97,6 @@ const boot = { saved, savedAt: saved ? savedAt(saved.room) : 0, contentErrors, i
 let net = { connected: 0, total: 3, seen: false, brokers: [] };
 let link = null;
 let linkRoom = null;
-let prevScreen = null; // where S / Esc return to from the scoreboard and the music check
 let standby = false; // another tab took over this game
 
 const now = () => Date.now();
@@ -132,13 +131,12 @@ function dispatch(action) {
   let next;
   try { next = reduce(state, action, ctx()); } catch (e) { reportError('ход игры', e); return false; }
   if (next === state) return false;
-  if (roundMoved(state, next)) pausedByHost = false; // the round drives the player again: a phase / step change or a new music command (P must not resume over it); other round actions (e.g. a point) keep the host's pause
-  // remember where the scoreboard / music check was opened from (keyboard or host remote alike)
-  const overlay = (x) => x === 'scores' || x === 'music-check';
-  if (next.screen !== state.screen && overlay(next.screen) && !overlay(state.screen)) prevScreen = state.screen;
+  const moved = roundMoved(state, next);
+  if (moved) pausedByHost = false; // the round drives the player again: a phase / step change or a new music command (P must not resume over it); other round actions (e.g. a point) keep the host's pause
   const from = state.screen;
   const prev = state;
   state = next;
+  if (!!next.paused !== !!prev.paused) onPauseChange(!!next.paused, moved);
   if (next.screen !== from) musicOnScreen(from, next.screen);
   else if (from === 'round' && next.roundId !== prev.roundId) musicOnScreen('round', 'lobby'); // chain r2 -> r5: stop r2's clip
   if (action.type === 'phone/in' && next.teams !== prev.teams) renamedToast(prev, next);
@@ -176,14 +174,28 @@ function roundMoved(a, b) {
   const y = id && b.rounds ? b.rounds[id] : null;
   return !!x && !!y && (x.phase !== y.phase || x.mtok !== y.mtok || x.i !== y.i);
 }
+// P / remote «Пауза игры» (flow-A): state.paused via 'game/pause' (the reducer sends '<rid>/hold' to the round);
+// the player side effect follows the state change in onPauseChange, whoever pressed.
 function hostPause(src) {
+  if (!state) return;
+  const can = !!state.roundId && (state.screen === 'round' || state.screen === 'scores');
+  if (!state.paused && !can) { toast(`${src}: пауза — только в раунде`); return; }
+  dispatch({ type: 'game/pause', on: !state.paused });
+}
+function onPauseChange(on, moved) {
   try {
+    if (on) {
+      pausedByHost = false;
+      if (state.screen === 'round' && music.isPlaying()) { music.pause(); pausedByHost = true; }
+      toast('⏸ Пауза · P — продолжить');
+      return;
+    }
     let st = null;
     try { st = typeof music.status === 'function' ? music.status().state : null; } catch { /* ignore */ }
-    if (pausedByHost && st === 'paused') { pausedByHost = false; music.resume(); toast(`${src}: музыка дальше`); return; }
-    pausedByHost = false; // a new clip started since (play() drops the pause): this P pauses it
-    if (music.isPlaying()) { music.pause(); pausedByHost = true; toast(`${src}: музыка на паузе · P — дальше`); return; }
-    toast(`${src}: музыка не играет`);
+    // resume only our own pause, and not when the round just issued its own music command
+    if (pausedByHost && !moved && st === 'paused' && state.screen === 'round') music.resume();
+    pausedByHost = false;
+    toast('▶ Игра продолжается');
   } catch (e) { reportError('музыка', e); }
 }
 function musicOnScreen(from, to) {
@@ -193,7 +205,8 @@ function musicOnScreen(from, to) {
       music.pause();
       stopBed(); // background bed (r2 / r5): belt and braces next to its own watchdog
     } else if (from === 'scores' && to === 'round') {
-      if (boardPaused) music.resume();
+      if (boardPaused && !state.paused) music.resume(); // P pressed meanwhile: the music waits for P
+      else if (boardPaused) pausedByHost = true;         // … and P resumes it
       boardPaused = false;
     } else if (from === 'round' || from === 'scores') {
       boardPaused = false;
@@ -250,6 +263,7 @@ function connect() {
 // They are acknowledged with a no-op control action (remote/ack in state.js): that bumps seq so the
 // remote unlocks at once, and the same ctlSeq check drops a stale or repeated press.
 const REMOTE_MUSIC = { 'music/replay': ['replay', 'Пульт: музыка повтор'] };
+// old remote pages send 'music/pause': it is the game pause now (flow-A); hk was checked on the original action
 // Every phone message is already signed with the game secret (net.js). A host-remote message
 // must also prove the host key (hk, net.js verifyIn); only then it reaches the reducer with
 // `key: state.hostKey` filled in — the reducer interface stays as it was.
@@ -259,13 +273,17 @@ async function onPhoneIn(raw) {
   let msg = null;
   try { msg = await verifyIn(raw, state.hostKey); } catch (e) { reportError('проверка пульта', e); }
   if (!msg || !state || state.room !== room) return;
-  const a = msg.kind === 'host' && msg.payload && msg.payload.action;
+  let a = msg.kind === 'host' && msg.payload && msg.payload.action;
+  if (a && a.type === 'music/pause') {
+    if (!state.paused && !(state.roundId && (state.screen === 'round' || state.screen === 'scores'))) a = { type: 'remote/ack' };
+    else a = { type: 'game/pause', on: !state.paused };
+    msg = { ...msg, payload: { ...msg.payload, action: a } };
+  }
   if (!a || typeof a.type !== 'string' || !a.type.startsWith('music/')) { dispatch({ type: 'phone/in', msg }); return; }
   if (!state || msg.key == null || msg.key !== state.hostKey) return;
   const acked = dispatch({ type: 'phone/in', msg: { ...msg, payload: { ...msg.payload, action: { type: 'remote/ack' } } } });
   const m = REMOTE_MUSIC[a.type];
-  if (acked && a.type === 'music/pause') hostPause('Пульт');
-  else if (acked && m) musicCall(m[0], m[1]);
+  if (acked && m) musicCall(m[0], m[1]);
 }
 
 // ---------- start / load ----------
@@ -326,11 +344,8 @@ function go(screen) {
   dispatch({ type: 'screen/go', screen });
 }
 function back() {
-  // from the scoreboard / music check to where the host was
-  let to = prevScreen;
-  if (!to || to === 'start' || to === 'scores' || to === 'music-check') to = state.roundId ? 'round' : (state.teams.length ? 'lobby' : 'setup');
-  if (to === 'round' && !(state.roundId && state.rounds[state.roundId] !== undefined)) to = 'lobby';
-  dispatch({ type: 'screen/go', screen: to });
+  // from the scoreboard / music check to where the host was (state.back, the same rule as the remote's «назад»)
+  if (!dispatch({ type: 'screen/back' })) dispatch({ type: 'screen/go', screen: state.teams.length ? 'lobby' : 'setup' });
 }
 
 // ---------- rendering ----------
@@ -364,6 +379,7 @@ function render() {
   const showGame = scr === 'round' && roundOk;
   const showBoard = scr === 'scores' && !!state;
   document.body.classList.toggle('is-round', showGame);
+  document.body.classList.toggle('is-paused', showGame && !!state.paused); // flow-A: «⏸ Пауза» over the round
   gameEl.hidden = !showGame;
   if (!showBoard && !boardEl.hidden) boardEl.__sig = null;
   boardEl.hidden = !showBoard;
