@@ -326,6 +326,6 @@ button.buzz-b:active { transform: translateY(10px) scale(.98); box-shadow: 0 4px
 .wave-say b { color: var(--gold); }
 .wave-ex { font-size: 24px; font-weight: 800; color: var(--gold); text-align: center; }
 .wave-moves { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-.wave-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 6px; }
-.wave-row .chip { justify-self: start; }
-.wave-row .btn-sm { font-size: 19px; padding: 6px 10px; }
+.wave-row { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 6px; }
+.wave-row .chip { grid-column: 1 / -1; justify-self: start; }
+.wave-row .btn-sm { font-size: 20px; }

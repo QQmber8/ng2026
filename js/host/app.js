@@ -52,7 +52,7 @@ let music = MUSIC_STUB;
 try { if (musicMod) music = musicMod.createMusic($('music')); } catch (e) { reportError('музыка', e); }
 
 // ---------- content ----------
-const FILES = [['r1', 'songs', 'Песни'], ['r2', 'quiz', 'Вопросы'], ['r3c', 'croc', 'Крокодил'], ['r3t', 'tableau', 'Картины'], ['r3k', 'kino', 'Кино'], ['r4', 'bat', 'Бита'], ['r5', 'final', 'Финал']];
+const FILES = [['r1', 'music2', 'Песни'], ['r2', 'quiz', 'Вопросы'], ['r3c', 'croc', 'Крокодил'], ['r3t', 'tableau', 'Картины'], ['r3k', 'kino', 'Кино'], ['r3w', 'wave', 'Волна'], ['r4', 'bat', 'Бита'], ['r5', 'final', 'Финал']];
 const raw = {};
 const content = {};
 const contentErrors = [];

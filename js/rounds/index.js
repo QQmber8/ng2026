@@ -2,11 +2,12 @@
 // Each module is loaded on its own: a round file that fails to load (syntax error, missing file)
 // is reported in ROUND_ERRORS and left out, the shell and the other rounds keep working.
 const FILES = [
-  ['r1', './r1-melody.js', 'Угадай мелодию'],
+  ['r1', './r1-music2.js', 'Угадай мелодию'],  // v2 08.12 (old: ./r1-melody.js)
   ['r2', './r2-quiz.js', 'Битва поколений'],
   ['r3c', './r3-croc.js', 'Крокодил'],          // round 3 candidate A (owner picks one or none)
   ['r3t', './r3-tableau.js', 'Живая картина'],  // round 3 candidate B
   ['r3k', './r3k-kino.js', 'Кино и мемы'],      // round 3 candidate C
+  ['r3w', './r3w-wave.js', 'Длина волны'],      // round 3 candidate D
   ['r4', './r4-bat.js', 'Только неправильные ответы'],
   ['r5', './r5-final.js', 'Финал со ставками'],
 ];

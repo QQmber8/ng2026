@@ -23,6 +23,12 @@ const PHASE_Q = {
 };
 const PHASE_CROC = { intro: 'Правила на экране', show: 'Показывают', end: 'Время вышло', final: 'Итоги' };
 const PHASE_TAB = { intro: 'Правила на экране', pose: 'Повторяют картину', freeze: 'Замри! Фото — в семейный чат', score: 'Звёзды командам', final: 'Итоги' };
+// music-v2 round 1 (view 'music2'), CONTRACT «CHANGES 08.12 music-v2»
+const PHASE_M2 = {
+  intro: 'Вступление', practice: 'Тренировка «ЗНАЕМ!»', card: 'Заставка части', joker: 'Заставка «Джокер»', play: 'Играет',
+  buzz: 'Отвечает команда', cont: 'Поют строчку', bid: 'Ставки', bids: 'Ставки открыты', auPlay: 'Слушает команда со ставкой',
+  auAnswer: 'Ответ команды со ставкой', auSteal: 'Отвечают другие', reveal: 'Ответ на экране', sing: 'Поём все', end: 'Раунд окончен', empty: 'Нет песен',
+};
 const SCREEN = { start: 'Старт', setup: 'Настройка', teams: 'Команды', lobby: 'Лобби', round: 'Раунд', scores: 'Счёт', 'music-check': 'Проверка музыки' };
 
 export function createRemote({ room, hostKey, els, send, getState, info }) {
@@ -31,6 +37,9 @@ export function createRemote({ room, hostKey, els, send, getState, info }) {
   // round timer (r3c turn, r3t pose): a local deadline from msLeft, so the seconds run
   // between state updates; the earliest estimate wins (latency only adds)
   let cd = { seq: -1, key: null, at: null };
+  // music-v2: the song title / answer line for the host. Not in hostRemote (it goes to every phone),
+  // so the remote reads content/music2.json itself and looks the song up by id.
+  let m2 = { state: 'idle', items: [] };
 
   function hello() {
     const mid = randomId(10);
@@ -132,6 +141,65 @@ export function createRemote({ room, hostKey, els, send, getState, info }) {
           .join('')}</div>`
       : '';
     return `<section class="panel">${head}${song}${awards}</section>`;
+  }
+
+  function m2Item(hr) {
+    if (m2.state === 'idle') {
+      m2.state = 'loading';
+      fetch(new URL('../../content/music2.json', import.meta.url), { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => { m2 = { state: 'done', items: j && Array.isArray(j.items) ? j.items : [] }; render(); })
+        .catch(() => { m2 = { state: 'done', items: [] }; });
+    }
+    return m2.items.find((x) => x && x.id === hr.id) || (Number.isInteger(hr.k) ? m2.items[hr.k] : null) || null;
+  }
+
+  function music2Html(s, hr) {
+    const tm = (id) => teamById(s, id);
+    const head = `<p class="kick">${esc(hr.block || 'Угадай мелодию')}${hr.pos ? ` · ${esc(hr.pos)} из ${esc(hr.total)}` : ''}${hr.joker ? ' · 🃏 джокер ×2' : ''}</p><p class="phase">${esc(PHASE_M2[hr.phase] || hr.phase || '')}</p>`;
+    const it = hr.id ? m2Item(hr) : null;
+    const ttl = hr.title || (it && it.title);
+    const yr = hr.year || (it && it.year);
+    const song = ttl
+      ? `<h2 class="rq">${esc(ttl)}</h2><p class="mute">${esc(hr.artist || (it && it.artist) || '')}${yr ? ` · ${esc(yr)}` : ''}</p>${it && it.mode === 'line' && it.answerLine ? `<p class="ranswer">Дальше: «${esc(it.answerLine)}»</p>` : ''}${hr.phase !== 'reveal' ? '<p class="mute small">Ответ видите только вы</p>' : ''}`
+      : '';
+    const ph = hr.phase;
+    const mode = hr.mode;
+    const awarded = Array.isArray(hr.awarded) ? hr.awarded : [];
+    const locked = Array.isArray(hr.locked) ? hr.locked : [];
+    const teamBtns = (label, on, skip) =>
+      `<p class="mute">${label}</p><div class="awards">${teamsOf(s)
+        .filter((t) => !skip || !skip(t.id))
+        .map((t) => btn(`m2t${t.id}`, `${on(t.id) ? '✓ ' : ''}${esc(t.name)}`, { type: 'r1/team', team: t.id }, 'btn-team', on(t.id), t.color))
+        .join('')}</div>`;
+    const verdict = `<div class="grid2">${btn('m2right', 'Верно ✓', { type: 'r1/right' }, 'btn-plus')}${btn('m2wrong', 'Неверно ✗', { type: 'r1/wrong' }, 'btn-ghost')}</div>`;
+    let ctl = '';
+    if (ph === 'practice') ctl = s.live ? teamBtns('Кто крикнул первым:', () => false) : '';
+    else if (ph === 'play' && mode === 'chorus') ctl = teamBtns('Кто первый (если кричат вслух):', () => false, (id) => locked.includes(id));
+    else if (ph === 'buzz') {
+      const f = tm(hr.first);
+      ctl = `<p class="croc-ph">Отвечают ${chip(f)} · на кону ${esc((hr.price || 0) * (hr.joker ? 2 : 1))}</p>${verdict}${teamBtns('Отвечает другая команда:', (id) => id === hr.first, (id) => locked.includes(id))}`;
+    } else if (mode === 'line' && (ph === 'play' || ph === 'cont' || ph === 'reveal')) ctl = teamBtns('Кто спел верно (+1, можно несколько):', (id) => awarded.includes(id));
+    else if (ph === 'bid') {
+      if (s.live) {
+        const secs = [1, 2, 3, 5].map((n) => btn(`m2s${n}`, `${n} с`, { type: 'r1/secs', n }, 'btn-sm', hr.liveN === n, null, !hr.liveTeam)).join('');
+        ctl = `${teamBtns('Чья ставка меньше всех:', (id) => id === hr.liveTeam)}<p class="mute">Сколько секунд:</p><div class="trow">${secs}</div>`;
+      } else {
+        const bidded = Array.isArray(hr.bidded) ? hr.bidded : [];
+        ctl = `${timer('tab-t')}<div class="chips">${teamsOf(s).map((t) => chip(t, bidded.includes(t.id) ? ' ✓' : '')).join('')}</div><p class="mute small">✓ — ставка сделана (сколько — откроется на экране)</p>`;
+      }
+    } else if (ph === 'bids' || ph === 'auPlay' || ph === 'auAnswer') {
+      const bids = hr.bids && typeof hr.bids === 'object' ? hr.bids : {};
+      const list = Object.keys(bids).length ? `<div class="chips">${teamsOf(s).map((t) => chip(t, bids[t.id] == null ? ' · —' : bids[t.id] ? ` · ${bids[t.id]} с` : ' · пас')).join('')}</div>` : '';
+      const w = hr.winner ? `<p class="croc-ph">Слушают ${chip(tm(hr.winner))} · ${esc(hr.secs)} с · верно = +${hr.secs <= 2 ? 3 : 2}</p>` : `<p class="croc-ph">Ставок нет — слушают все ${esc(hr.secs)} с</p>`;
+      ctl = `${w}${list}${ph !== 'bids' && hr.winner ? verdict : ''}`;
+    } else if (mode === 'auction' && (ph === 'auSteal' || (ph === 'reveal' && hr.verdict !== 'right'))) {
+      ctl = teamBtns('Кто угадал (+1):', (id) => awarded.includes(id), (id) => id === hr.winner);
+    }
+    const spare = (hr.altLeft > 0 || hr.spareLeft > 0) && ['play', 'cont', 'auPlay', 'auAnswer', 'sing', 'reveal'].includes(ph)
+      ? btn('m2spare', hr.altLeft > 0 ? 'Запасная запись' : 'Запасная песня', { type: 'r1/spare' }, 'btn-ghost')
+      : '';
+    return `<section class="panel">${head}${song}${ctl}${spare}</section>`;
   }
 
   function quizHtml(s, hr) {
@@ -259,6 +327,54 @@ export function createRemote({ room, hostKey, els, send, getState, info }) {
     return `<section class="panel">${head}${title}${more}</section>`;
   }
 
+  // r3w «Длина волны» (view 'wave', 08.12): the target sector comes only in clue / dial — the host shows this
+  // screen to the one player who gives the clue; needle buttons on the dial, a side per team in the guess phase.
+  function waveHtml(s, hr) {
+    const t = teamById(s, hr.team);
+    const c = safeColor(t && t.color);
+    const turnL = hr.practice ? 'пробный ход · не в счёт' : hr.turns ? `ход ${esc(hr.turn)} из ${esc(hr.turns)}` : '';
+    const head = `<p class="kick">Длина волны${turnL && hr.phase !== 'intro' && hr.phase !== 'done' ? ` · ${turnL}` : ''}</p>`;
+    const ends = hr.left ? `<div class="dial-ends"><span class="dial-l">◀ ${esc(hr.left)}</span><span class="dial-r">${esc(hr.right)} ▶</span></div>` : '';
+    const dial = (target, needle) => `<div class="wave-dial" style="--team:${c}">${waveDialSvg(target, needle, hr.zones)}</div>${ends}`;
+    if (hr.phase === 'clue') {
+      const ex = hr.clue ? `<p class="wave-ex">Пример подсказки: «${esc(hr.clue)}»</p>` : '';
+      return `<section class="panel croc wave" style="--c:${c}">${head}<div class="croc-top">${chip(t, ' · подсказка')}${timer('croc-t')}</div>
+        <p class="wave-say">Покажите экран <b>только объясняющему</b> из этой команды: сектор — здесь. Он говорит одну подсказку вслух</p>
+        ${dial(hr.target, null)}${ex}</section>`;
+    }
+    if (hr.phase === 'dial') {
+      const moves = [[-10, '◀◀'], [-3, '◀'], [3, '▶'], [10, '▶▶']].map(([d, l]) => btn(`wm${d}`, l, { type: 'r3w/move', d }, 'btn-sm')).join('');
+      return `<section class="panel croc wave" style="--c:${c}">${head}<div class="croc-top">${chip(t, ' · стрелка')}${timer('croc-t')}</div>
+        ${dial(hr.target, hr.needle)}<p class="mute small">${hr.live ? 'Живой режим: двигайте стрелку, куда говорит команда' : 'Капитан двигает стрелку с телефона; при нужде подвиньте отсюда'}</p>
+        <div class="wave-moves">${moves}</div></section>`;
+    }
+    if (hr.phase === 'guess') {
+      const sides = hr.sides && typeof hr.sides === 'object' ? hr.sides : {};
+      const ans = Array.isArray(hr.answered) ? hr.answered : [];
+      const rows = teamsOf(s)
+        .filter((x) => x.id !== hr.team)
+        .map((x) => {
+          const v = sides[x.id];
+          return `<div class="wave-row">${chip(x, ans.includes(x.id) ? ' ✓' : '')}${btn(`wl${x.id}`, '◀ Левее', { type: 'r3w/side', team: x.id, value: v === 0 ? null : 0 }, 'btn-sm', v === 0)}${btn(`wr${x.id}`, 'Правее ▶', { type: 'r3w/side', team: x.id, value: v === 1 ? null : 1 }, 'btn-sm', v === 1)}</div>`;
+        })
+        .join('');
+      return `<section class="panel wave">${head}<div class="croc-top"><p class="phase">Сектор левее или правее стрелки?</p>${hr.msLeft != null ? timer('croc-t') : ''}</div>
+        <p class="mute small">${hr.live ? 'Отметьте ответ каждой команды' : 'Капитаны отвечают с телефонов; кнопки — за команду без телефона'}</p>${rows}</section>`;
+    }
+    if (hr.phase === 'reveal' && hr.res) {
+      const r = hr.res;
+      const pts = r.pts && typeof r.pts === 'object' ? r.pts : {};
+      const list = teamsOf(s).map((x) => chip(x, hr.practice ? '' : ` · +${Number(pts[x.id]) || 0}`)).join('');
+      return `<section class="panel croc wave" style="--c:${c}">${head}${dial(r.target, r.needle)}
+        <p class="phase">${chip(t)} стрелка: ${r.zone ? `+${esc(r.zone)}` : '0'}${hr.practice ? ' · не в счёт' : ''}</p><div class="chips">${list}</div></section>`;
+    }
+    if (hr.phase === 'done') {
+      const tally = hr.tally && typeof hr.tally === 'object' ? hr.tally : {};
+      return `<section class="panel">${head}<p class="phase">Итоги</p><div class="chips">${teamsOf(s).map((x) => chip(x, ` · ${Number(tally[x.id]) || 0}`)).join('')}</div></section>`;
+    }
+    return `<section class="panel">${head}<p class="phase">Правила на экране</p><p class="mute small">«Дальше» — пробный ход (не в счёт). На каждом ходу здесь появится сектор: покажите его одному игроку команды, чей ход</p></section>`;
+  }
+
   function roundPanel(s) {
     const hr = s.hostRemote;
     if (!hr || typeof hr !== 'object') {
@@ -267,8 +383,10 @@ export function createRemote({ room, hostKey, els, send, getState, info }) {
     }
     if (hr.view === 'bat') return batHtml(s, hr);
     if (hr.view === 'melody') return melodyHtml(s, hr);
+    if (hr.view === 'music2') return music2Html(s, hr);
     if (hr.view === 'croc') return crocHtml(s, hr);
     if (hr.view === 'tableau') return tableauHtml(s, hr);
+    if (hr.view === 'wave') return waveHtml(s, hr);
     return quizHtml(s, hr);
   }
 
@@ -283,7 +401,7 @@ export function createRemote({ room, hostKey, els, send, getState, info }) {
     // croc turn: no «Дальше» (a stray tap must not matter) and, on the round screen, nothing but the word panel
     const crocShow = hr.view === 'croc' && hr.phase === 'show';
     if (crocShow && inRound) return roundPanel(s);
-    const nextLabel = hr.view === 'croc' && hr.phase === 'ready' ? 'Начать ▶' : 'Дальше ▶';
+    const nextLabel = hr.view === 'croc' && hr.phase === 'ready' ? 'Начать ▶' : (hr.view === 'wave' && WAVE_NEXT[hr.phase]) || 'Дальше ▶';
     // off the round screen the big button never moves the round: «← К раунду» on the scoreboard, nothing in the lobby
     let nextBtn = '';
     if (inRound) nextBtn = !isBat && !crocShow ? btn('next', nextLabel, { type: `${rid}/next` }, 'btn-gold btn-xl') : '';
@@ -344,4 +462,51 @@ export function createRemote({ room, hostKey, els, send, getState, info }) {
   });
 
   return { render, tick, hello, onReopen() {} };
+}
+
+// ---- r3w «Длина волны»: big-button labels and the half-dial with the target sector (2-3-4-3-2) and the needle.
+const WAVE_NEXT = { intro: 'Пробный ход ▶', clue: 'Подсказка сказана ▶', dial: 'Зафиксировать стрелку', guess: 'Открыть сектор ▶', reveal: 'Следующий ход ▶' };
+const WAVE_Z = { 2: '#5B8DEF', 3: '#FF8A5B', 4: '#F2C14E' };
+function waveDialSvg(target, needle, zones) {
+  const zs = Array.isArray(zones) && zones.length === 3 ? zones : [[3, 4], [9, 3], [15, 2]]; // r3w ZONES
+  const p = (v, r) => {
+    const a = Math.PI * (1 - v / 100);
+    return [100 + r * Math.cos(a), 102 - r * Math.sin(a)];
+  };
+  const f = (n) => n.toFixed(1);
+  const sl = (a0, b0, r) => {
+    const a = Math.max(0, Math.min(100, a0));
+    const b = Math.max(0, Math.min(100, b0));
+    if (b - a < 0.05) return '';
+    const [x1, y1] = p(a, r);
+    const [x2, y2] = p(b, r);
+    return `M100 102L${f(x1)} ${f(y1)}A${r} ${r} 0 0 1 ${f(x2)} ${f(y2)}Z`;
+  };
+  let wedge = '';
+  if (Number.isFinite(target)) {
+    const e = [-zs[2][0], -zs[1][0], -zs[0][0], zs[0][0], zs[1][0], zs[2][0]];
+    const pts = [zs[2][1], zs[1][1], zs[0][1], zs[1][1], zs[2][1]];
+    for (let i = 0; i < 5; i++) {
+      const a = target + e[i];
+      const b = target + e[i + 1];
+      const d = sl(a, b, 78);
+      if (!d) continue;
+      wedge += `<path d="${d}" fill="${WAVE_Z[pts[i]] || '#888'}" stroke="#0A0F1E" stroke-opacity=".55" stroke-width=".8"/>`;
+      const lo = Math.max(0, a);
+      const hi = Math.min(100, b);
+      if (hi - lo >= 3.5) {
+        const [x, y] = p((lo + hi) / 2, 64);
+        wedge += `<text x="${f(x)}" y="${f(y)}" class="wave-zn${pts[i] === zs[0][1] ? ' is-top' : ''}">${pts[i]}</text>`;
+      }
+    }
+  }
+  const nd = Number.isFinite(needle) ? `<g transform="rotate(${f((needle - 50) * 1.8)} 100 102)"><path d="M96.6 102L99.1 31Q100 27 100.9 31L103.4 102Z" class="dial-nd"/></g>` : '';
+  return `<svg viewBox="0 0 200 112" aria-hidden="true"><defs>
+<radialGradient id="wv-face" cx="100" cy="102" r="94" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#1E2B5E"/><stop offset=".8" stop-color="#121A3A"/><stop offset="1" stop-color="#0C1230"/></radialGradient>
+<linearGradient id="wv-band" x1="6" y1="0" x2="194" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#3FC5F0"/><stop offset=".5" stop-color="#A48BFF"/><stop offset="1" stop-color="#FF6F7D"/></linearGradient></defs>
+<path d="M2 102A98 98 0 0 1 198 102" class="dial-halo"/>
+<path d="M22 102A78 78 0 0 1 178 102Z" fill="url(#wv-face)"/>${wedge}
+<path d="M6 102A94 94 0 0 1 194 102L178 102A78 78 0 0 0 22 102Z" fill="url(#wv-band)"/>${nd}
+<circle cx="100" cy="102" r="9.5" class="dial-hub"/><circle cx="100" cy="102" r="3.2" fill="#0A0F1E"/>
+<rect x="0" y="103.5" width="200" height="3" rx="1.5" class="dial-base"/></svg>`;
 }

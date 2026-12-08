@@ -18,6 +18,10 @@
 //   'playing', 'paused' (pause()), 'ended' (fragment over), 'stalled' (started, but the player is not playing;
 //   since = when it stopped), 'failed' (every id failed; error = code). Times are Date.now() ms.
 //   replay() after 'failed' starts again from the first id of the clip.
+// music-v2 (08.12): continueFor(ms) — keep playing from the current point for ms (also after pause() or the
+//   end of the fragment; the new end = now + ms). clipTime() — seconds since the clip start of the recording
+//   that plays. clip.starts {id: sec} — a recording whose song starts elsewhere gets its own start (the end
+//   moves by the same amount).
 // lastError: last player error code, or ERR_TIMEOUT (-1, did not start), ERR_API (-2, IFrame API not loaded),
 //   ERR_STALL (-3, started but time did not move; checks only), ERR_NO_ID (-4, clip without ids). null = no error.
 //
@@ -152,6 +156,8 @@ export function createMusic(el, opts = {}) {
   function loadCurrent() {
     const c = cur;
     c.usedId = c.ids[c.idx];
+    const s0 = c.clip && c.clip.starts && Number.isFinite(c.clip.starts[c.usedId]) ? Math.max(0, c.clip.starts[c.usedId]) : c.start0;
+    if (s0 !== c.start) { c.until += s0 - c.start; c.start = s0; }
     c.started = false;
     c.loadedAt = Date.now();
     c.lastT = c.start;
@@ -256,7 +262,7 @@ export function createMusic(el, opts = {}) {
     const ids = [clip && clip.yt, ...((clip && clip.alts) || [])].filter((x) => typeof x === 'string' && x.length > 0);
     const start = Math.max(0, Number(clip && clip.start) || 0);
     const dur = Math.max(1, Number(clip && clip.dur) || 12);
-    const c = cur = { clip, ids, idx: 0, usedId: null, start, dur, until: start + dur, o, started: false, done: false, failed: false, requestedAt: Date.now(), npSince: 0 };
+    const c = cur = { clip, ids, idx: 0, usedId: null, start, start0: start, dur, until: start + dur, o, started: false, done: false, failed: false, requestedAt: Date.now(), npSince: 0 };
     if (!ids.length) { finish(c, false, ERR_NO_ID); return; }
     const ok = await ensure();
     if (my !== token) return;
@@ -279,6 +285,18 @@ export function createMusic(el, opts = {}) {
     c.resumeAt = 0;
     c.reloaded = false;
     paused = false;
+    startTimer();
+  }
+
+  function continueFor(ms = 5000) {
+    const c = cur;
+    if (!c || c.failed || !player) return;
+    const t = Number(call('getCurrentTime')) || c.lastT || c.start;
+    c.until = Math.max(t, c.start) + ms / 1000;
+    c.resumeAt = 0;
+    c.reloaded = false;
+    paused = false;
+    if (c.started) { call('seekTo', t, true); call('playVideo'); } // seekTo also drops the endSeconds of the load
     startTimer();
   }
 
@@ -348,6 +366,7 @@ export function createMusic(el, opts = {}) {
     play,
     replay,
     extend,
+    continueFor,
     stop,
     fadeOut,
     pause,
@@ -357,6 +376,7 @@ export function createMusic(el, opts = {}) {
     status,
     isPlaying() { return call('getPlayerState') === PLAYING; },
     currentTime() { return Number(call('getCurrentTime')) || 0; },
+    clipTime() { return cur ? (Number(call('getCurrentTime')) || 0) - cur.start : 0; },
     videoTitle() { const d = call('getVideoData'); return d && d.title ? String(d.title) : ''; },
     get lastError() { return lastError; },
     get usedId() { return cur ? cur.usedId : null; },

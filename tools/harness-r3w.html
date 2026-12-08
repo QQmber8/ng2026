@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Round r3w harness — Длина волны</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  body.tv { background: #000; }
+  #stage { position: fixed; inset: 0; height: auto; }
+  body.shell #stage { top: calc(100vh * 92 / 1080); bottom: calc(100vh * 40 / 1080); }
+  #fakebar, #fakekh { display: none; position: fixed; left: 0; right: 0; background: #070A15; color: #C6CCDD; font: 600 calc(100vh * 22 / 1080)/1 system-ui, sans-serif;
+    align-items: center; padding: 0 calc(100vh * 30 / 1080); box-sizing: border-box; border-color: rgba(242,193,78,.3); }
+  body.shell #fakebar { display: flex; top: 0; height: calc(100vh * 92 / 1080); border-bottom: 2px solid; font-size: calc(100vh * 30 / 1080); }
+  body.shell #fakekh { display: flex; bottom: 0; height: calc(100vh * 40 / 1080); border-top: 1px solid; gap: 2em; }
+  #panel { position: fixed; right: 10px; top: 10px; z-index: 10; width: 400px; background: rgba(0,0,0,.88); color: #eee;
+    font: 13px/1.45 Consolas, monospace; padding: 10px; border-radius: 10px; border: 1px solid #333; }
+  #panel button { font: inherit; margin: 2px; padding: 4px 8px; background: #222; color: #fff; border: 1px solid #555; border-radius: 6px; cursor: pointer; }
+  #panel input[type=range] { width: 100%; }
+  #panel pre { max-height: 160px; overflow: auto; margin: 6px 0 0; white-space: pre-wrap; color: #9fd; }
+  #remote, #phone { margin-top: 6px; padding: 6px; border: 1px dashed #F2C14E; border-radius: 8px; color: #F2C14E; white-space: pre-wrap; word-break: break-word; }
+  #phone { border-color: #7fb8ff; color: #7fb8ff; }
+  .clean #panel { display: none; }
+</style>
+</head>
+<body>
+<div id="fakebar">Новогодняя игра · Длина волны</div>
+<div id="stage"></div>
+<div id="fakekh"></div>
+<div id="panel">
+  <div><b>r3w</b> · phase <b id="ph"></b> · <a href="#" id="hide" style="color:#9cf">hide (H)</a></div>
+  <div id="btns"></div>
+  <div>fake captain dial: <input type="range" id="fake" min="0" max="100" value="50"></div>
+  <div id="ans"></div>
+  <div>scores: <span id="sc"></span></div>
+  <div id="remote"></div>
+  <div id="phone"></div>
+  <pre id="log"></pre>
+</div>
+<script type="module">
+// Visual check of round r3w without the shell, with fake phones.
+// URL: harness-r3w.html?view=tv|cap|remote&teams=3|4&live=1&clean=1&shell=1&team=t1&seed=N
+//   view=tv (default): the TV screen (shell=1: under a 92-unit bar and over the 40-unit key-hint strip, as in the shell)
+//   view=cap: the real captain screen (js/phone/captain.js) of team `team`, fed by this page's round state
+//   view=remote: the real host remote (js/phone/remote.js); presses go straight into the round
+// Automation: window.H = {dispatch, go(phase, k?), drag(v), lock(v), side(teamIndex, 0|1), advance(ms), rs, pub(), draw, mod}
+const P = new URLSearchParams(location.search);
+const VIEW = P.get('view') || 'tv';
+if (P.get('clean')) document.body.classList.add('clean');
+if (P.get('shell') && VIEW === 'tv') document.body.classList.add('shell');
+document.body.classList.add(VIEW === 'tv' ? 'tv' : 'phone');
+const css = document.createElement('link');
+css.rel = 'stylesheet';
+css.href = VIEW === 'tv' ? '../css/host.css' : '../css/phone.css';
+document.head.appendChild(css);
+
+const PRESETS = [{ name: 'Мандарины', color: '#FF8F00' }, { name: 'Ёлки', color: '#2E9E4F' }, { name: 'Снежинки', color: '#2F80ED' }, { name: 'Звёзды', color: '#9B51E0' }];
+const teams = PRESETS.slice(0, Math.min(4, Math.max(1, +P.get('teams') || 3))).map((t, i) => ({ id: 't' + (i + 1), ...t }));
+let live = !!P.get('live');
+
+const logEl = document.getElementById('log');
+const lines = [];
+function log(...a) { const s = a.map(x => typeof x === 'string' ? x : JSON.stringify(x)).join(' '); console.log('[harness]', s); lines.push(s); logEl.textContent = lines.slice(-12).join('\n'); }
+
+let skew = 0;                                    // H.advance(ms) moves the fake clock
+const now = () => Date.now() + skew;
+const mod = await import('../js/rounds/r3w-wave.js');
+let content = null;
+try { const r = await fetch('../content/wave.json', { cache: 'no-store' }); if (r.ok) content = await r.json(); } catch (e) { log('content failed', String(e)); }
+
+const seed = P.get('seed') != null ? +P.get('seed') : undefined;
+let rs = mod.init(content, seed);
+const scoreLog = [];
+let seq = 1, ctlSeq = 1;
+const stage = document.getElementById('stage');
+const srcScores = () => { const s = {}; for (const e of scoreLog) s[e.team] = (s[e.team] || 0) + e.pts; return { r3w: s }; };
+const ctx = () => ({ now: now(), teams, live, scores: srcScores().r3w, srcScores: srcScores() });
+const api = { dispatch, music: null, now };
+let phoneUi = null;
+
+function dispatch(action, control = true) {
+  const r = mod.reduce(rs, action, ctx());
+  for (const s of r.score) { scoreLog.push(s); log('score', s); }
+  if (r.rs !== rs) { rs = r.rs; seq++; }
+  if (control) ctlSeq = seq;
+  draw();
+  return r;
+}
+// PublicState as the shell publishes it (state.js publicView): phone + phones per team + hostRemote
+function pub() {
+  const c = ctx();
+  const phones = {};
+  for (const t of teams) phones[t.id] = mod.phoneFor(rs, c, t.id);
+  return {
+    seq, ctlSeq, boot: 1, room: 'HARN', screen: 'round', live, teams: teams.map(({ id, name, color }) => ({ id, name, color })),
+    scores: Object.fromEntries(teams.map(t => [t.id, srcScores().r3w[t.id] || 0])), roundId: 'r3w', roundTitle: mod.title,
+    phone: mod.publicPhone(rs, c), phones, answered: mod.answered(rs, c), hostRemote: mod.publicHost(rs, c),
+  };
+}
+function draw() {
+  if (VIEW === 'tv') mod.render(stage, rs, ctx(), api);
+  if (phoneUi) phoneUi.render();
+  document.getElementById('ph').textContent = rs.phase + (rs.k >= -1 && rs.phase !== 'intro' ? ` k${rs.k}` : '') + (mod.done(rs) ? ' (done)' : '');
+  const sum = srcScores().r3w;
+  document.getElementById('sc').textContent = teams.map(t => `${t.name} ${sum[t.id] || 0}`).join(' · ');
+  const h = mod.publicHost(rs, ctx());
+  document.getElementById('remote').textContent = 'пульт: ' + (h ? `${h.left || ''} ↔ ${h.right || ''} · цель ${h.target ?? 'скрыта'} · стрелка ${h.needle ?? '—'}` : '—');
+  document.getElementById('phone').textContent = 'телефон t2: ' + JSON.stringify(mod.phoneFor(rs, ctx(), 't2'));
+  const kh = document.getElementById('fakekh');
+  if (kh) kh.textContent = [...mod.keyHints(rs), 'S — счёт', 'Esc — в меню'].join('     ');
+}
+const active = () => mod.turnOf(rs).team;
+function drag(v) { return dispatch({ type: 'r3w/phone', team: active(), kind: 'number', payload: { qid: mod.qidOf(rs), value: v, live: true }, at: now() }, false); }
+function lock(v) { return dispatch({ type: 'r3w/phone', team: active(), kind: 'number', payload: { qid: mod.qidOf(rs), value: v }, at: now() }, false); }
+function side(ti, v) { return dispatch({ type: 'r3w/phone', team: teams[ti].id, kind: 'answer', payload: { qid: mod.sideQid(rs), value: v, choice: v }, at: now() }, false); }
+// Jump: press next (moving the clock past the guard) until the phase (and turn k) is reached.
+function go(phase, k) {
+  for (let n = 0; n < 300; n++) {
+    if (rs.phase === phase && (k == null || rs.k === k)) return true;
+    if (mod.done(rs)) return false;
+    skew += 1600;
+    dispatch({ type: 'r3w/next' });
+  }
+  return false;
+}
+
+const B = [['next', { type: 'r3w/next' }], ['←', { type: 'r3w/left' }], ['→', { type: 'r3w/right' }]];
+teams.forEach((t, i) => B.push([`${i + 1} side ${t.name.slice(0, 4)}`, { type: `r3w/side${i + 1}` }]));
+const btns = document.getElementById('btns');
+for (const [label, a] of B) { const b = document.createElement('button'); b.textContent = label; b.onclick = () => dispatch(a); btns.appendChild(b); }
+const lv = document.createElement('button'); lv.textContent = 'live on/off'; lv.onclick = () => { live = !live; log('live', live); seq++; draw(); }; btns.appendChild(lv);
+const lk = document.createElement('button'); lk.textContent = 'captain: Готово'; lk.onclick = () => lock(+document.getElementById('fake').value); btns.appendChild(lk);
+document.getElementById('fake').oninput = (e) => drag(+e.target.value);
+const ans = document.getElementById('ans');
+teams.forEach((t, i) => { for (const [v, l] of [[0, '◀'], [1, '▶']]) { const b = document.createElement('button'); b.textContent = `${t.name.slice(0, 4)}${l}`; b.onclick = () => side(i, v); ans.appendChild(b); } });
+document.getElementById('hide').onclick = e => { e.preventDefault(); document.body.classList.toggle('clean'); };
+
+if (VIEW === 'tv') {
+  addEventListener('keydown', e => {
+    if (e.key === ' ' || e.key === 'Enter') e.preventDefault();
+    if (e.repeat) return;
+    if (e.key === 'h' || e.key === 'H') { document.body.classList.toggle('clean'); return; }
+    const keys = mod.keys || {};
+    if (Object.prototype.hasOwnProperty.call(keys, e.key)) dispatch({ type: keys[e.key] });
+  });
+} else {
+  stage.remove();
+  const app = document.createElement('div');
+  app.className = 'app';
+  app.innerHTML = `<header class="bar"><div class="bar-l" id="barL"></div><div class="bar-r"><span class="dot dot-green"></span></div></header>
+<main class="main" id="main"></main><footer class="foot" id="foot"></footer>`;
+  document.body.prepend(app);
+  const els = { barL: document.getElementById('barL'), main: document.getElementById('main'), foot: document.getElementById('foot') };
+  const info = () => ({ connected: 3, total: 3, hasState: true, fresh: true, starting: false });
+  const getState = () => pub();
+  const sent = [];
+  // what a phone sends reaches the round like state.js forwards it (answers) or applies it (host presses)
+  const send = (msg) => {
+    sent.push(msg);
+    if (msg.kind === 'host' && msg.payload && msg.payload.action) setTimeout(() => dispatch(msg.payload.action), 60);
+    else if (['answer', 'bet', 'order', 'number'].includes(msg.kind)) setTimeout(() => dispatch({ type: 'r3w/phone', team: msg.team, kind: msg.kind, payload: msg.payload, at: now() }, false), 40);
+    return 'm' + sent.length;
+  };
+  if (VIEW === 'cap') {
+    const team = P.get('team') || 't1';
+    try { localStorage.setItem('ng26.team.HARN', team); } catch {}
+    const { createCaptain } = await import('../js/phone/captain.js');
+    phoneUi = createCaptain({ room: 'HARN', els, send, getState, info });
+  } else {
+    const { createRemote } = await import('../js/phone/remote.js');
+    phoneUi = createRemote({ room: 'HARN', hostKey: 'harnesskey', els, send, getState, info });
+  }
+  window.SENT = sent;
+}
+setInterval(() => { dispatch({ type: 'r3w/tick' }, false); if (phoneUi) phoneUi.render(); }, 250);
+
+window.H = { dispatch, go, drag, lock, side, get rs() { return rs; }, teams, scoreLog, pub, advance(ms) { skew += ms; dispatch({ type: 'r3w/tick' }, false); draw(); }, draw, mod, setLive(v) { live = !!v; seq++; draw(); } };
+draw();
+log('ready', content ? 'content ok' : 'no content', 'bad', rs.bad, 'view', VIEW);
+</script>
+</body>
+</html>

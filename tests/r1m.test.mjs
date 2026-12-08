@@ -1,0 +1,484 @@
+// tests/r1m.test.mjs — round 1 v2 «Угадай мелодию» (js/rounds/r1-music2.js) + the music.js additions it uses.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const store = new Map();
+globalThis.localStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
+globalThis.document = globalThis.document || { createElement: () => ({ style: {}, setAttribute() {} }), activeElement: null };
+
+const R = await import('../js/rounds/r1-music2.js');
+const { createMusic } = await import('../js/host/music.js');
+const S = await import('../js/core/state.js');
+
+// test fixture (not game content): deliberately out of block order
+const FIX = {
+  items: [
+    { id: 's1', mode: 'singalong', title: 'S', artist: 'SA', yt: 'YS', start: 30, dur: 50, lrclib: { track_name: 'S', artist_name: 'SA', duration: 120 } },
+    { id: 'a1', mode: 'auction', title: 'A', artist: 'AA', yt: 'YA', alts: ['YA2'], start: 5, dur: 5, after: 12 },
+    { id: 'c1', mode: 'chorus', title: 'C1', artist: 'X', yt: 'Y1', alts: ['Y1b', 'Y1c'], altStarts: { Y1b: 62 }, start: 60, dur: 10, after: 12 },
+    { id: 'l1', mode: 'line', title: 'L', artist: 'LA', yt: 'YL', alts: ['U1', 'M1', 'P1'], altStarts: { M1: 55 }, altTimingUnverified: ['U1'], start: 50, stopAt: 62, prevLine: 'prev', answerLine: 'ans', resume: 8 },
+    { id: 'c2', mode: 'chorus', title: 'C2', artist: 'X', yt: 'Y2', start: 40, dur: 10, after: 12 },
+  ],
+  seed: 0,
+};
+const TEAMS = [{ id: 't1', name: 'Мандарины', color: '#FF8F00' }, { id: 't2', name: 'Ёлки', color: '#2E9E4F' }, { id: 't3', name: 'Снежинки', color: '#2F80ED' }];
+const ctx = (now, extra = {}) => ({ now, teams: TEAMS, live: false, ...extra });
+
+function run(rs, list) {
+  const score = [];
+  for (const [a, now, extra] of list) {
+    const r = R.reduce(rs, a, ctx(now, extra));
+    rs = r.rs;
+    score.push(...r.score);
+  }
+  return { rs, score };
+}
+const buzz = (team, qid, at) => ({ type: 'r1/phone', team, kind: 'answer', payload: { qid, value: 1 }, at });
+const bid = (team, qid, v, at) => ({ type: 'r1/phone', team, kind: 'bet', payload: { qid, value: v, bet: v }, at });
+
+// to the first chorus song playing (intro → practice → card → play); the song starts at 5100
+function toChorus(content = FIX, extra) {
+  let rs = R.init(content);
+  ({ rs } = run(rs, [[{ type: 'r1/next' }, -6000, extra], [{ type: 'r1/next' }, -5000, extra], [{ type: 'r1/tick' }, 5100, extra]]));
+  assert.equal(rs.phase, 'play');
+  return rs;
+}
+// Space (or a tick on a card) every second until stop(rs)
+function drive(rs, t, stop, extra) {
+  for (let k = 0; k < 200 && !stop(rs); k++) {
+    const card = rs.phase === 'card' || rs.phase === 'joker';
+    t = card ? Math.max(t + 1000, rs.cardUntil) : t + 1000;
+    rs = R.reduce(rs, { type: card ? 'r1/tick' : 'r1/next' }, ctx(t, extra)).rs;
+  }
+  return { rs, t };
+}
+const atCard = (mode) => (x) => R.current(x) && R.current(x).mode === mode && x.phase === 'card';
+
+test('init: blocks in fixed order, joker on a chorus, line alts ordered by timing quality', () => {
+  const rs = R.init(FIX);
+  assert.deepEqual(rs.items.map((x) => x.id), ['c1', 'c2', 'l1', 'a1', 's1']);
+  assert.deepEqual(rs.blocks.map((b) => [b.mode, b.from, b.to]), [['chorus', 0, 1], ['line', 2, 2], ['auction', 3, 3], ['singalong', 4, 4]]);
+  assert.equal(rs.joker, 1);                                   // never the first song
+  assert.equal(R.init({ ...FIX, seed: 7 }).joker, 1);
+  const three = { seed: 1, items: [...FIX.items, { id: 'c3', mode: 'chorus', title: 'C3', yt: 'Y3', start: 1 }] };
+  assert.equal(R.init(three).joker, 2);
+  assert.equal(R.init({ ...three, seed: 2 }).joker, 1);
+  const noSeed = { items: FIX.items };
+  assert.equal(R.init(noSeed).joker, R.init(noSeed).joker);    // deterministic without a seed
+  assert.deepEqual(rs.items[2].alts, ['M1', 'P1', 'U1']);      // measured first, unverified last
+  assert.deepEqual(rs.items[0].alts, ['Y1b', 'Y1c']);          // chorus keeps content order
+  assert.equal(rs.phase, 'intro');
+  assert.equal(R.init({ items: [] }).phase, 'empty');
+});
+
+test('clipOf: alt start shifts start and the line stop point by the same delta', () => {
+  const rs = R.init(FIX);
+  const line = rs.items[2];
+  const c = R.clipOf(line, 0, line.start, line.stopAt - line.start);
+  assert.deepEqual(c, { yt: 'YL', alts: ['M1', 'P1', 'U1'], start: 50, dur: 12, starts: { M1: 55 } });
+  const rev = R.clipOf(line, 1, line.stopAt, 8);               // reveal from stopAt on the measured alt
+  assert.equal(rev.yt, 'M1');
+  assert.equal(rev.starts.M1, 67);                             // 55 + (62 - 50)
+});
+
+test('practice: buzz order shown, nothing counted, R = again', () => {
+  let rs = R.init(FIX);
+  let score;
+  ({ rs, score } = run(rs, [[{ type: 'r1/next' }, 1000], [buzz('t2', 'p.1', 1500), 1500], [buzz('t1', 'p.1', 1620), 1620], [buzz('t2', 'p.1', 1700), 1700]]));
+  assert.equal(rs.phase, 'practice');
+  assert.deepEqual(rs.prac.presses.map((p) => p.team), ['t2', 't1']);
+  assert.deepEqual(R.answered(rs, ctx(1700)), ['t2', 't1']);
+  assert.equal(R.phoneFor(rs, ctx(1700), 't2').mine, 1);
+  assert.equal(R.phoneFor(rs, ctx(1700), 't1').mine, 2);
+  assert.equal(R.phoneFor(rs, ctx(1700), 't3').open, true);
+  assert.deepEqual(score, []);
+  ({ rs } = run(rs, [[{ type: 'r1/replay' }, 2000]]));
+  assert.equal(rs.prac.win, 2);
+  assert.deepEqual(rs.prac.presses, []);
+  assert.equal(R.phoneFor(rs, ctx(2000), 't2').qid, 'p.2');
+  ({ rs, score } = run(rs, [[{ type: 'r1/next' }, 3000]]));
+  assert.equal(rs.phase, 'card');
+  assert.deepEqual(score, []);
+  assert.deepEqual(rs.pts, {});
+});
+
+test('cards: block card auto-advances after 3 s; joker card before the joker song', () => {
+  let rs = R.init({ ...FIX, seed: 1 });                         // joker = c2
+  ({ rs } = run(rs, [[{ type: 'r1/next' }, 0], [{ type: 'r1/next' }, 1000], [{ type: 'r1/tick' }, 3900]]));
+  assert.equal(rs.phase, 'card');
+  ({ rs } = run(rs, [[{ type: 'r1/tick' }, 4000]]));
+  assert.equal(rs.phase, 'play');
+  assert.equal(rs.i, 0);
+  assert.equal(rs.mcmd.op, 'play');
+  assert.equal(rs.mcmd.clip.yt, 'Y1');
+  ({ rs } = run(rs, [[{ type: 'r1/next' }, 6000], [{ type: 'r1/next' }, 7000]]));   // skip -> reveal -> next song
+  assert.equal(rs.phase, 'joker');
+  assert.equal(rs.i, 1);
+  ({ rs } = run(rs, [[{ type: 'r1/tick' }, 10000]]));
+  assert.equal(rs.phase, 'play');
+  assert.equal(R.isJoker(rs), true);
+});
+
+test('chorus: first press wins, presses within 300 ms are shown, music pauses', () => {
+  let rs = toChorus();                                         // play started at 5100
+  const qid = `c1.${rs.win}`;
+  ({ rs } = run(rs, [[buzz('t2', qid, 6100), 6100], [buzz('t1', qid, 6350), 6350], [buzz('t3', qid, 6500), 6500]]));
+  assert.equal(rs.phase, 'buzz');
+  assert.equal(rs.first, 't2');
+  assert.equal(rs.mcmd.op, 'pause');
+  assert.deepEqual(rs.presses.map((p) => p.team), ['t2', 't1', 't3']);  // all recorded (phones stop resending)
+  assert.deepEqual(R.ties(rs).map((p) => p.team), ['t1']);              // t3 came 400 ms later
+  assert.equal(R.phoneFor(rs, ctx(6500), 't2').first, true);
+  assert.equal(R.phoneFor(rs, ctx(6500), 't1').mine, 2);
+  assert.equal(R.phoneFor(rs, ctx(6500), 't1').open, false);
+  // host override: 1–4 picks another answering team (not a locked one)
+  ({ rs } = run(rs, [[{ type: 'r1/d1' }, 6600]]));
+  assert.equal(rs.first, 't1');
+});
+
+test('chorus price: 3 → 2 → 1 by heard time; the clock stops while a team answers', () => {
+  assert.deepEqual([0, 4999, 5000, 9999, 10000, 19000].map(R.priceAt), [3, 3, 2, 2, 1, 1]);
+  let rs = toChorus();                                          // runFrom 5100
+  ({ rs } = run(rs, [[buzz('t1', `c1.${rs.win}`, 11100), 11100]])); // 6 s heard
+  assert.equal(rs.buzzPrice, 2);
+  assert.equal(rs.playedMs, 6000);
+  ({ rs } = run(rs, [[{ type: 'r1/wrong' }, 21100]]));         // 10 s of answering do not count
+  assert.equal(rs.phase, 'play');
+  assert.equal(rs.mcmd.op, 'resume');
+  ({ rs } = run(rs, [[buzz('t2', `c1.${rs.win}`, 23100), 23100]])); // 8 s heard
+  assert.equal(rs.buzzPrice, 2);
+});
+
+test('chorus: wrong locks the team for this song, new button for the others; all wrong -> reveal', () => {
+  let rs = toChorus();
+  const q1 = `c1.${rs.win}`;
+  ({ rs } = run(rs, [[buzz('t1', q1, 6000), 6000], [{ type: 'r1/wrong' }, 8000]]));
+  assert.deepEqual(rs.locked, ['t1']);
+  const q2 = `c1.${rs.win}`;
+  assert.notEqual(q1, q2);
+  assert.equal(R.phoneFor(rs, ctx(8000), 't1').locked, true);
+  assert.equal(R.phoneFor(rs, ctx(8000), 't2').qid, q2);
+  let r = R.reduce(rs, buzz('t1', q2, 8500), ctx(8500));
+  assert.equal(r.rs, rs);                                      // locked team ignored
+  r = R.reduce(rs, { type: 'r1/d1' }, ctx(8500));
+  assert.equal(r.rs, rs);                                      // host digit for a locked team ignored too
+  r = R.reduce(rs, buzz('t2', q1, 8500), ctx(8500));
+  assert.equal(r.rs, rs);                                      // old window qid ignored
+  ({ rs } = run(rs, [[buzz('t2', q2, 9000), 9000], [{ type: 'r1/wrong' }, 10000], [buzz('t3', `c1.${rs.win + 1}`, 11000), 11000]]));
+  assert.equal(rs.first, 't3');
+  let score;
+  ({ rs, score } = run(rs, [[{ type: 'r1/wrong' }, 12000]]));
+  assert.equal(rs.phase, 'reveal');
+  assert.equal(rs.verdict, 'wrong');
+  assert.deepEqual(score, []);
+});
+
+test('chorus: right gives the price; joker doubles; reveal keeps the song playing `after` s', () => {
+  let rs = toChorus();                                          // c1: not the joker
+  assert.equal(R.isJoker(rs), false);
+  let score;
+  ({ rs, score } = run(rs, [[buzz('t3', `c1.${rs.win}`, 6000), 6000], [{ type: 'r1/right' }, 9000]]));
+  assert.deepEqual(score.map((e) => [e.team, e.pts]), [['t3', 3]]);
+  assert.equal(rs.phase, 'reveal');
+  assert.deepEqual(rs.mcmd, { op: 'more', sec: 12 });
+  assert.equal(rs.pts.t3, 3);
+  assert.equal(R.phoneFor(rs, ctx(9000), 't3').tone, 'good');
+  ({ rs } = run(rs, [[{ type: 'r1/next' }, 11000]]));
+  assert.equal(rs.phase, 'joker');                              // the joker card before c2
+  ({ rs, score } = run(rs, [[{ type: 'r1/tick' }, 14000], [buzz('t1', `c2.${rs.win + 1}`, 15000), 15000], [{ type: 'r1/right' }, 16000]]));
+  assert.equal(R.phoneFor(rs, ctx(16000), 't1').tone, 'good');
+  assert.deepEqual(score.map((e) => [e.team, e.pts]), [['t1', 6]]); // joker: 3 × 2
+});
+
+test('chorus: 20 s heard without a right answer -> reveal, no points; Space skips only after 1.5 s', () => {
+  let rs = toChorus();
+  let r = R.reduce(rs, { type: 'r1/next' }, ctx(5100 + 1400));
+  assert.equal(r.rs.phase, 'play');                            // 1.4 s after start: ignored
+  ({ rs } = run(rs, [[{ type: 'r1/tick' }, 5100 + 19900]]));
+  assert.equal(rs.phase, 'play');
+  let score;
+  ({ rs, score } = run(rs, [[{ type: 'r1/tick' }, 5100 + 20000]]));
+  assert.equal(rs.phase, 'reveal');
+  assert.equal(rs.verdict, 'none');
+  assert.deepEqual(score, []);
+});
+
+test('guard: a second next / right within 700 ms is a double press', () => {
+  let rs = R.init(FIX);
+  ({ rs } = run(rs, [[{ type: 'r1/next' }, 1000]]));
+  const r = R.reduce(rs, { type: 'r1/next' }, ctx(1600));
+  assert.equal(r.rs, rs);
+  assert.equal(R.reduce(rs, { type: 'r1/next' }, ctx(1700)).rs.phase, 'card');
+  // Enter does not skip a playing song (a buzz that did not arrive must not lose the song)
+  let c = toChorus();
+  assert.equal(R.reduce(c, { type: 'r1/right' }, ctx(9000)).rs, c);
+  ({ rs: c } = run(c, [[buzz('t1', `c1.${c.win}`, 9000), 9000], [{ type: 'r1/right' }, 9300], [{ type: 'r1/right' }, 9800]]));
+  assert.equal(c.phase, 'reveal');
+  const again = R.reduce(c, { type: 'r1/right' }, ctx(9900));   // 600 ms after the right: ignored (not the next song)
+  assert.equal(again.rs, c);
+});
+
+test('reload mid-song: state survives JSON and continues identically', () => {
+  let rs = toChorus();
+  ({ rs } = run(rs, [[buzz('t2', `c1.${rs.win}`, 7000), 7000], [buzz('t1', `c1.${rs.win}`, 7100), 7100]]));
+  const copy = JSON.parse(JSON.stringify(rs));
+  const steps = [[{ type: 'r1/wrong' }, 9000], [buzz('t1', `c1.${rs.win + 1}`, 10000), 10000], [{ type: 'r1/right' }, 12000]];
+  const a = run(rs, steps);
+  const b = run(copy, steps);
+  assert.deepEqual(b.rs, a.rs);
+  assert.deepEqual(b.score, a.score);
+  assert.equal(b.score[0].pts, 3);                             // 1.9 s heard before t2's buzz + 1 s after it -> price 3
+});
+
+test('line: plays to stopAt, then «Продолжите»; 1–4 toggle +1 for several teams; reveal resumes', () => {
+  let rs = R.init(FIX);
+  ({ rs } = drive(rs, 0, atCard('line')));
+  const T = rs.cardUntil - 11000;                               // times below are relative to the card end at "11000"
+  ({ rs } = run(rs, [[{ type: 'r1/tick' }, T + 11000]]));
+  assert.equal(rs.phase, 'play');
+  assert.deepEqual(rs.mcmd.clip, { yt: 'YL', alts: ['M1', 'P1', 'U1'], start: 50, dur: 12, starts: { M1: 55 } });
+  ({ rs } = run(rs, [[{ type: 'r1/stopped', tok: R.runTok(rs) }, T + 23500]]));
+  assert.equal(rs.phase, 'cont');
+  assert.equal(rs.natural, true);
+  let score;
+  ({ rs, score } = run(rs, [[{ type: 'r1/d1' }, T + 24000], [{ type: 'r1/d3' }, T + 24100], [{ type: 'r1/d1' }, T + 24200], [{ type: 'r1/d1' }, T + 24300]]));
+  assert.deepEqual(score.map((e) => [e.team, e.pts]), [['t1', 1], ['t3', 1], ['t1', -1], ['t1', 1]]);
+  assert.deepEqual(rs.awarded.sort(), ['t1', 't3']);
+  ({ rs } = run(rs, [[{ type: 'r1/next' }, T + 26000]]));
+  assert.equal(rs.phase, 'reveal');
+  assert.deepEqual(rs.mcmd, { op: 'more', sec: 8 });
+  ({ rs, score } = run(rs, [[{ type: 'r1/d2' }, T + 26500]]));      // awards still possible on the answer
+  assert.deepEqual(score.map((e) => [e.team, e.pts]), [['t2', 1]]);
+  assert.equal(rs.pts.t1 + rs.pts.t2 + rs.pts.t3, 3);
+  // fallback when the player never says "ended": tick after stopAt + slack; reveal then plays from stopAt
+  let l = R.init(FIX);
+  ({ rs: l } = drive(l, 0, atCard('line')));
+  ({ rs: l } = run(l, [[{ type: 'r1/tick' }, l.cardUntil]]));
+  const T2 = l.phaseAt;
+  ({ rs: l } = run(l, [[{ type: 'r1/next' }, T2 + 4000]]));        // Space while playing = stop now
+  assert.equal(l.phase, 'cont');
+  assert.equal(l.natural, false);
+  ({ rs: l } = run(l, [[{ type: 'r1/next' }, T2 + 5000]]));
+  assert.equal(l.mcmd.op, 'play');
+  assert.equal(l.mcmd.clip.start, 62);
+  assert.equal(l.mcmd.clip.starts.M1, 67);
+});
+
+// to the auction bid phase; it opens at 23000 (bids close at 33000)
+function toAuction(extra) {
+  let rs = R.init(FIX);
+  ({ rs } = drive(rs, -100000, atCard('auction'), extra));
+  ({ rs } = run(rs, [[{ type: 'r1/tick' }, 23000, extra]]));
+  return rs;
+}
+
+test('auction: sealed bids, lowest wins, tie -> earlier, pass excluded; points 3 / 2; steal +1', () => {
+  let rs = toAuction();
+  assert.equal(rs.phase, 'bid');
+  assert.equal(R.current(rs).id, 'a1');
+  const q = 'a1.bid';
+  ({ rs } = run(rs, [[bid('t1', q, 2, 23500), 23500], [bid('t3', q, 0, 23600), 23600]]));
+  assert.deepEqual(R.publicHost(rs, ctx(23600)).bidded, ['t1', 't3']);
+  assert.equal(R.publicHost(rs, ctx(23600)).bids, undefined);  // sealed: no values on the remote / phones
+  assert.equal(R.phoneFor(rs, ctx(23600), 't1').mine, 2);
+  ({ rs } = run(rs, [[bid('t2', q, 2, 23700), 23700]]));       // all three bid -> closes at once
+  assert.equal(rs.phase, 'bids');
+  assert.equal(rs.winner, 't1');                               // 2 s tie: t1 was earlier
+  assert.equal(rs.secs, 2);
+  ({ rs } = run(rs, [[{ type: 'r1/next' }, 25000]]));
+  assert.equal(rs.phase, 'auPlay');
+  assert.equal(rs.mcmd.clip.dur, 2);
+  ({ rs } = run(rs, [[{ type: 'r1/stopped', tok: R.runTok(rs) }, 27500]]));
+  assert.equal(rs.phase, 'auAnswer');
+  let score;
+  ({ rs, score } = run(rs, [[{ type: 'r1/right' }, 29000]]));
+  assert.deepEqual(score.map((e) => [e.team, e.pts]), [['t1', 3]]);
+  // wrong -> others shout for +1 (not the winner)
+  let w = toAuction();
+  ({ rs: w } = run(w, [[bid('t2', q, 5, 23500), 23500], [{ type: 'r1/tick' }, 33600]]));
+  assert.equal(w.phase, 'bids');
+  assert.equal(w.winner, 't2');
+  ({ rs: w } = run(w, [[{ type: 'r1/next' }, 34400], [{ type: 'r1/tick' }, 34400 + 5000 + 2500]]));
+  assert.equal(w.phase, 'auAnswer');                           // fallback without the player's "ended"
+  ({ rs: w, score } = run(w, [[{ type: 'r1/wrong' }, 42000], [{ type: 'r1/d2' }, 42500], [{ type: 'r1/d3' }, 42600]]));
+  assert.equal(w.phase, 'auSteal');
+  assert.deepEqual(score.map((e) => [e.team, e.pts]), [['t3', 1]]);
+  ({ rs: w } = run(w, [[{ type: 'r1/next' }, 44000]]));
+  assert.equal(w.phase, 'reveal');
+  // right with N ≥ 3 -> 2 points
+  let r3 = toAuction();
+  ({ rs: r3 } = run(r3, [[bid('t3', q, 3, 23500), 23500], [{ type: 'r1/next' }, 25100], [{ type: 'r1/next' }, 26000]]));
+  ({ rs: r3, score } = run(r3, [[{ type: 'r1/right' }, 27000]]));  // right while it plays
+  assert.deepEqual(score.map((e) => [e.team, e.pts]), [['t3', 2]]);
+  // nobody bids -> everybody hears 5 s, then anyone shouts
+  let none = toAuction();
+  ({ rs: none } = run(none, [[{ type: 'r1/tick' }, 33600]]));
+  assert.equal(none.winner, null);
+  assert.equal(none.secs, 5);
+  ({ rs: none } = run(none, [[{ type: 'r1/next' }, 34400]]));
+  ({ rs: none } = run(none, [[{ type: 'r1/stopped', tok: R.runTok(none) }, 39500]]));
+  assert.equal(none.phase, 'auSteal');
+});
+
+test('live mode: digits mark the first team (chorus) and the winning team + seconds (auction); phones ignored', () => {
+  const L = { live: true };
+  let rs = toChorus(FIX, L);
+  assert.equal(R.phoneFor(rs, ctx(5200, L), 't1').view, 'wait');
+  assert.equal(R.reduce(rs, buzz('t1', `c1.${rs.win}`, 6000), ctx(6000, L)).rs, rs);
+  ({ rs } = run(rs, [[{ type: 'r1/d2' }, 6000, L]]));
+  assert.equal(rs.phase, 'buzz');
+  assert.equal(rs.first, 't2');
+  let a = toAuction(L);
+  assert.equal(a.phase, 'bid');
+  ({ rs: a } = run(a, [[{ type: 'r1/d3' }, 24000, L], [{ type: 'r1/d1' }, 24200, L]]));
+  assert.deepEqual([a.liveTeam, a.liveN], ['t3', 1]);
+  ({ rs: a } = run(a, [[{ type: 'r1/d2' }, 24400, L]]));       // both set: a digit starts again with a team
+  assert.deepEqual([a.liveTeam, a.liveN], ['t2', null]);
+  ({ rs: a } = run(a, [[{ type: 'r1/d5' }, 24600, L], [{ type: 'r1/next' }, 25000, L]]));
+  assert.deepEqual([a.phase, a.winner, a.secs], ['bids', 't2', 5]);
+  assert.equal(R.reduce(a, { type: 'r1/tick' }, ctx(40000, L)).rs, a);  // no auto-close or timers on bids
+});
+
+test('singalong: no points, Space ends the round; summary state', () => {
+  let rs = toAuction();
+  ({ rs } = run(rs, [[{ type: 'r1/tick' }, 33600], [{ type: 'r1/next' }, 34400]]));
+  ({ rs } = run(rs, [[{ type: 'r1/stopped', tok: R.runTok(rs) }, 40000]]));
+  ({ rs } = run(rs, [[{ type: 'r1/next' }, 41000], [{ type: 'r1/next' }, 42000], [{ type: 'r1/tick' }, 45100]]));
+  assert.equal(rs.phase, 'sing');
+  assert.equal(rs.mcmd.op, 'play');
+  assert.deepEqual([rs.mcmd.clip.start, rs.mcmd.clip.dur], [30, 50]);
+  let score;
+  ({ rs, score } = run(rs, [[{ type: 'r1/d1' }, 46000], [{ type: 'r1/right' }, 47000]]));
+  assert.deepEqual(score, []);
+  assert.equal(rs.phase, 'end');
+  assert.equal(R.done(rs), true);
+  assert.equal(rs.mcmd.op, 'fade');
+});
+
+test('X: next recording restarts the part; failed play leaves no alts; R replays', () => {
+  let rs = toChorus();
+  ({ rs } = run(rs, [[{ type: 'r1/spare' }, 7000]]));
+  assert.equal(rs.alt, 1);
+  assert.deepEqual([rs.mcmd.clip.yt, rs.mcmd.clip.start, rs.mcmd.clip.starts.Y1b], ['Y1b', 60, 62]);
+  ({ rs } = run(rs, [[{ type: 'r1/failed', tok: R.runTok(rs) }, 8000]]));
+  assert.equal(R.altsLeft(rs), 0);
+  assert.equal(R.reduce(rs, { type: 'r1/spare' }, ctx(8100)).rs, rs);   // no spare songs in the fixture
+  const tok = R.runTok(rs);
+  ({ rs } = run(rs, [[{ type: 'r1/replay' }, 9000]]));
+  assert.notEqual(R.runTok(rs), tok);
+  assert.equal(rs.playedMs, 0);
+});
+
+test('publicHost never carries the answer before the reveal; keyHints per phase', () => {
+  let rs = toChorus();
+  const hasAnswer = (o) => /C1|"title"|artist/.test(JSON.stringify(o));
+  assert.equal(hasAnswer(R.publicHost(rs, ctx(6000))), false);
+  assert.equal(hasAnswer(R.phoneFor(rs, ctx(6000), 't1')), false);
+  ({ rs } = run(rs, [[buzz('t1', `c1.${rs.win}`, 6000), 6000]]));
+  assert.equal(hasAnswer(R.publicHost(rs, ctx(6000))), false);
+  assert.ok(R.keyHints(rs, ctx(6000)).includes('Enter — верно'));
+  ({ rs } = run(rs, [[{ type: 'r1/right' }, 7000]]));
+  assert.equal(R.publicHost(rs, ctx(7000)).title, 'C1');
+});
+
+test('lyrics: LRC parsing and current line', () => {
+  const L = R.parseLrc('[00:35.51] И уносят меня\n[00:39.20]\n[01:21.34][02:00.00] Декабрь\nno stamp');
+  assert.deepEqual(L.map((x) => [x.t, x.text]), [[35.51, 'И уносят меня'], [39.2, ''], [81.34, 'Декабрь'], [120, 'Декабрь']]);
+  assert.equal(R.lineAt(L, 10), -1);
+  assert.equal(R.lineAt(L, 36), 0);
+  assert.equal(R.lineAt(L, 90), 2);
+  assert.equal(R.LYRICS_KEY('s1'), 'ng26.lyrics.s1');
+  assert.match(R.lyricsUrl({ track_name: 'Три белых коня', artist_name: 'Лариса Долина', duration: 137 }), /^https:\/\/lrclib\.net\/api\/get\?track_name=.+&artist_name=.+&duration=137$/);
+});
+
+test('through the real host reducer: buzz and bid arrive as answer / bet kinds (no state.js change)', () => {
+  let st = S.initialState({ room: 'TEST01', hostKey: 'k', secret: 's' });
+  const c = (now) => ({ now, rounds: { r1: R }, content: { r1: FIX } });
+  st = S.reduce(st, { type: 'teams/set', teams: TEAMS.map((t) => ({ ...t, members: [] })) }, c(0));
+  st = S.reduce(st, { type: 'round/start', id: 'r1' }, c(0));
+  for (const [a, now] of [[{ type: 'r1/next' }, 1000], [{ type: 'r1/next' }, 2000], [{ type: 'r1/tick' }, 8000]]) st = S.reduce(st, a, c(now));
+  const rs = st.rounds.r1;
+  const pv = S.publicView(st, c(5200));
+  assert.equal(pv.phones.t2.view, 'buzz');
+  const qid = pv.phones.t2.qid;
+  st = S.reduce(st, { type: 'phone/in', msg: { mid: 'm1', from: 'd2', team: 't2', kind: 'answer', payload: { qid, value: 1 } } }, c(9000));
+  assert.equal(st.rounds.r1.first, 't2');
+  assert.deepEqual(S.publicView(st, c(9000)).answered, ['t2']);
+  st = S.reduce(st, { type: 'r1/right' }, c(10000));
+  assert.equal(S.scores(st).t2, 3);                             // price 3 (1 s heard)
+  assert.equal(rs.i, 0);
+});
+
+test('real content/music2.json: 4 blocks, joker on a chorus, the whole round runs to the end', () => {
+  const content = JSON.parse(readFileSync(new URL('../content/music2.json', import.meta.url), 'utf8'));
+  let rs = R.init(content);
+  assert.equal(rs.bad, 0);
+  assert.deepEqual(rs.blocks.map((b) => b.mode), ['chorus', 'line', 'auction', 'singalong']);
+  assert.equal(rs.items[rs.joker].mode, 'chorus');
+  let t = 0;
+  for (let k = 0; k < 200 && rs.phase !== 'end'; k++) {
+    t += 3000;
+    const a = rs.phase === 'buzz' ? { type: 'r1/right' } : rs.phase === 'auAnswer' ? { type: 'r1/wrong' } : { type: 'r1/next' };
+    rs = R.reduce(rs, a, ctx(t)).rs;
+    rs = R.reduce(rs, { type: 'r1/tick' }, ctx(t + 10)).rs;
+  }
+  assert.equal(rs.phase, 'end');
+});
+
+// ---------------------------------------------------------------- music.js additions (fake player, as tests/music.test.mjs)
+function fakeYT() {
+  const players = [];
+  class Player {
+    constructor(host, cfg) {
+      this.cfg = cfg; this.state = -1; this.t = 0; this.loads = []; this.vol = 100;
+      players.push(this);
+      this.iv = setInterval(() => this.advance(0.5), 10); this.iv.unref?.();
+      setTimeout(() => cfg.events.onReady({ target: this }), 5);
+    }
+    loadVideoById(o) { this.loads.push(o); this.id = o.videoId; this.t = o.startSeconds; this.end = o.endSeconds; this.state = 3; setTimeout(() => { if (this.state === 3) this.state = 1; }, 5); }
+    advance(sec) { if (this.state !== 1) return; this.t += sec; if (this.end != null && this.t >= this.end) { this.t = this.end; this.state = 0; this.cfg.events.onStateChange({ data: 0 }); } }
+    getPlayerState() { return this.state; } getCurrentTime() { return this.t; } getDuration() { return 300; } getVideoData() { return { title: 'T' }; }
+    pauseVideo() { if (this.state === 1 || this.state === 3) this.state = 2; } playVideo() { this.state = 1; } stopVideo() { this.state = 5; }
+    seekTo(t) { this.t = t; this.end = null; } mute() {} unMute() {} setVolume(v) { this.vol = v; } getVolume() { return this.vol; } getIframe() { return null; }
+  }
+  return { YT: { Player }, players };
+}
+const el = () => ({ style: {}, setAttribute() {}, appendChild() {} });
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const until = async (fn, ms = 3000) => { const t0 = Date.now(); while (!fn()) { if (Date.now() - t0 > ms) throw new Error('timeout'); await wait(10); } };
+
+test('music.js: clip.starts gives a recording its own start and end; clipTime counts from it', async () => {
+  const f = fakeYT();
+  const m = createMusic(el(), { YT: f.YT, pollMs: 10 });
+  await m.ready;
+  m.play({ yt: 'A', alts: [], start: 50, dur: 12, starts: { A: 55 } }, {});
+  await until(() => f.players[0].loads.length === 1);
+  assert.deepEqual(f.players[0].loads[0], { videoId: 'A', startSeconds: 55, endSeconds: 67 });
+  await until(() => m.status().state === 'playing');
+  assert.ok(m.clipTime() >= 0 && m.clipTime() < 12);
+  await until(() => m.status().state === 'ended', 3000);
+  assert.ok(Math.abs(f.players[0].t - 67) < 0.6);
+  m.stop();
+});
+
+test('music.js: continueFor plays on from the paused point for the given time', async () => {
+  const f = fakeYT();
+  const m = createMusic(el(), { YT: f.YT, pollMs: 10 });
+  await m.ready;
+  m.play({ yt: 'B', start: 10, dur: 21 }, {});
+  await until(() => m.status().state === 'playing');
+  await until(() => f.players[0].t >= 14);
+  m.pause();
+  const t = f.players[0].t;
+  assert.equal(m.status().state, 'paused');
+  m.continueFor(3000);
+  await until(() => m.status().state === 'playing');
+  await until(() => m.status().state === 'ended', 3000);
+  assert.ok(Math.abs(f.players[0].t - (t + 3)) < 0.8, `stopped at ${f.players[0].t}, paused at ${t}`);
+  m.continueFor(2000);                                          // after the end: on again from there
+  await until(() => m.status().state === 'playing');
+  await until(() => m.status().state === 'ended', 3000);
+  assert.ok(f.players[0].t > t + 4);
+  m.stop();
+});

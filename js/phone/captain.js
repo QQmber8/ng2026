@@ -160,23 +160,25 @@ export function createCaptain({ room, els, send, getState, info }) {
   const retryNote = (st) =>
     st === 'retry' ? '<p class="note">Ответ не дошёл до экрана — нажмите ещё раз</p>' : '';
 
-  function optHtml(k, tag = 'button') {
+  // label (optional, r3w 08.12): a word instead of the letter, e.g. «Левее» / «Правее»
+  function optHtml(k, tag = 'button', label = null) {
     const o = OPTS[k];
-    const attrs = tag === 'button' ? ` data-act="choice" data-v="${k}" aria-label="Ответ ${o.l}"` : '';
-    return `<${tag} class="opt opt-${o.l}"${attrs} style="--c:${o.color}"><span class="opt-s" aria-hidden="true">${o.shape}</span><span class="opt-l">${o.l}</span></${tag}>`;
+    const attrs = tag === 'button' ? ` data-act="choice" data-v="${k}" aria-label="Ответ ${label ? esc(label) : o.l}"` : '';
+    return `<${tag} class="opt opt-${o.l}"${attrs} style="--c:${o.color}"><span class="opt-s" aria-hidden="true">${o.shape}</span><span class="opt-l">${label ? esc(label) : o.l}</span></${tag}>`;
   }
 
   function choiceHtml(v, st, pick) {
     const n = Math.min(4, Math.max(1, Number(v.n) || 4));
+    const lab = (k) => (Array.isArray(v.labels) && typeof v.labels[k] === 'string' && v.labels[k] ? v.labels[k] : null); // optional (r3w)
     if (st === 'open' || st === 'retry') {
       const opts = [];
-      for (let k = 0; k < n; k++) opts.push(optHtml(k));
-      return `${head('Выберите ответ')}${retryNote(st)}<div class="choice n${n}">${opts.join('')}</div>`;
+      for (let k = 0; k < n; k++) opts.push(optHtml(k, 'button', lab(k)));
+      return `${head(typeof v.hint === 'string' && v.hint ? v.hint : 'Выберите ответ')}${retryNote(st)}<div class="choice n${n}">${opts.join('')}</div>`;
     }
     if (st === 'closed') return closedHtml();
     const value = pick ? pick.value : v.mine;
     if (!Number.isInteger(value) || !OPTS[value]) return head('Ответ команды') + teamAnsweredHtml('Ваша команда уже ответила');
-    return `${head('Ваш ответ')}<div class="sent">${optHtml(value, 'div')}${sentLine(st)}<p class="mute">Ваш ответ: ${OPTS[value].l}. Изменить нельзя.</p></div>`;
+    return `${head('Ваш ответ')}<div class="sent">${optHtml(value, 'div', lab(value))}${sentLine(st)}<p class="mute">Ваш ответ: ${lab(value) ? esc(lab(value)).toLowerCase() : OPTS[value].l}. Изменить нельзя.</p></div>`;
   }
 
   function betHtml(v, st, pick) {

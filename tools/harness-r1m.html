@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>harness r1 music-v2</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #070B17; font-family: "Segoe UI", system-ui, sans-serif; }
+  body.tv #stage { position: fixed; inset: 0; }
+  body.tv.shell #stage { top: calc(100vw / 1920 * 92); bottom: calc(100vw / 1920 * 40); } /* ?shell=1: the shell's top bar + key-hint strip */
+  #panel { position: fixed; right: 8px; bottom: 8px; z-index: 50; width: 600px; max-height: 60vh; overflow: auto;
+    background: rgba(255,255,255,.95); color: #111; font: 12px/1.35 system-ui, sans-serif; padding: 8px; border-radius: 8px; }
+  #panel button { font: 12px system-ui; margin: 1px; padding: 2px 6px; }
+  #panel .r { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin: 3px 0; }
+  #panel .tn { width: 80px; font-weight: 700; }
+  #panel pre { margin: 4px 0; white-space: pre-wrap; font-size: 11px; max-height: 200px; overflow: auto; background: #f3f3f3; padding: 4px; }
+  body.clean #panel { display: none; }
+  #music { position: fixed; left: 0; bottom: 0; width: 320px; height: 180px; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="panel"></div>
+<div id="music"></div>
+<script type="module">
+// Visual / manual check of round 1 v2 without the shell and without phones on the network.
+// URL: tools/harness-r1m.html?view=tv|phone|remote&team=t2&teams=3|4&live=1&clean=1&shell=1&music=fake|fail|yt&fixture=1
+//   view=tv     — the TV round screen (1920×1080) with a control panel (fake phones: buzz / bid per team)
+//   view=phone  — the captain page of `team` (390×844); its taps go into this page's round
+//   view=remote — the host remote (390×844); its presses go into this page's round
+//   music=fake  — simulated player (status/clipTime/continueFor); fail = every recording fails; yt = real YouTube (open via localhost!)
+// window.H: dispatch(a), buzz(k, dtMs), bid(k, n), advance(ms), to('chorus:buzz'), prac(), rs, view(team), music
+import * as R from '../js/rounds/r1-music2.js';
+
+const P = new URLSearchParams(location.search);
+const VIEW = ['phone', 'remote'].includes(P.get('view')) ? P.get('view') : 'tv';
+document.body.classList.add(VIEW);
+if (P.get('clean') === '1') document.body.classList.add('clean');
+if (P.get('shell') === '1') document.body.classList.add('shell');
+const PRESETS = [
+  { id: 't1', name: 'Мандарины', color: '#FF8F00' }, { id: 't2', name: 'Ёлки', color: '#2E9E4F' },
+  { id: 't3', name: 'Снежинки', color: '#2F80ED' }, { id: 't4', name: 'Звёзды', color: '#9B51E0' },
+];
+const teams = PRESETS.slice(0, P.get('teams') === '3' ? 3 : 4);
+const ROOM = 'HARN01';
+
+// 4-item test fixture (not game content), used with ?fixture=1 or when content/music2.json is missing
+const FIXTURE = { seed: 0, items: [
+  { id: 'c1', mode: 'chorus', title: 'Тестовая песня', artist: 'Исполнитель', year: 1999, yt: 'dQw4w9WgXcQ', alts: ['ALT1'], start: 43, dur: 10, after: 12 },
+  { id: 'l1', mode: 'line', title: 'Строчка', artist: 'Исполнитель', year: 1982, yt: 'dQw4w9WgXcQ', alts: [], start: 30, stopAt: 42, prevLine: 'Первая строчка песни', answerLine: 'Вторая строчка песни', resume: 8 },
+  { id: 'a1', mode: 'auction', title: 'Аукцион', artist: 'Исполнитель', year: 1984, yt: 'dQw4w9WgXcQ', alts: [], start: 18, dur: 5, after: 12 },
+  { id: 's1', mode: 'singalong', title: 'Поём', artist: 'Исполнитель', year: 1982, yt: 'dQw4w9WgXcQ', alts: [], start: 34, dur: 55 },
+] };
+let content = FIXTURE;
+let src = 'fixture';
+if (P.get('fixture') !== '1') {
+  try { const r = await fetch('../content/music2.json', { cache: 'no-store' }); if (r.ok) { content = await r.json(); src = 'content'; } } catch { /* fixture */ }
+}
+
+let skew = 0;
+const now = () => Date.now() + skew;
+let live = P.get('live') === '1';
+let rs = R.init(content);
+let seq = 1;
+const scoreLog = [];
+const scores = () => { const s = {}; teams.forEach((t) => { s[t.id] = 0; }); scoreLog.forEach((e) => { s[e.team] += e.pts; }); return s; };
+const ctx = () => ({ now: now(), teams, live, scores: scores() });
+
+// ---------------------------------------------------------------- music
+function fakeMusic(failAll) {
+  let cur = null; let paused = false; const log = [];
+  const t = () => { if (!cur) return 0; if (!cur.t0 || paused || cur.over) return cur.pos; return Math.min(cur.until, cur.pos + (Date.now() - cur.t0) / 1000); };
+  const freeze = () => { if (cur) { cur.pos = t(); cur.t0 = Date.now(); } };
+  const m = {
+    log, ready: Promise.resolve(true), lastError: null,
+    play(clip) { log.push(['play', clip.yt, clip.start, clip.dur]); paused = false; const st = clip.starts && clip.starts[clip.yt] != null ? clip.starts[clip.yt] : clip.start;
+      cur = { clip, start: st, pos: st, until: st + clip.dur, t0: 0, req: Date.now(), fail: failAll };
+      setTimeout(() => { if (cur && cur.clip === clip && !cur.fail) cur.t0 = Date.now(); }, 400); return Promise.resolve(); },
+    pause() { log.push(['pause']); freeze(); paused = true; },
+    resume() { log.push(['resume']); if (cur) { cur.t0 = Date.now(); paused = false; } },
+    continueFor(ms) { log.push(['more', ms]); if (!cur) return; freeze(); cur.until = cur.pos + ms / 1000; cur.over = false; paused = false; cur.t0 = Date.now(); },
+    replay() { if (cur) m.play(cur.clip); }, extend(ms) { m.continueFor(ms); },
+    fadeOut() { log.push(['fade']); cur = null; return Promise.resolve(); }, stop() { log.push(['stop']); cur = null; },
+    togglePause() { if (paused) m.resume(); else m.pause(); },
+    currentTime: () => t(), clipTime: () => (cur ? t() - cur.start : 0), isPlaying: () => !!cur && !!cur.t0 && !paused && t() < cur.until,
+    status() {
+      if (!cur) return { state: 'idle', since: 0 };
+      if (cur.fail && Date.now() - cur.req > 500) return { state: 'failed', since: 0, error: 150 };
+      if (paused) return { state: 'paused', since: 0 };
+      if (!cur.t0) return { state: 'loading', since: cur.req };
+      if (t() >= cur.until) return { state: 'ended', since: 0 };
+      return { state: 'playing', since: 0 };
+    },
+  };
+  return m;
+}
+let music;
+if (P.get('music') === 'yt') { const M = await import('../js/host/music.js'); music = M.createMusic(document.getElementById('music')); }
+else music = fakeMusic(P.get('music') === 'fail');
+
+// ---------------------------------------------------------------- round plumbing
+function dispatch(action) {
+  const r = R.reduce(rs, action, ctx());
+  if (r.rs !== rs || r.score.length) {
+    rs = r.rs; seq++;
+    r.score.forEach((e) => scoreLog.push({ ...e, src: 'r1' }));
+    draw();
+    return true;
+  }
+  return false;
+}
+const api = { dispatch, music, now };
+function phone(team, kind, payload) { dispatch({ type: 'r1/phone', team, kind, payload, at: now() }); }
+function viewOf(team) { return R.phoneFor(rs, ctx(), team); }
+function buzz(k) { const t = teams[k]; const v = viewOf(t.id); if (v.view === 'buzz') phone(t.id, 'answer', { qid: v.qid, value: 1 }); }
+function bid(k, n) { const t = teams[k]; const v = viewOf(t.id); if (v.view === 'bid') phone(t.id, 'bet', { qid: v.qid, value: n, bet: n }); }
+function publicState() {
+  const c = ctx();
+  const phones = {}; teams.forEach((t) => { phones[t.id] = R.phoneFor(rs, c, t.id); });
+  return { seq, ctlSeq: seq, boot: 1, room: ROOM, screen: 'round', live, teams, scores: scores(), roundId: 'r1', roundTitle: R.title,
+    phone: R.publicPhone(rs, c), phones, answered: R.answered(rs, c), hostRemote: R.publicHost(rs, c) };
+}
+
+// ---------------------------------------------------------------- views
+const app = document.getElementById('app');
+let ui = null;
+if (VIEW === 'tv') {
+  app.innerHTML = '<div id="stage"></div>';
+} else {
+  const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '../css/phone.css'; document.head.appendChild(l);
+  app.className = 'app';
+  app.innerHTML = `<header class="bar"><div class="bar-l" id="barL"></div><div class="bar-r"><span class="dot dot-green"></span><span class="dot-t">3/3</span></div></header>
+    <div class="banner" id="banner" hidden></div><main class="main" id="main"></main><footer class="foot" id="foot"></footer>`;
+  const els = { barL: document.getElementById('barL'), main: document.getElementById('main'), foot: document.getElementById('foot'), banner: document.getElementById('banner') };
+  const info = () => ({ connected: 3, total: 3, starting: false });
+  if (VIEW === 'phone') {
+    const team = P.get('team') || 't2';
+    for (const k of Object.keys(localStorage)) if (k.includes(ROOM)) localStorage.removeItem(k);
+    localStorage.setItem(`ng26.team.${ROOM}`, team);
+    const { createCaptain } = await import('../js/phone/captain.js');
+    const send = (msg) => { if (['answer', 'bet'].includes(msg.kind)) setTimeout(() => phone(msg.team, msg.kind, msg.payload), 120); return 'm'; };
+    ui = createCaptain({ room: ROOM, els, send, getState: publicState, info });
+  } else {
+    const { createRemote } = await import('../js/phone/remote.js');
+    const send = (msg) => { if (msg.kind === 'host' && msg.payload) setTimeout(() => dispatch(msg.payload.action), 120); return 'm'; };
+    ui = createRemote({ room: ROOM, hostKey: 'harnesskey', els, send, getState: publicState, info });
+  }
+}
+
+function draw() {
+  if (VIEW === 'tv') { try { R.render(document.getElementById('stage'), rs, ctx(), api); } catch (e) { console.error(e); } }
+  else if (ui) ui.render();
+  const st = panel.querySelector('#st');
+  if (st) {
+    const c = ctx();
+    st.textContent = `${src} · live=${live} · phase=${rs.phase} i=${rs.i} win=${rs.win}\nscores ${JSON.stringify(scores())} · round ${JSON.stringify(rs.pts)}\nanswered ${JSON.stringify(R.answered(rs, c))}\n`
+      + teams.map((t) => `${t.id}: ${JSON.stringify(R.phoneFor(rs, c, t.id))}`).join('\n')
+      + `\nhost ${JSON.stringify(R.publicHost(rs, c))}\nkeys ${JSON.stringify(R.keyHints(rs, c))}\nmusic ${JSON.stringify(music.log ? music.log.slice(-4) : music.status && music.status())}`;
+  }
+}
+
+// drive the round from the start to `mode:phase` (e.g. 'chorus:buzz', 'line:cont', 'auction:bids', 'intro', 'practice', 'end')
+function to(target) {
+  rs = R.init(content); scoreLog.length = 0; skew = 0;
+  const [mode, want] = target.includes(':') ? target.split(':') : [null, target];
+  const step = (a) => { skew += 1600; dispatch(a); };
+  for (let k = 0; k < 400; k++) {
+    const it = R.current(rs);
+    if ((!mode && rs.phase === want) || (it && it.mode === mode && rs.phase === want)) break;
+    if (rs.phase === 'end') break;
+    if (rs.phase === 'card' || rs.phase === 'joker') {
+      if (want === rs.phase && it && it.mode === mode) break;
+      skew += Math.max(0, rs.cardUntil - now()); step({ type: 'r1/tick' }); continue;
+    }
+    const mine = it && it.mode === mode;
+    if (mine && rs.phase === 'play' && it.mode === 'chorus') {
+      if (want === 'reveal') { buzz(1); step({ type: 'r1/right' }); continue; }
+      skew += 6200; buzz(1); skew += 140; buzz(0); skew += 500; buzz(2); continue;
+    }
+    if (mine && rs.phase === 'play' && it.mode === 'line') { step({ type: 'r1/stopped', tok: R.runTok(rs) }); continue; }
+    if (mine && rs.phase === 'cont') { step({ type: 'r1/d2' }); step({ type: 'r1/d3' }); step({ type: 'r1/next' }); continue; }
+    if (mine && rs.phase === 'bid') { if (live) { step({ type: 'r1/d2' }); step({ type: 'r1/d2' }); step({ type: 'r1/next' }); } else { bid(1, 2); bid(0, 3); bid(2, 0); if (teams[3]) bid(3, 5); } continue; }
+    if (mine && rs.phase === 'auPlay') { step({ type: 'r1/stopped', tok: R.runTok(rs) }); continue; }
+    if (mine && rs.phase === 'auAnswer') { step(want === 'reveal' ? { type: 'r1/right' } : { type: 'r1/wrong' }); continue; }
+    if (mine && rs.phase === 'auSteal') { step({ type: 'r1/d3' }); step({ type: 'r1/next' }); continue; }
+    if (rs.phase === 'practice' && want === 'practice') break;
+    if (rs.phase === 'auAnswer') { step({ type: 'r1/wrong' }); continue; }   // Space does nothing there
+    step({ type: 'r1/next' });
+  }
+  draw();
+  return rs.phase;
+}
+function prac() { buzz(1); skew += 180; buzz(0); skew += 420; buzz(2); }
+
+// ---------------------------------------------------------------- panel
+const panel = document.getElementById('panel');
+const b = (label, fn) => { const x = document.createElement('button'); x.textContent = label; x.onclick = fn; return x; };
+panel.innerHTML = '<div class="r" id="ctl"></div><div class="r" id="go"></div><div id="ph"></div><pre id="st"></pre>';
+panel.querySelector('#ctl').append(
+  b('next', () => dispatch({ type: 'r1/next' })), b('верно', () => dispatch({ type: 'r1/right' })), b('неверно', () => dispatch({ type: 'r1/wrong' })),
+  b('R', () => dispatch({ type: 'r1/replay' })), b('X', () => dispatch({ type: 'r1/spare' })), b('+5s', () => { skew += 5000; dispatch({ type: 'r1/tick' }); }),
+  b('live', () => { live = !live; draw(); }), b('reset', () => { to('intro'); }));
+['practice', 'chorus:card', 'chorus:joker', 'chorus:play', 'chorus:buzz', 'chorus:reveal', 'line:play', 'line:cont', 'line:reveal', 'auction:bid', 'auction:bids', 'auction:auPlay', 'auction:auAnswer', 'auction:auSteal', 'singalong:sing', 'end']
+  .forEach((x) => panel.querySelector('#go').append(b(x, () => to(x))));
+teams.forEach((t, k) => {
+  const row = document.createElement('div'); row.className = 'r';
+  const n = document.createElement('span'); n.className = 'tn'; n.textContent = t.name; n.style.color = t.color;
+  row.append(n, b('ЗНАЕМ', () => buzz(k)), ...[1, 2, 3, 5, 0].map((v) => b(v ? `${v} с` : 'пас', () => bid(k, v))), b(`${k + 1}`, () => dispatch({ type: `r1/d${k + 1}` })));
+  panel.querySelector('#ph').append(row);
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'h' || e.key === 'H') { document.body.classList.toggle('clean'); return; }
+  if (e.key === 'l' || e.key === 'L') { live = !live; draw(); return; }
+  const a = R.keys[e.key];
+  if (a) { e.preventDefault(); dispatch({ type: a }); }
+});
+setInterval(() => { dispatch({ type: 'r1/tick' }); if (ui) ui.render(); }, 250);
+
+window.H = { dispatch, buzz, bid, prac, to, draw, advance(ms) { skew += ms; dispatch({ type: 'r1/tick' }); }, get rs() { return rs; }, view: viewOf, music, scores, setLive(v) { live = !!v; draw(); } };
+draw();
+</script>
+</body>
+</html>
