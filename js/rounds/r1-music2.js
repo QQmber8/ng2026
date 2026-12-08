@@ -789,7 +789,9 @@ const nameSize = (t) => { const n = nlen(t); return n <= 9 ? 200 : n <= 12 ? 160
 const firstSize = (t) => { const n = nlen(t); return n <= 8 ? 120 : n <= 12 ? 100 : n <= 15 ? 84 : 72; };    // practice «X — первые!» beside the phone
 const maxLen = (teams) => teams.reduce((m, t) => Math.max(m, nlen(t.name)), 0);
 const chipSize = (teams) => { const L = maxLen(teams); const n = teams.length; return L <= 10 || n <= 2 ? 42 : n >= 4 ? (L <= 13 ? 36 : 30) : (L <= 14 ? 40 : 36); };
-const bidNameSize = (teams) => { const L = maxLen(teams); return teams.length < 4 || L <= 10 ? 44 : L <= 14 ? 38 : 32; };
+const maxWord = (teams) => teams.reduce((m, t) => Math.max(m, ...String(t.name || '').split(/\s+/).map((w) => [...w].length)), 0);
+// bid cards: sized by the longest single word so it never breaks mid-word in the screen font (NG Montserrat is wider than the harness font)
+const bidNameSize = (teams) => { const L = maxLen(teams); const W = maxWord(teams); if (teams.length < 4) return W <= 15 ? 44 : W <= 17 ? 38 : 34; return L <= 10 ? 44 : W <= 12 ? 38 : W <= 15 ? 32 : 28; };
 const lineSize = (t) => { const n = String(t).length; return n <= 30 ? 96 : n <= 50 ? 80 : 64; };
 const secW = (n) => plural(n, 'секунду', 'секунды', 'секунд');
 const fmtGap = (ms) => `+${(Math.max(0, ms) / 1000).toFixed(2).replace('.', ',')} с`;

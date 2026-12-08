@@ -132,7 +132,7 @@ function dispatch(action) {
   let next;
   try { next = reduce(state, action, ctx()); } catch (e) { reportError('ход игры', e); return false; }
   if (next === state) return false;
-  if (isRoundCmd(action, state) || roundMoved(state, next)) pausedByHost = false; // the round drives the player again (P must not resume over it)
+  if (roundMoved(state, next)) pausedByHost = false; // the round drives the player again: a phase / step change or a new music command (P must not resume over it); other round actions (e.g. a point) keep the host's pause
   // remember where the scoreboard / music check was opened from (keyboard or host remote alike)
   const overlay = (x) => x === 'scores' || x === 'music-check';
   if (next.screen !== state.screen && overlay(next.screen) && !overlay(state.screen)) prevScreen = state.screen;

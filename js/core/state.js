@@ -92,7 +92,7 @@ function roundIdOf(type) {
 
 // Actions the host screen sends by itself (timer ticks, player reports «failed» / «stopped») and
 // phone input: never control actions, never accepted from the host remote.
-const AUTO_SUFFIXES = ['/tick', '/phone', '/failed', '/stopped'];
+const AUTO_SUFFIXES = ['/tick', '/clock', '/phone', '/failed', '/stopped']; // '/clock': alias of the r1 / r2 playback tick
 const isAuto = (type) => AUTO_SUFFIXES.some((x) => type.endsWith(x));
 
 // Actions that move the game on (keyboard, host remote, menus). Phone answers,
