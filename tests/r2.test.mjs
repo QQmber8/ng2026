@@ -26,7 +26,7 @@ function game(content = CONTENT, { live = false, teams = TEAMS } = {}) {
     return r;
   };
   g.next = () => { g.now += 1000; return g.do({ type: 'r2/next' }); };
-  g.ans = (team, choice, qid = g.rs.qs[g.rs.i].id, at = g.now) => g.do({ type: 'r2/phone', team, kind: 'answer', payload: { qid, choice }, at });
+  g.ans = (team, choice, qid = R.cur(g.rs).id, at = g.now) => g.do({ type: 'r2/phone', team, kind: 'answer', payload: { qid, choice }, at });
   g.pts = (team) => g.log.filter((e) => e.team === team).reduce((s, e) => s + e.pts, 0);
   return g;
 }
@@ -294,4 +294,151 @@ test('audio: r2/failed (from render) makes X skip dead recordings and give the s
   g.now += 1000; g.do({ type: 'r2/spare' });
   assert.equal(g.rs.qs[g.rs.i].id, 'sp');
   assert.equal(g.rs.failed, null);
+});
+
+// ---- r2r5-v2 08.12: topics instead of audience labels, 12 + spares, practice question, bed key
+const PRACTICE = { q: 'Какого цвета снег?', options: ['Белый', 'Зелёный', 'Синий', 'Оранжевый'], correct: 0, timeSec: 15 };
+const WITH_P = { ...CONTENT, practice: PRACTICE };
+const LABELS = /для старших|для взрослых|для молодёжи|для детей|для всех/i;
+
+// Minimal DOM stand-in: render() writes HTML strings; we collect them.
+function fakeEl() {
+  const html = [];
+  const win = { setInterval: () => 0, clearInterval() {}, setTimeout: () => 0 };
+  const doc = { defaultView: win, getElementById: () => ({}), createElement: () => ({}), head: { appendChild() {} } };
+  const el = {
+    ownerDocument: doc, html, childElementCount: 0, firstElementChild: null,
+    set innerHTML(h) {
+      html.push(h);
+      const attrs = {};
+      el.childElementCount = 1;
+      el.firstElementChild = {
+        ownerDocument: doc, isConnected: true, getClientRects: () => [1],
+        setAttribute: (k, v) => { attrs[k] = v; }, getAttribute: (k) => attrs[k] ?? null,
+        querySelector: () => null, querySelectorAll: () => [], appendChild() {},
+      };
+    },
+  };
+  return el;
+}
+
+test('practice: intro -> 15 s practice -> answer screen -> q1; practice answers never score', () => {
+  const g = game(WITH_P);
+  assert.equal(R.phoneFor(g.rs, g.ctx(), 't1').view, 'wait');
+  g.next();
+  assert.equal(g.rs.phase, 'question');
+  assert.equal(g.rs.p, true);
+  assert.equal(g.rs.i, -1);
+  assert.equal(g.rs.deadline - g.now, 15000);
+  const v = R.phoneFor(g.rs, g.ctx(), 't1');
+  assert.equal(v.view, 'choice');
+  assert.equal(v.qid, 'p0');
+  assert.equal(R.publicHost(g.rs).practice, true);
+  assert.equal(R.publicHost(g.rs).topic, 'Тренировка');
+  assert.equal(R.publicHost(g.rs).answer, null);
+  g.ans('t1', 0);
+  g.ans('t2', 3);
+  assert.deepEqual(R.answered(g.rs).sort(), ['t1', 't2']);
+  const r = g.ans('t3', 0);                                   // all answered -> closes
+  assert.equal(g.rs.phase, 'reveal');
+  assert.deepEqual(r.score, []);
+  assert.deepEqual(g.log, [], 'no points from the practice');
+  assert.deepEqual(g.rs.pts, {});
+  assert.equal(R.phoneFor(g.rs, g.ctx(), 't1').tone, 'good');
+  assert.match(R.phoneFor(g.rs, g.ctx(), 't2').text, /Тренировка/);
+  assert.equal(g.do({ type: 'r2/spare' }).rs, g.rs);          // X / award do nothing in the practice
+  g.live = true;
+  assert.deepEqual(g.do({ type: 'r2/award', team: 't2' }).score, []);
+  g.live = false;
+  g.next();
+  assert.equal(g.rs.phase, 'question');
+  assert.equal(g.rs.p, false);
+  assert.equal(g.rs.i, 0);
+  assert.equal(g.rs.qs[0].id, 'q1');
+  assert.deepEqual(g.rs.answers, {});
+  assert.equal(g.rs.deadline - g.now, R.QUESTION_MS);
+  g.ans('t1', 1); g.ans('t2', 1); g.ans('t3', 0);
+  assert.equal(g.pts('t1'), 3);
+  assert.deepEqual(g.rs.pts, { t1: 3, t2: 2 });
+});
+
+test('practice: closes on its own 15 s deadline with no points; skipped in live mode and without content', () => {
+  const g = game(WITH_P);
+  g.next();
+  g.ans('t1', 0);
+  g.now = g.rs.deadline;
+  assert.deepEqual(g.do({ type: 'r2/tick' }).score, []);
+  assert.equal(g.rs.phase, 'reveal');
+  assert.deepEqual(g.log, []);
+  const live = game(WITH_P, { live: true });
+  live.next();
+  assert.equal(live.rs.p, false);
+  assert.equal(live.rs.qs[live.rs.i].id, 'q1');
+  const none = game();
+  none.next();
+  assert.equal(none.rs.p, false);
+  assert.equal(none.rs.i, 0);
+});
+
+test('B key: r2/bed only bumps rs.bed (host page toggles the music); keyHints names it', () => {
+  assert.equal(R.keys.b, 'r2/bed');
+  assert.equal(R.keys['и'], 'r2/bed');
+  const g = game();
+  const r = g.do({ type: 'r2/bed' });
+  assert.equal(g.rs.bed, 1);
+  assert.deepEqual(r.score, []);
+  assert.ok(R.keyHints(g.rs, {}).includes('B — фоновая музыка'));
+});
+
+test('real content/quiz.json: 12 counted questions, 6 spares not played, a topic on every question, practice', async () => {
+  const fs = await import('node:fs/promises');
+  const raw = JSON.parse(await fs.readFile(new URL('../content/quiz.json', import.meta.url), 'utf8'));
+  for (const q of raw.questions) assert.ok(typeof q.topic === 'string' && q.topic.trim(), `topic of ${q.id}`);
+  const g = game(raw, { teams: TEAMS });
+  assert.equal(g.rs.qs.length, 12);
+  assert.equal(g.rs.spares.length, 6);
+  assert.ok(g.rs.practice);
+  const spareIds = new Set(raw.questions.filter((q) => q.spare).map((q) => q.id));
+  const played = [];
+  g.next();                                            // practice
+  assert.equal(g.rs.p, true);
+  g.now += 2000; g.next();                             // practice answer
+  for (let k = 0; k < 12; k++) {
+    g.next();
+    played.push(g.rs.qs[g.rs.i].id);
+    g.now += 2000; g.next();
+  }
+  g.next();
+  assert.equal(g.rs.phase, 'done');
+  assert.equal(played.length, 12);
+  assert.ok(played.every((id) => !spareIds.has(id)), 'spares are never played without X');
+  for (let k = 1; k < 12; k++) assert.ok(!(g.rs.qs[k].type === 'audio' && g.rs.qs[k - 1].type === 'audio'), 'no two clips in a row');
+});
+
+test('no audience label anywhere: TV screens, phone views, host remote; topic chip on every question', async () => {
+  const fs = await import('node:fs/promises');
+  const raw = JSON.parse(await fs.readFile(new URL('../content/quiz.json', import.meta.url), 'utf8'));
+  for (const live of [false, true]) {
+    const g = game(raw, { live });
+    const el = fakeEl();
+    const texts = [];
+    const look = () => {
+      R.render(el, g.rs, g.ctx(), { now: () => g.now });
+      texts.push(JSON.stringify(R.publicHost(g.rs)), JSON.stringify(R.phoneFor(g.rs, g.ctx(), 't1')), JSON.stringify(R.publicPhone(g.rs, g.ctx())));
+    };
+    look();
+    for (let k = 0; k < 30 && g.rs.phase !== 'done'; k++) {
+      g.now += 2000; g.next(); look();
+      if (g.rs.phase === 'question' && !g.rs.p) {
+        const q = g.rs.qs[g.rs.i];
+        assert.ok(el.html[el.html.length - 1].includes(`<div class="rb-pill">${q.topic}</div>`), `topic chip on ${q.id}`);
+      }
+    }
+    g.do({ type: 'r2/spare' }); look();
+    texts.push(...el.html, ...R.keyHints(g.rs, g.ctx()));
+    for (const t of texts) assert.doesNotMatch(t, LABELS);
+    assert.ok(!texts.some((t) => /"for"/.test(t)), 'no `for` field leaves the round');
+  }
+  const src = await fs.readFile(new URL('../js/rounds/r2-quiz.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, LABELS);
 });

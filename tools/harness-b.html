@@ -92,7 +92,7 @@ function dispatch(action) {
 }
 function phone(k, kind, value) {
   const t = teams[k];
-  const qid = rs.phase === 'tbq' || rs.phase === 'tbintro' ? rs.tbs[rs.tbi].id : rs.qs[rs.i] && rs.qs[rs.i].id;
+  const qid = rs.phase === 'tbq' || rs.phase === 'tbintro' ? rs.tbs[rs.tbi].id : rs.p && rs.practice ? rs.practice.id : rs.qs[rs.i] && rs.qs[rs.i].id;
   const alias = { answer: 'choice', bet: 'bet', order: 'order' }[kind];
   const payload = { qid, value };
   if (alias) payload[alias] = value;

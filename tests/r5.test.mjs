@@ -38,8 +38,8 @@ function game({ live = false, base = { t1: 0, t2: 0, t3: 0 }, content = CONTENT 
   };
   g.next = () => { g.now += 2000; return g.do({ type: 'r5/next' }); };
   g.phone = (team, kind, payload, at = g.now) => g.do({ type: 'r5/phone', team, kind, payload, at });
-  g.bet = (team, bet, qid = g.rs.qs[g.rs.i].id) => g.phone(team, 'bet', { qid, bet });
-  g.ans = (team, choice, qid = g.rs.qs[g.rs.i].id) => g.phone(team, 'answer', { qid, choice });
+  g.bet = (team, bet, qid = R.cur(g.rs).id) => g.phone(team, 'bet', { qid, bet });
+  g.ans = (team, choice, qid = R.cur(g.rs).id) => g.phone(team, 'answer', { qid, choice });
   g.ord = (team, order, qid = g.rs.qs[g.rs.i].id) => g.phone(team, 'order', { qid, order });
   g.num = (team, value, qid = g.rs.tbs[g.rs.tbi].id) => g.phone(team, 'number', { qid, value });
   g.closeByTick = () => { g.now = g.rs.deadline; return g.do({ type: 'r5/tick' }); };
@@ -295,4 +295,76 @@ test('real final.json: the order question has 30 s', async () => {
   const raw = JSON.parse(await fs.readFile(new URL('../content/final.json', import.meta.url), 'utf8'));
   const rs = R.init(raw);
   for (const q of rs.qs) assert.equal(q.ms, q.type === 'order' ? 30000 : 20000, q.id);
+});
+
+// ---- r2r5-v2 08.12: «Ва-банк», practice bet, 3 questions, bed key
+const PRACTICE = { topic: 'Тренировка', q: 'Сколько будет 2 + 2?', options: ['3', '4', '5', '22'], correct: 1, maxBet: 3, timeSec: 15 };
+
+test('practice bet: topic «Тренировка» -> 15 s question -> answer screen; never touches the score', () => {
+  const g = game({ content: { ...CONTENT, practice: PRACTICE }, base: { t1: 4, t2: 4, t3: 1 } });
+  g.next();
+  assert.equal(g.rs.phase, 'topic');
+  assert.equal(g.rs.p, true);
+  const bv = R.phoneFor(g.rs, g.ctx(), 't1');
+  assert.deepEqual([bv.view, bv.qid, bv.topic, bv.max], ['bet', 'p0', 'Тренировка', 3]);
+  g.bet('t1', 3); g.bet('t2', 2);
+  assert.deepEqual(R.answered(g.rs).sort(), ['t1', 't2']);
+  g.next();
+  assert.equal(g.rs.phase, 'question');
+  assert.equal(g.rs.deadline - g.now, 15000);
+  assert.deepEqual(g.rs.stakes, { t1: 3, t2: 2, t3: 1 });
+  assert.equal(R.publicHost(g.rs).answer, null);
+  g.ans('t1', 1); g.ans('t2', 0);
+  const r = g.ans('t3', 1);
+  assert.equal(g.rs.phase, 'reveal');
+  assert.deepEqual(r.score, []);
+  assert.deepEqual(g.log, [], 'practice gives no points');
+  assert.deepEqual(g.rs.pts, {});
+  assert.deepEqual(g.scores(), { t1: 4, t2: 4, t3: 1 });
+  assert.match(R.phoneFor(g.rs, g.ctx(), 't1').text, /Тренировка: было бы \+3/);
+  assert.match(R.phoneFor(g.rs, g.ctx(), 't2').text, /было бы −2/);
+  assert.equal(R.publicHost(g.rs).practice, true);
+  g.next();
+  assert.equal(g.rs.phase, 'topic');
+  assert.equal(g.rs.p, false);
+  assert.equal(g.rs.qs[g.rs.i].id, 'f1');
+  assert.deepEqual(g.rs.bets, {}, 'practice bets do not carry over');
+  g.next();
+  assert.deepEqual(g.rs.stakes, { t1: 1, t2: 1, t3: 1 });
+  g.closeByTick();
+  assert.deepEqual(g.scores(), { t1: 3, t2: 3, t3: 0 });
+});
+
+test('practice: skipped in live mode and when content has none; award ignored on it', () => {
+  const live = game({ live: true, content: { ...CONTENT, practice: PRACTICE } });
+  live.next();
+  assert.equal(live.rs.p, false);
+  assert.equal(live.rs.qs[live.rs.i].id, 'f1');
+  const none = game();
+  none.next();
+  assert.equal(none.rs.p, false);
+  const g = game({ content: { ...CONTENT, practice: PRACTICE } });
+  g.next(); g.next(); g.closeByTick();
+  g.live = true;
+  assert.deepEqual(g.do({ type: 'r5/award', team: 't1' }).score, []);
+});
+
+test('«Ва-банк»: title, B key, key hints; real final.json has 3 questions + practice + tiebreak', async () => {
+  assert.equal(R.title, 'Ва-банк');
+  assert.equal(R.keys.b, 'r5/bed');
+  assert.equal(R.keys['И'], 'r5/bed');
+  const g = game();
+  g.do({ type: 'r5/bed' });
+  assert.equal(g.rs.bed, 1);
+  assert.ok(R.keyHints(g.rs, {}).includes('B — фоновая музыка'));
+  const fs = await import('node:fs/promises');
+  const raw = JSON.parse(await fs.readFile(new URL('../content/final.json', import.meta.url), 'utf8'));
+  const rs = R.init(raw);
+  assert.equal(rs.qs.length, 3);
+  assert.equal(rs.practice.q, 'Сколько будет 2 + 2?');
+  assert.equal(rs.practice.topic, 'Тренировка');
+  assert.ok(rs.tbs.length >= 1);
+  assert.match(R.phoneFor(rs, {}, null).text, /^Ва-банк/);
+  const src = await fs.readFile(new URL('../js/rounds/r5-final.js', import.meta.url), 'utf8');
+  assert.equal((src.match(/Финал со ставками/g) || []).length, 1, 'only in the header comment');
 });

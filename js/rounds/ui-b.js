@@ -174,21 +174,44 @@ export function miniBadge(i) {
 }
 
 // Long question text (e.g. an audio question with a 3-line quote) must not run under the options:
-// shrink .rb-q until .rb-main holds it (down to 55 %). Runs again when web fonts finish loading.
+// shrink the prompt (.rb-q, and for emoji questions .rb-emoji + .rb-cap together) until .rb-main holds it
+// (down to 55 %). Call it after the screen is complete (r2 reveal: after the team results are filled in);
+// it runs again when web fonts finish loading.
 export function fitQuestion(root) {
   const main = root && root.querySelector('.rb-main');
-  const q = main && main.querySelector('.rb-q');
-  if (!q) return;
+  const items = main ? [...main.querySelectorAll('.rb-q, .rb-cap, .rb-emoji')] : [];
+  if (!items.length) return;
   const doc = root.ownerDocument;
   const run = () => {
-    if (!q.isConnected) return;
-    q.style.fontSize = '';
-    let fs = parseFloat(doc.defaultView.getComputedStyle(q).fontSize) || 0;
-    const min = fs * 0.55;
-    for (let k = 0; k < 20 && fs > min && main.scrollHeight > main.clientHeight + 1; k++) { fs *= 0.93; q.style.fontSize = `${fs.toFixed(1)}px`; }
+    if (!main.isConnected) return;
+    items.forEach((n) => { n.style.fontSize = ''; });
+    const base = items.map((n) => parseFloat(doc.defaultView.getComputedStyle(n).fontSize) || 0);
+    let k = 1;
+    for (let j = 0; j < 20 && k > 0.55 && main.scrollHeight > main.clientHeight + 1; j++) {
+      k *= 0.93;
+      items.forEach((n, i) => { n.style.fontSize = `${(base[i] * k).toFixed(1)}px`; });
+    }
   };
   run();
   if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(run, () => {});
+}
+
+// «Как отвечать» (r2r5-v2): a phone drawn in CSS next to the rules. Decorative (aria-hidden).
+// Choice: the captain's 2×2 buttons with the shapes; one of them pulses like a tap.
+export function phoneChoiceHtml(tap = 2) {
+  const btns = OPT.map((o, i) => `<span class="rb-ph-btn${i === tap ? ' is-tap' : ''}" style="--c:${o.color}">${shapeSvg(i)}</span>`).join('');
+  return `<div class="rb-phone" aria-hidden="true"><div class="rb-ph-head">Выберите ответ</div><div class="rb-ph-grid">${btns}</div></div>`;
+}
+
+// Bet: topic, «сколько очков ставите?», buttons 1..max (max 3 shown in a row).
+export function phoneBetHtml(topic = 'Новый год', max = 3, tap = 1) {
+  const btns = Array.from({ length: max }, (_, k) => `<span class="rb-ph-bet${k + 1 === tap ? ' is-tap' : ''}">${k + 1}</span>`).join('');
+  return `<div class="rb-phone is-bet" aria-hidden="true"><div class="rb-ph-head">Ставка</div><div class="rb-ph-grow"></div><div class="rb-ph-k">Тема</div><div class="rb-ph-topic">${esc(topic)}</div><div class="rb-ph-mute">Сколько очков ставите?</div><div class="rb-ph-bets">${btns}</div><div class="rb-ph-mute is-small">Угадали — плюс ставка, не угадали — минус</div><div class="rb-ph-grow"></div></div>`;
+}
+
+// Numbered steps; items are trusted HTML from the round (may contain <b>).
+export function stepsHtml(items) {
+  return `<ol class="rb-steps">${items.map((h, k) => `<li class="rb-step"><span class="rb-step-n">${k + 1}</span><span>${h}</span></li>`).join('')}</ol>`;
 }
 
 // Is the requested music really playing? -> null | 'failed' | 'silent' (fix-B 08.12). music.status() comes from
@@ -332,6 +355,45 @@ background:color-mix(in oklab,var(--c) 24%,var(--deep));border:${px(4)} solid va
 .rb-cell.is-bad{color:#FF8A8A}
 .rb-confetti{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
 .rb-crown{font-size:${px(64)};line-height:1}
+.rb-pill.is-soft{border-style:dashed;color:var(--mute);border-color:var(--mute)}
+.rb-howto{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:${px(90)};align-items:center;padding:0 ${px(40)} 0 ${px(20)}}
+.rb-howto-l{display:flex;flex-direction:column;align-items:flex-start;gap:${px(22)};text-align:left;min-width:0}
+.rb-howto-l .rb-title{font-size:${px(110)}}
+.rb-howto-l .rb-sub{max-width:${px(1080)};font-size:${px(42)}}
+.rb-howto-l .rb-label{margin-top:${px(12)}}
+.rb-howto-l .rb-table{width:min(100%,${px(980)})}
+.rb-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:${px(16)}}
+.rb-step{display:flex;align-items:center;gap:${px(24)};font-size:${px(46)};font-weight:700;line-height:1.2}
+.rb-step b{color:var(--gold)}
+.rb-step-n{flex:none;width:${px(66)};height:${px(66)};border-radius:50%;background:var(--gold);color:var(--deep);display:grid;place-items:center;font-size:${px(38)};font-weight:800}
+.rb-flow{margin:0;font-size:${px(44)};font-weight:800;line-height:1.2;white-space:nowrap}
+.rb-flow i{font-style:normal;color:var(--gold);margin:0 ${px(10)}}
+.rb-flow b,.rb-sub b{color:var(--gold)}
+.rb-stands{display:flex;flex-wrap:wrap;gap:${px(14)}}
+.rb-stand{--tc:#888;display:inline-flex;align-items:center;gap:${px(14)};padding:${px(10)} ${px(26)} ${px(10)} ${px(20)};border-radius:${px(18)};background:color-mix(in oklab,var(--tc) 18%,var(--deep));border-left:${px(8)} solid var(--tc);font-size:${px(38)};font-weight:700}
+.rb-stand .rb-place{color:var(--gold);font-weight:800}
+.rb-stand b{margin-left:${px(6)};font-size:${px(42)}}
+.rb-phone{position:relative;flex:none;width:${px(380)};height:${px(700)};border-radius:${px(60)};background:linear-gradient(180deg,#141B3A,#0B1024);border:${px(10)} solid #2C365F;
+box-shadow:0 0 0 ${px(3)} rgba(242,193,78,.4),0 ${px(30)} ${px(90)} rgba(0,0,0,.6);padding:${px(58)} ${px(22)} ${px(30)};display:flex;flex-direction:column;gap:${px(16)};transform:rotate(-3deg)}
+.rb-phone::before{content:"";position:absolute;top:${px(18)};left:50%;transform:translateX(-50%);width:${px(110)};height:${px(20)};border-radius:999px;background:#2C365F}
+.rb-ph-head{font-size:${px(30)};font-weight:800;text-align:center;color:var(--ink)}
+.rb-ph-grid{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:${px(14)}}
+.rb-ph-btn{--c:#888;position:relative;border-radius:${px(22)};background:var(--c);display:grid;place-items:center}
+.rb-ph-btn svg{width:48%;height:48%;fill:#fff;display:block}
+.rb-ph-k{font-size:${px(24)};letter-spacing:.18em;text-transform:uppercase;color:var(--gold);text-align:center;font-weight:700;margin-top:${px(10)}}
+.rb-ph-topic{font-size:${px(46)};font-weight:800;text-align:center;line-height:1.1}
+.rb-ph-mute{font-size:${px(26)};color:var(--mute);text-align:center;font-weight:600}
+.rb-ph-bets{display:grid;grid-template-columns:repeat(3,1fr);gap:${px(14)};margin-top:${px(10)}}
+.rb-ph-bet{position:relative;aspect-ratio:1;border-radius:${px(22)};background:#1D2650;border:${px(3)} solid var(--gold);display:grid;place-items:center;font-size:${px(64)};font-weight:800;color:var(--ink)}
+.rb-ph-grow{flex:1}
+.rb-phone.is-bet{height:${px(620)}}
+.rb-ph-mute.is-small{font-size:${px(23)};margin-top:${px(8)}}
+.rb-ph-btn.is-tap::after,.rb-ph-bet.is-tap::after{content:"";position:absolute;left:50%;top:50%;width:${px(70)};height:${px(70)};margin:${px(-35)} 0 0 ${px(-35)};border-radius:50%;
+background:rgba(255,255,255,.55);box-shadow:0 0 0 ${px(4)} rgba(255,255,255,.8);animation:rb-tap 2.2s ease-out infinite}
+.rb-go{flex:none;text-align:center;font-size:${px(52)};font-weight:800;color:var(--gold)}
+.rb-go .rb-dim{font-size:${px(34)};margin-left:${px(18)}}
+.rb-toast{position:absolute;left:50%;bottom:${px(24)};transform:translateX(-50%);z-index:6;padding:${px(14)} ${px(34)};border-radius:999px;background:rgba(11,16,36,.92);border:${px(2)} solid var(--hair);font-size:${px(36)};font-weight:700;color:var(--ink);white-space:nowrap;animation:rb-rise .3s both}
+@keyframes rb-tap{0%{transform:scale(.4);opacity:0}15%{opacity:1}60%{transform:scale(1.25);opacity:0}100%{opacity:0}}
 @keyframes rb-ring{to{stroke-dashoffset:326.73}}
 @keyframes rb-pop{0%{transform:scale(.94)}55%{transform:scale(1.04)}100%{transform:scale(1)}}
 @keyframes rb-rise{from{opacity:0;transform:translateY(${px(36)})}to{opacity:1;transform:none}}
