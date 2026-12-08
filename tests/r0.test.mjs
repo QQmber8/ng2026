@@ -74,7 +74,7 @@ test('whole tour with every captain: ticks, auto-advance after 2 s (3 s on resul
   }
   assert.equal(g.rs.phase, 'done');
   assert.ok(w.done(g.rs));
-  assert.deepEqual(w.keyHints(g.rs), ['Esc — в лобби']);
+  assert.deepEqual(w.keyHints(g.rs), ['Пробел — первый раунд', 'Esc — лобби']);
   g.go('next', 5000);
   assert.equal(g.rs.phase, 'done', 'next on the final screen changes nothing');
   assert.equal(g.log.length, 0);

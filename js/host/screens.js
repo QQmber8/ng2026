@@ -370,10 +370,10 @@ function roundStatus(S, id) {
 }
 
 // r2 «Битва поколений» and its chained round r5 (ROUND_CHAIN) are one card for the host: «+ ва-банк».
-const PAIR = Object.entries(ROUND_CHAIN); // [['r2', 'r5']]
+const PAIR = Object.entries(ROUND_CHAIN).filter(([from]) => from !== 'r0'); // [['r2', 'r5']]: one lobby card; r0 -> r1 is only «Space goes on», both keep their cards
 const chainedIds = new Set(PAIR.map(([, to]) => to));
 function pairOf(S, id) {
-  const to = ROUND_CHAIN[id];
+  const to = id === 'r0' ? null : ROUND_CHAIN[id];
   return to && S.rounds[id] && S.rounds[to] ? to : null;
 }
 function pairStatus(S, id, to) {
