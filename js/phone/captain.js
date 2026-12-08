@@ -272,6 +272,7 @@ export function createCaptain({ room, els, send, getState, info }) {
       if (key && left.has(key)) {
         dropPick(key);
         delete deadlines[key];
+        if (draft.key === key) draft = { key: '', seq: [] }; // order taps from the earlier opening
       }
       if (prevKey) left.add(prevKey);
       prevKey = key;
@@ -287,6 +288,7 @@ export function createCaptain({ room, els, send, getState, info }) {
     else if (d > known + NEW_OPEN_MS) {
       deadlines[key] = d; // reopened with a fresh timer
       if (!accepted(s, v)) dropPick(key);
+      if (draft.key === key) draft = { key: '', seq: [] };
     }
   }
 

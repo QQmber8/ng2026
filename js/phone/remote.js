@@ -5,6 +5,7 @@
 import { esc, safeColor, put, teamById } from './dom.js';
 
 const PRESS_WAIT_MS = 4000; // no newer state after 4 s (press changed nothing or got lost): unlock
+const DOUBLE_TAP_MS = 450; // a second tap on the same button this soon is a double tap: ignored (the host answers in ~0.2 s)
 
 const PHASE_R1 = { section: 'Раздел', ready: 'Готово к запуску', playing: 'Играет', reveal: 'Ответ', end: 'Раунд окончен' };
 const PHASE_Q = {
@@ -15,12 +16,17 @@ const SCREEN = { start: 'Старт', setup: 'Настройка', teams: 'Ко�
 
 export function createRemote({ room, hostKey, els, send, getState, info }) {
   let pressing = null; // {seq, at, id}
+  let lastTap = { id: null, at: 0 };
 
   function hello() {
     send({ team: null, kind: 'hello', key: hostKey, payload: {} });
   }
 
   function press(action, id) {
+    const now = Date.now();
+    const dbl = lastTap.id === id && now - lastTap.at < DOUBLE_TAP_MS;
+    lastTap = { id, at: now };
+    if (dbl) return;
     const s = getState();
     if (!s || pressing) return;
     const seq = s.seq;
