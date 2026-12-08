@@ -5,6 +5,15 @@
 // ({op:'play'|'pause'|'resume'|'more'|'fade'|'stop'}) with a new token `rs.mtok`; render() runs each new
 // command once. After a page reload the current command is NOT run again (R replays), so a reload never
 // blasts music by itself.
+// Clocks (music-fix 08.12): the chorus price / 20-s limit and the line / auction fallbacks count heard music only:
+// `playedMs` + (now − `runFrom`) while `runFrom` is set. render() reports the player status as `r1/clock {tok, on}`
+// (on = the player really plays): nothing runs while YouTube loads, while the host paused (P / remote) or after a
+// reload until R. A music object without status() counts as playing (old wall-clock behaviour).
+// Off screen (scoreboard / lobby): render reports `r1/tick {away:true}` once the stage is hidden and `{away:false}`
+// when it shows again. While away nothing moves by itself (cards, bids, 20 s, fallbacks), phones show a pause and
+// presses are ignored; on return the card / bid deadlines are moved by the time away. Reports ride on r1/tick so they
+// never count as a control step (state.js ctlSeq: a host-remote press is not made stale by them).
+// Buzz / bid codes carry `rs.nonce` (random per init): a press a phone kept from before «заново» never matches.
 import { musicTrouble, esc, safeColor, mount } from './ui-b.js';
 
 export const id = 'r1';
@@ -51,7 +60,8 @@ const num = (v, d) => (v === null || v === '' || v === undefined || !Number.isFi
 const posNum = (v, d) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : d; };
 const str = (v) => (v == null ? '' : String(v));
 
-function cleanItem(x, k) {
+// one content item -> the item the round plays (defaults filled in); null = unusable. Also used by the music check.
+export function cleanItem(x, k) {
   if (!x || typeof x !== 'object' || !MODES.includes(x.mode)) return null;
   const yt = str(x.yt).trim();
   if (!yt) return null;
@@ -125,6 +135,7 @@ export function init(content) {
   const pool = ch.length > 1 ? ch.slice(1) : ch;
   return {
     v: 2, items, spares, blocks, bad, seed, joker: pool.length ? pool[seed % pool.length] : -1,
+    nonce: Math.floor(Math.random() * 2176782336).toString(36), away: null,
     phase: items.length ? 'intro' : 'empty', i: -1, b: -1, at: null, phaseAt: 0, cardUntil: 0,
     mtok: 0, mcmd: null, ptok: 0, alt: 0, failed: null,
     win: 0, presses: [], locked: [], first: null, buzzPrice: 0, playedMs: 0, runFrom: null,
@@ -140,13 +151,17 @@ export function blockOf(rs, i) { return rs.blocks.findIndex((b) => i >= b.from &
 export function isJoker(rs) { return !!rs && rs.i >= 0 && rs.i === rs.joker; }
 // one play command; "every recording failed" (r1/failed) and "fragment over" (r1/stopped) are reported for it
 export function runTok(rs) { return `${rs.i}|${rs.ptok}`; }
+// phone codes: practice window, chorus buzz window, auction bids (random part per round init)
+export function pracQid(rs) { return `p.${rs.nonce || ''}.${rs.prac.win}`; }
+export function buzzQid(rs) { const it = current(rs); return it ? `${it.id}.${rs.nonce || ''}.${rs.win}` : null; }
+export function bidQid(rs) { const it = current(rs); return it ? `${it.id}.${rs.nonce || ''}.bid` : null; }
 export function altsLeft(rs) {
   const it = current(rs);
   if (!it || rs.failed === runTok(rs)) return 0;
   return Math.max(0, it.alts.length - (rs.alt || 0));
 }
 export function sparesLeft(rs) { const it = current(rs); return it ? rs.spares.filter((s) => s.mode === it.mode).length : 0; }
-// ms of music heard so far in this chorus (the clock stops while a team answers)
+// ms of music heard so far in this play (the clock runs only while render reports the player playing; it stops while a team answers)
 export function played(rs, now) { return Math.max(0, (rs.playedMs || 0) + (rs.runFrom != null ? Math.max(0, now - rs.runFrom) : 0)); }
 export function priceAt(ms) { return ms < PRICE_STEP_MS ? 3 : ms < 2 * PRICE_STEP_MS ? 2 : 1; }
 // presses shown next to the first team: within TIE_MS of the earliest press (the host may override with 1–4)
@@ -201,7 +216,7 @@ const FRESH = {
 function startItem(rs, i, now) {
   const it = rs.items[i];
   const base = { ...rs, ...FRESH, i, b: blockOf(rs, i), at: now, phaseAt: now, playAt: now, win: rs.win + 1 };
-  if (it.mode === 'chorus') return playCmd({ ...base, phase: 'play', runFrom: now }, it.start, CHORUS_MAX_MS / 1000 + 1);
+  if (it.mode === 'chorus') return playCmd({ ...base, phase: 'play' }, it.start, CHORUS_MAX_MS / 1000 + 1);
   if (it.mode === 'line') return playCmd({ ...base, phase: 'play' }, it.start, it.stopAt - it.start);
   if (it.mode === 'auction') return cmd({ ...base, phase: 'bid', deadline: now + BID_MS }, { op: 'fade' });
   return playCmd({ ...base, phase: 'sing' }, it.start, it.dur);
@@ -270,7 +285,7 @@ function next(rs, now, ctx) {
       return { rs: cmd({ ...rs, phase: 'cont', at: now, natural: false }, { op: 'pause' }), score: [] };
     case 'cont': return { rs: reveal(rs, now), score: [] };
     case 'bid': return ctx.live || now - rs.phaseAt >= EARLY_MS ? { rs: closeBids(rs, now, ctx), score: [] } : NONE(rs);
-    case 'bids': return { rs: playCmd({ ...rs, phase: 'auPlay', at: now, phaseAt: now, playAt: now, natural: false }, it.start, rs.secs), score: [] };
+    case 'bids': return { rs: playCmd({ ...rs, phase: 'auPlay', at: now, phaseAt: now, playAt: now, natural: false, playedMs: 0, runFrom: null }, it.start, rs.secs), score: [] };
     case 'auPlay': return { rs: cmd(auStop(rs, now, false), { op: 'pause' }), score: [] };
     case 'auSteal': return { rs: reveal(rs, now, rs.verdict || 'wrong'), score: [] };
     case 'reveal': case 'sing': return { rs: enter(rs, rs.i + 1, now), score: [] };
@@ -298,7 +313,7 @@ function wrong(rs, now, ctx) {
     const locked = [...rs.locked, rs.first];
     const ids = teamIds(ctx);
     if (ids.length && ids.every((t) => locked.includes(t))) return { rs: reveal({ ...rs, locked }, now, 'wrong'), score: [] };
-    return { rs: cmd({ ...rs, phase: 'play', at: now, locked, first: null, presses: [], win: rs.win + 1, runFrom: now }, { op: 'resume' }), score: [] };
+    return { rs: cmd({ ...rs, phase: 'play', at: now, locked, first: null, presses: [], win: rs.win + 1, runFrom: null }, { op: 'resume' }), score: [] };
   }
   if ((rs.phase === 'auPlay' || rs.phase === 'auAnswer') && rs.winner) {
     const r = { ...rs, phase: 'auSteal', at: now, phaseAt: now, awarded: [], verdict: 'wrong' };
@@ -349,13 +364,13 @@ function replay(rs, now) {
   if (!it) return NONE(rs);
   if (it.mode === 'chorus' && rs.phase === 'play') {
     // the song from the top: price back to 3, fresh buttons; teams that were wrong stay out
-    return { rs: playCmd({ ...rs, presses: [], first: null, playedMs: 0, runFrom: now, phaseAt: now, win: rs.win + 1 }, it.start, CHORUS_MAX_MS / 1000 + 1), score: [] };
+    return { rs: playCmd({ ...rs, presses: [], first: null, playedMs: 0, runFrom: null, phaseAt: now, win: rs.win + 1 }, it.start, CHORUS_MAX_MS / 1000 + 1), score: [] };
   }
   if (it.mode === 'line' && (rs.phase === 'play' || rs.phase === 'cont')) {
-    return { rs: playCmd({ ...rs, phase: 'play', playAt: now, natural: false }, it.start, it.stopAt - it.start), score: [] };
+    return { rs: playCmd({ ...rs, phase: 'play', playAt: now, natural: false, playedMs: 0, runFrom: null }, it.start, it.stopAt - it.start), score: [] };
   }
   if (rs.phase === 'auPlay' || rs.phase === 'auAnswer') {
-    return { rs: playCmd({ ...rs, phase: 'auPlay', playAt: now, natural: false }, it.start, rs.secs), score: [] };
+    return { rs: playCmd({ ...rs, phase: 'auPlay', playAt: now, natural: false, playedMs: 0, runFrom: null }, it.start, rs.secs), score: [] };
   }
   if (rs.phase === 'sing') return { rs: playCmd({ ...rs, playAt: now }, it.start, it.dur), score: [] };
   if (rs.phase === 'reveal') {
@@ -384,16 +399,16 @@ function spare(rs, now) {
 }
 
 function phoneIn(rs, a, ctx) {
-  if (ctx.live || !teamOk(ctx, a.team)) return NONE(rs);
+  if (ctx.live || rs.away != null || !teamOk(ctx, a.team)) return NONE(rs);
   const p = a.payload || {};
   const at = Number.isFinite(a.at) ? a.at : Number(ctx.now) || 0;
   const it = current(rs);
   if (a.kind === 'answer') {
-    if (rs.phase === 'practice' && p.qid === `p.${rs.prac.win}`) return press(rs, a.team, at, false);
-    if (it && it.mode === 'chorus' && (rs.phase === 'play' || rs.phase === 'buzz') && p.qid === `${it.id}.${rs.win}`) return press(rs, a.team, at, false);
+    if (rs.phase === 'practice' && p.qid === pracQid(rs)) return press(rs, a.team, at, false);
+    if (it && it.mode === 'chorus' && (rs.phase === 'play' || rs.phase === 'buzz') && p.qid === buzzQid(rs)) return press(rs, a.team, at, false);
     return NONE(rs);
   }
-  if (a.kind === 'bet' && it && it.mode === 'auction' && rs.phase === 'bid' && p.qid === `${it.id}.bid`) {
+  if (a.kind === 'bet' && it && it.mode === 'auction' && rs.phase === 'bid' && p.qid === bidQid(rs)) {
     if (rs.bids[a.team] || at > rs.deadline) return NONE(rs);
     const v = Number(p.value ?? p.bet ?? p.choice);
     if (!(v === 0 || BID_OPTIONS.includes(v))) return NONE(rs);
@@ -411,14 +426,35 @@ function tick(rs, now, ctx) {
   if ((rs.phase === 'card' || rs.phase === 'joker') && now >= rs.cardUntil) return { rs: enter(rs, rs.i, now), score: [] };
   if (!it) return NONE(rs);
   if (rs.phase === 'play' && it.mode === 'chorus' && played(rs, now) >= CHORUS_MAX_MS) return { rs: reveal(rs, now, 'none'), score: [] };
-  if (rs.phase === 'play' && it.mode === 'line' && now >= rs.playAt + (it.stopAt - it.start) * 1000 + STOP_SLACK_MS) {
+  if (rs.phase === 'play' && it.mode === 'line' && played(rs, now) >= (it.stopAt - it.start) * 1000 + STOP_SLACK_MS) {
     return { rs: { ...rs, phase: 'cont', at: now, natural: true }, score: [] };
   }
   if (rs.phase === 'bid' && !ctx.live && now >= rs.deadline) return { rs: closeBids(rs, now, ctx), score: [] };
-  if (rs.phase === 'auPlay' && now >= rs.playAt + rs.secs * 1000 + STOP_SLACK_MS) return { rs: auStop(rs, now, true), score: [] };
+  if (rs.phase === 'auPlay' && played(rs, now) >= rs.secs * 1000 + STOP_SLACK_MS) return { rs: auStop(rs, now, true), score: [] };
   return NONE(rs);
 }
 
+const CLOCK_PHASES = ['play', 'auPlay'];
+// render: the player of this play started / stopped really playing (loading, P pause, reload, stall)
+function clockAct(rs, c, now) {
+  if (!c || c.tok !== runTok(rs) || !CLOCK_PHASES.includes(rs.phase) || rs.away != null) return NONE(rs);
+  const on = !!c.on;
+  if (on === (rs.runFrom != null)) return NONE(rs);
+  return { rs: on ? { ...rs, runFrom: now } : { ...rs, playedMs: played(rs, now), runFrom: null }, score: [] };
+}
+// render: the round left the screen (scoreboard / lobby) or came back; deadlines move by the time away
+function awayAct(rs, away, now) {
+  if (away) {
+    if (rs.away != null || done(rs)) return NONE(rs);
+    return { rs: { ...rs, away: now, playedMs: played(rs, now), runFrom: null }, score: [] };
+  }
+  if (rs.away == null) return NONE(rs);
+  const d = Math.max(0, now - rs.away);
+  const r = { ...rs, away: null, phaseAt: (rs.phaseAt || 0) + d, playAt: (rs.playAt || 0) + d };
+  if (rs.phase === 'card' || rs.phase === 'joker') r.cardUntil = rs.cardUntil + d;
+  if (rs.phase === 'bid') r.deadline = rs.deadline + d;
+  return { rs: r, score: [] };
+}
 export function reduce(rs, action, ctx = {}) {
   if (!rs || !action || typeof action.type !== 'string' || !action.type.startsWith('r1/')) return NONE(rs);
   const t = action.type.slice(3);
@@ -435,10 +471,14 @@ export function reduce(rs, action, ctx = {}) {
     case 'replay': return replay(rs, now);
     case 'spare': return spare(rs, now);
     case 'phone': return phoneIn(rs, action, ctx);
-    case 'tick': return tick(rs, now, ctx);
+    case 'tick':
+      if (action.away != null) return awayAct(rs, !!action.away, now);
+      if (action.clock) return clockAct(rs, action.clock, now);
+      return rs.away != null ? NONE(rs) : tick(rs, now, ctx);
     case 'failed':
       if (action.tok !== runTok(rs) || rs.failed === action.tok) return NONE(rs);
       return { rs: { ...rs, failed: action.tok }, score: [] };
+    case 'clock': return clockAct(rs, action, now);   // same report as r1/tick {clock} (tests, older pages)
     case 'stopped': {
       // render: the player reached the end of the fragment of this play (line: stopAt, auction: N s)
       const it = current(rs);
@@ -477,12 +517,13 @@ export function phoneFor(rs, ctx = {}, team = null) {
   const it = current(rs);
   const wait = (text) => ({ view: 'wait', text });
   const live = !!ctx.live;
+  if (rs.away != null && !['intro', 'end', 'empty'].includes(rs.phase)) return wait('Пауза — на экране счёт');
   switch (rs.phase) {
     case 'intro': return wait(live ? 'Угадай мелодию — отвечаем вслух' : 'Угадай мелодию — сейчас тренировка: большая кнопка «ЗНАЕМ!»');
     case 'practice': {
       if (live) return wait('Тренировка — кричите «Знаем!»');
       const mine = rankOf(rs.prac.presses, team);
-      return { view: 'buzz', qid: `p.${rs.prac.win}`, practice: true, open: true, mine,
+      return { view: 'buzz', qid: pracQid(rs), practice: true, open: true, mine,
         text: mine === 1 ? 'Вы первые! Это тренировка' : mine ? `Вы ${mine}-е. Это тренировка` : null };
     }
     case 'card': { const b = rs.blocks[rs.b]; return wait(b ? `${b.title}: ${b.rule}` : 'Смотрите на экран'); }
@@ -490,7 +531,7 @@ export function phoneFor(rs, ctx = {}, team = null) {
     case 'play': case 'buzz': {
       if (it.mode === 'line') return wait('Слушайте — музыка замолчит, и вы поёте дальше! 🎤');
       if (live) return wait('Знаете? Кричите «Знаем!»');
-      const qid = `${it.id}.${rs.win}`;
+      const qid = buzzQid(rs);
       if (team && rs.locked.includes(team)) return { view: 'buzz', qid, open: false, mine: null, locked: true, text: 'Ваша команда уже ответила — ждите следующую песню' };
       const mine = rankOf(rs.presses, team);
       if (rs.phase === 'buzz') {
@@ -502,7 +543,7 @@ export function phoneFor(rs, ctx = {}, team = null) {
     case 'cont': return wait('Пойте дальше! 🎤');
     case 'bid':
       if (live) return wait('Аукцион — ставки вслух');
-      return { view: 'bid', qid: `${it.id}.bid`, options: BID_OPTIONS.slice(), pass: true, msLeft: Math.max(0, rs.deadline - (ctx.now || 0)),
+      return { view: 'bid', qid: bidQid(rs), options: BID_OPTIONS.slice(), pass: true, msLeft: Math.max(0, rs.deadline - (ctx.now || 0)),
         mine: team && rs.bids[team] ? rs.bids[team].n : null };
     case 'bids': case 'auPlay': case 'auAnswer':
       if (!rs.winner) return wait(`Никто не рискнул — слушают все ${rs.secs} с. Знаете — кричите!`);
@@ -890,6 +931,11 @@ function troubleHtml(rs) {
   return `Не играет — ${x ? `<kbd>X</kbd>: ${x} · ` : ''}<kbd>R</kbd>: ещё раз`;
 }
 
+function heard(music) {
+  if (!music || typeof music.status !== 'function') return true;
+  try { return music.status().state === 'playing'; } catch { return true; }
+}
+
 function songTime(music, it) {
   if (!music) return null;
   if (typeof music.clipTime === 'function') { const t = Number(music.clipTime()); return Number.isFinite(t) ? it.start + t : null; }
@@ -901,7 +947,7 @@ function songTime(music, it) {
 // line / auction, lyrics. Reads the latest state from el.__m2.
 function startLive(root, el) {
   const win = root.ownerDocument.defaultView;
-  const st = { sentFail: null, sentStop: null, err: null, lk: null };
+  const st = { sentFail: null, sentStop: null, err: null, lk: null, clockRs: null, clockOn: null, awaySent: false, backRs: null };
   const upd = () => {
     const m = el.__m2;
     if (!m) return;
@@ -910,8 +956,15 @@ function startLive(root, el) {
     const now = api && typeof api.now === 'function' ? api.now() : Date.now();
     const it = current(rs);
     const dispatch = (a) => { if (api && typeof api.dispatch === 'function') win.setTimeout(() => api.dispatch(a), 0); };
+    // off screen (scoreboard / lobby hide the stage): freeze the round once; el.__m2 is stale until render runs again
+    if (!root.getClientRects().length) {
+      if (!st.awaySent) { st.awaySent = true; dispatch({ type: 'r1/tick', away: true }); }
+      return;
+    }
+    st.awaySent = false;
+    if (rs.away != null && st.backRs !== rs) { st.backRs = rs; dispatch({ type: 'r1/tick', away: false }); }
     const cb = root.querySelector('[data-cbar]');
-    if (cb && !cb.dataset.on) { cb.dataset.on = '1'; cb.style.animationDelay = `-${Math.max(0, Math.min(CARD_MS, now - rs.phaseAt))}ms`; }
+    if (cb && cb.dataset.on !== String(rs.phaseAt)) { cb.dataset.on = String(rs.phaseAt); cb.style.animationDelay = `-${Math.max(0, Math.min(CARD_MS, now - rs.phaseAt))}ms`; }
     const pn = root.querySelector('[data-pn]');
     if (pn && rs.phase === 'play') {
       const ms = played(rs, now);
@@ -950,7 +1003,12 @@ function startLive(root, el) {
       }
     }
     if (errEl && st.err !== html) { st.err = html; errEl.innerHTML = html; errEl.classList.toggle('on', !!html); root.classList.toggle('is-err', !!html); }
-    root.classList.toggle('is-paused', rs.phase === 'buzz');
+    // the round's clocks follow the real player: r1/clock on when it plays, off when it loads / pauses / stalls / ends
+    if (it && mus.ptok === rs.ptok && CLOCK_PHASES.includes(rs.phase)) {
+      const on = heard(music);
+      if (on !== (rs.runFrom != null) && (st.clockRs !== rs || st.clockOn !== on)) { st.clockRs = rs; st.clockOn = on; dispatch({ type: 'r1/tick', clock: { tok: runTok(rs), on } }); }
+    }
+    root.classList.toggle('is-paused', rs.phase === 'buzz' || (CLOCK_PHASES.includes(rs.phase) && rs.runFrom == null));
     // lyrics
     if (rs.phase === 'sing' && it) {
       const L = lyricsOf(it.id);

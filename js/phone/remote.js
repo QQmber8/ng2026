@@ -29,6 +29,9 @@ const PHASE_M2 = {
   buzz: 'Отвечает команда', cont: 'Поют строчку', bid: 'Ставки', bids: 'Ставки открыты', auPlay: 'Слушает команда со ставкой',
   auAnswer: 'Ответ команды со ставкой', auSteal: 'Отвечают другие', reveal: 'Ответ на экране', sing: 'Поём все', end: 'Раунд окончен', empty: 'Нет песен',
 };
+// r0 «Разминка капитанов» (view 'warmup') and r3k «Кино и мемы» (view 'kino'), CHANGES 08.12 review-fix 5
+const PHASE_KINO = { intro: 'Правила на экране', title: 'Заставка блока', item: 'Вопрос на экране', reveal: 'Ответ на экране', bsum: 'Итоги блока', done: 'Раунд окончен', empty: 'Нет вопросов' };
+const CONTENT_RETRY_MS = 7000; // a content file the remote reads itself (music2, kino): retry after a failed fetch
 const SCREEN = { start: 'Старт', setup: 'Настройка', teams: 'Команды', lobby: 'Лобби', round: 'Раунд', scores: 'Счёт', 'music-check': 'Проверка музыки' };
 
 export function createRemote({ room, hostKey, els, send, getState, info }) {
@@ -37,9 +40,9 @@ export function createRemote({ room, hostKey, els, send, getState, info }) {
   // round timer (r3c turn, r3t pose): a local deadline from msLeft, so the seconds run
   // between state updates; the earliest estimate wins (latency only adds)
   let cd = { seq: -1, key: null, at: null };
-  // music-v2: the song title / answer line for the host. Not in hostRemote (it goes to every phone),
-  // so the remote reads content/music2.json itself and looks the song up by id.
-  let m2 = { state: 'idle', items: [] };
+  // music-v2 song title / answer line, r3k film + year: not in hostRemote (it goes to every phone), so the
+  // remote reads content/<name>.json itself and looks the item up by id. A failed fetch is retried.
+  const files = {}; // name -> {state:'loading'|'done'|'failed', data, at}
 
   function hello() {
     const mid = randomId(10);
@@ -143,20 +146,75 @@ export function createRemote({ room, hostKey, els, send, getState, info }) {
     return `<section class="panel">${head}${song}${awards}</section>`;
   }
 
-  function m2Item(hr) {
-    if (m2.state === 'idle') {
-      m2.state = 'loading';
-      fetch(new URL('../../content/music2.json', import.meta.url), { cache: 'no-store' })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((j) => { m2 = { state: 'done', items: j && Array.isArray(j.items) ? j.items : [] }; render(); })
-        .catch(() => { m2 = { state: 'done', items: [] }; });
+  function contentFile(name) {
+    const c = files[name];
+    if (!c || (c.state === 'failed' && Date.now() - c.at >= CONTENT_RETRY_MS)) {
+      files[name] = { state: 'loading', data: null, at: Date.now() };
+      fetch(new URL(`../../content/${name}.json`, import.meta.url), { cache: 'no-store' })
+        .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+        .then((j) => {
+          if (!j || typeof j !== 'object') throw new Error('not json');
+          files[name] = { state: 'done', data: j, at: Date.now() };
+          render();
+        })
+        .catch(() => { files[name] = { state: 'failed', data: null, at: Date.now() }; });
     }
-    return m2.items.find((x) => x && x.id === hr.id) || (Number.isInteger(hr.k) ? m2.items[hr.k] : null) || null;
+    return files[name].data;
+  }
+
+  function m2Item(hr) {
+    const j = contentFile('music2');
+    const items = j && Array.isArray(j.items) ? j.items : [];
+    return items.find((x) => x && x.id === hr.id) || (Number.isInteger(hr.k) ? items[hr.k] : null) || null;
+  }
+
+  function kinoItem(hr) {
+    const j = contentFile('kino');
+    for (const b of j && Array.isArray(j.blocks) ? j.blocks : []) {
+      for (const it of b && Array.isArray(b.items) ? b.items : []) if (it && it.id === hr.id) return it;
+    }
+    return null;
+  }
+
+  // r3k «Кино и мемы»: the host sees the film + year at once in the shout blocks (words, quote); emoji
+  // (choice) blocks are answered from the phones, the answer comes with the reveal as in r2
+  function kinoHtml(s, hr) {
+    const pos = hr.n ? ` · ${esc(hr.n)} из ${esc(hr.total)}` : '';
+    const blk = hr.block ? ` · ${esc(hr.block)}${hr.blocks > 1 ? ` (${esc(hr.blockN)}/${esc(hr.blocks)})` : ''}` : '';
+    const head = `<p class="kick">${esc(s.roundTitle || 'Кино и мемы')}${blk}${pos}</p><p class="phase">${esc(PHASE_KINO[hr.phase] || '')}</p>`;
+    const onItem = hr.phase === 'item' || hr.phase === 'reveal';
+    if (!onItem) return `<section class="panel">${head}${hr.phase === 'intro' ? '<p class="mute small">«Дальше» — первый блок</p>' : ''}</section>`;
+    const shout = hr.type && hr.type !== 'choice';
+    const it = shout && hr.id ? kinoItem(hr) : null;
+    const film = it ? `${it.film}${it.filmKz ? ` / ${it.filmKz}` : ''}${it.year ? ` · ${it.year}` : ''}` : '';
+    const ans = hr.answer
+      ? `<p class="ranswer">Ответ: ${esc(hr.answer)}</p>`
+      : film ? `<p class="ranswer">Ответ: ${esc(film)}</p><p class="mute small">Ответ видите только вы</p>` : '';
+    const marks = Array.isArray(hr.marks) ? hr.marks : [];
+    const answered = Array.isArray(hr.answered) ? hr.answered : [];
+    const price = shout && Number.isFinite(hr.price) ? `<p class="mute">Цена сейчас: ${esc(hr.price)}</p>` : '';
+    const canAward = shout || (s.live && hr.phase === 'reveal');
+    const awards = canAward
+      ? `<p class="mute">${shout && hr.phase === 'item' ? 'Кто первым угадал:' : 'Кто угадал (нажать ещё раз — снять):'}</p><div class="awards">${teamsOf(s)
+          .map((t) => btn(`aw${t.id}`, `${marks.includes(t.id) ? '✓ ' : ''}${esc(t.name)}`, { type: 'r3k/award', team: t.id }, 'btn-team', marks.includes(t.id), t.color))
+          .join('')}</div>`
+      : `<div class="chips">${teamsOf(s).map((t) => chip(t, marks.includes(t.id) ? ' ✓' : answered.includes(t.id) ? ' •' : '')).join('')}</div>`;
+    return `<section class="panel">${head}${hr.q ? `<h2 class="rq">${esc(hr.q)}</h2>` : ''}${ans}${price}${awards}</section>`;
+  }
+
+  // r0 «Разминка капитанов»: which step is on the TV and which teams did it
+  function warmupHtml(s, hr) {
+    const answered = Array.isArray(hr.answered) ? hr.answered : [];
+    const done = hr.phase === 'done';
+    const head = `<p class="kick">${esc(s.roundTitle || 'Разминка капитанов')}${!done && hr.total ? ` · шаг ${esc(hr.n)} из ${esc(hr.total)}` : ''} · без очков</p>`;
+    if (done) return `<section class="panel">${head}<p class="phase">Разминка окончена</p><p class="mute small">«Дальше» — первый раунд</p></section>`;
+    const chips = hr.step === 'join' ? '' : `<div class="chips">${teamsOf(s).map((t) => chip(t, answered.includes(t.id) ? ' ✓' : '')).join('')}</div><p class="mute small">${hr.all ? 'Все капитаны справились — шаг сменится сам' : '✓ — капитан справился; «Дальше» — не ждать'}</p>`;
+    return `<section class="panel">${head}<p class="phase">${esc(hr.title || '')}</p>${chips}</section>`;
   }
 
   function music2Html(s, hr) {
     const tm = (id) => teamById(s, id);
-    const head = `<p class="kick">${esc(hr.block || 'Угадай мелодию')}${hr.pos ? ` · ${esc(hr.pos)} из ${esc(hr.total)}` : ''}${hr.joker ? ' · 🃏 джокер ×2' : ''}</p><p class="phase">${esc(PHASE_M2[hr.phase] || hr.phase || '')}</p>`;
+    const head = `<p class="kick">${esc(hr.block || 'Угадай мелодию')}${hr.pos ? ` · ${esc(hr.pos)} из ${esc(hr.total)}` : ''}${hr.joker ? ' · 🃏 джокер ×2' : ''}</p><p class="phase">${esc(PHASE_M2[hr.phase] || '')}</p>`;
     const it = hr.id ? m2Item(hr) : null;
     const ttl = hr.title || (it && it.title);
     const yr = hr.year || (it && it.year);
@@ -227,7 +285,7 @@ export function createRemote({ room, hostKey, els, send, getState, info }) {
           .map((t) => btn(`aw${t.id}`, `${marks.includes(t.id) ? '✓ ' : ''}${esc(t.name)}`, { type: `${rid}/award`, team: t.id }, 'btn-team', marks.includes(t.id), t.color))
           .join('')}</div>`
       : '';
-    return `<section class="panel"><p class="kick">${esc(s.roundTitle || '')}${n ? ` · ${n}` : ''}${forL}</p><p class="phase">${esc(PHASE_Q[hr.phase] || hr.phase || '')}</p>
+    return `<section class="panel"><p class="kick">${esc(s.roundTitle || '')}${n ? ` · ${n}` : ''}${forL}</p><p class="phase">${esc(PHASE_Q[hr.phase] || '')}</p>
       ${topic}${q}${ans}<div class="chips">${list}</div><p class="mute small">• ответила · ✓ получает очки</p>${awards}</section>`;
   }
 
@@ -387,6 +445,8 @@ export function createRemote({ room, hostKey, els, send, getState, info }) {
     if (hr.view === 'croc') return crocHtml(s, hr);
     if (hr.view === 'tableau') return tableauHtml(s, hr);
     if (hr.view === 'wave') return waveHtml(s, hr);
+    if (hr.view === 'kino') return kinoHtml(s, hr);
+    if (hr.view === 'warmup') return warmupHtml(s, hr);
     return quizHtml(s, hr);
   }
 
@@ -407,6 +467,9 @@ export function createRemote({ room, hostKey, els, send, getState, info }) {
     if (inRound) nextBtn = !isBat && !crocShow ? btn('next', nextLabel, { type: `${rid}/next` }, 'btn-gold btn-xl') : '';
     else if (rid && s.screen === 'scores') nextBtn = btn('toround', '← К раунду', { type: 'screen/go', screen: 'round' }, 'btn-gold btn-xl');
     const replay = rid === 'r1' && inRound ? { type: 'r1/replay' } : { type: 'music/replay' };
+    // «↻ Повтор музыки» only while a round with music (r1 songs, r2 clips) is on the TV: in the lobby an
+    // accidental tap would replay the last song (review-fix 12)
+    const musicRound = inRound && (rid === 'r1' || rid === 'r2');
     const scoresOn = s.screen === 'scores';
     const scoresAct = scoresOn ? { type: 'screen/go', screen: rid ? 'round' : 'lobby' } : { type: 'screen/go', screen: 'scores' };
     const teams = teamsOf(s)
@@ -421,7 +484,7 @@ export function createRemote({ room, hostKey, els, send, getState, info }) {
     return `${panel}
       ${nextBtn}
       <div class="grid2">
-        ${btn('replay', '↻ Повтор музыки', replay, 'btn-ghost')}
+        ${musicRound ? btn('replay', '↻ Повтор музыки', replay, 'btn-ghost') : ''}
         ${btn('pause', '⏯ Пауза', { type: 'music/pause' }, 'btn-ghost')}
         ${btn('scores', scoresOn ? '← К раунду' : 'Счёт', scoresAct, 'btn-ghost', scoresOn)}
         ${btn('live', `Живой режим: ${s.live ? 'вкл' : 'выкл'}`, { type: 'live/toggle' }, 'btn-ghost', !!s.live)}

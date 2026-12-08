@@ -6,6 +6,7 @@ import * as store from '../core/store.js';
 import { createLink, makeSecret, verifyIn } from '../core/net.js';
 import { randomId, roomCode } from '../core/ids.js';
 import { ROUND_MAP, ROUND_ERRORS } from '../rounds/index.js';
+import { stopBed } from '../rounds/bed.js';
 import * as screens from './screens.js';
 
 // ---------- optional modules (a broken file must not stop the game) ----------
@@ -74,7 +75,7 @@ contentInfo.sort((a, b) => FILES.findIndex((f) => f[0] === a.rid) - FILES.findIn
 function applyContent() {
   for (const [rid, file] of FILES) {
     let c = raw[file];
-    try { if (c && checkMod && checkMod.applyOverrides && (file === 'songs' || file === 'quiz')) c = checkMod.applyOverrides(c); } catch (e) { reportError('правки музыки', e); }
+    try { if (c && checkMod && checkMod.applyOverrides && (file === 'music2' || file === 'quiz')) c = checkMod.applyOverrides(c); } catch (e) { reportError('правки музыки', e); }
     content[rid] = c || undefined;
   }
 }
@@ -162,12 +163,14 @@ function musicOnScreen(from, to) {
     if (from === 'round' && to === 'scores') {
       boardPaused = !!music.isPlaying();
       music.pause();
+      stopBed(); // background bed (r2 / r5): belt and braces next to its own watchdog
     } else if (from === 'scores' && to === 'round') {
       if (boardPaused) music.resume();
       boardPaused = false;
     } else if (from === 'round' || from === 'scores') {
       boardPaused = false;
       music.stop();
+      stopBed();
     }
   } catch (e) { reportError('музыка', e); }
 }
@@ -309,7 +312,8 @@ const S = {
   exportCopy() { try { store.exportFile(state); toast('Копия сохранена в «Загрузки»'); } catch (e) { reportError('сохранение копии', e); } },
   remount,
 };
-const api = { dispatch, music, now };
+// capUrl(): the captain link (same as the lobby QR) for rounds that draw it (r0 «Вход»)
+const api = { dispatch, music, now, capUrl: () => (state ? urls().cap : null) };
 
 let mounted = null; // shell screen currently built in #shell
 let mc = null; // music-check controller
@@ -389,7 +393,7 @@ function mountMusicCheck(el) {
     return;
   }
   el.className = 'mc-wrap';
-  mc = checkMod.renderMusicCheck(el, { songs: raw.songs, quiz: raw.quiz, music, onClose: close });
+  mc = checkMod.renderMusicCheck(el, { music2: raw.music2, quiz: raw.quiz, music, onClose: close });
 }
 
 // ---------- ticks ----------

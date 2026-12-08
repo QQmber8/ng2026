@@ -198,6 +198,7 @@ test('chain: r5 already started continues; r5 finished -> lobby; no chain for ot
   assert.equal(g.s.roundId, 'r5');
   assert.equal(g.rounds.r5.calls.init, 1, 'not re-initialised');
   assert.equal(g.s.scoreLog.filter((e) => e.src === 'r5').length, 1, 'r5 points kept');
+  g.advance(1000); // chain start guard (CHANGES review-fix 1): the first second after the chain ignores keys
   g.do({ type: 'r5/next' }); // r5 done
   g.advance(2000);
   g.do({ type: 'screen/go', screen: 'lobby' });

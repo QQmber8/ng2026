@@ -24,11 +24,16 @@ const secret = (hash.get('k') || '').trim() || null;
 const hostKey = (hash.get('h') || params.get('h') || '').trim() || null;
 const app = document.getElementById('app');
 
+// One id per role: a captain page and the host remote opened in the same browser must not share a
+// device (the host would flip its role between 'host' and 'cap' on every hello). Captains keep the
+// old key, so a captain's id survives this change.
+export const DEVICE_KEYS = { cap: 'ng26.device', host: 'ng26.device.host' };
 function getDeviceId() {
-  let id = lsGet('ng26.device');
+  const key = hostKey ? DEVICE_KEYS.host : DEVICE_KEYS.cap;
+  let id = lsGet(key);
   if (!id || !/^[a-z0-9]{6,20}$/.test(id)) {
     id = `d${randomId(10)}`;
-    lsSet('ng26.device', id);
+    lsSet(key, id);
   }
   return id;
 }

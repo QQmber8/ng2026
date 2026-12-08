@@ -11,12 +11,22 @@ const GEN_ORDER = ['old', 'adult', 'young', 'kid'];
 
 // Quick setup without names: n teams (2..4) with the preset names and colours, no members.
 // A team that stays (same id t1..tn) keeps its name — a captain may have renamed it already.
+// A new team never repeats a name in use (case-insensitive): a captain may have taken a preset name.
 export function presetTeams(n, prev = []) {
   const count = Math.max(2, Math.min(TEAM_PRESETS.length, Math.floor(Number(n) || 3)));
-  return Array.from({ length: count }, (_, i) => {
-    const id = `t${i + 1}`;
-    const old = (prev || []).find((t) => t && t.id === id);
-    return { id, name: (old && old.name) || TEAM_PRESETS[i].name, color: TEAM_PRESETS[i].color, members: [] };
+  const kept = Array.from({ length: count }, (_, i) => {
+    const old = (prev || []).find((t) => t && t.id === `t${i + 1}`);
+    return old && old.name ? String(old.name) : null;
+  });
+  const taken = new Set(kept.filter(Boolean).map((s) => s.toLowerCase()));
+  return kept.map((name, i) => {
+    let nm = name;
+    if (!nm) {
+      const free = TEAM_PRESETS.slice(i).concat(TEAM_PRESETS.slice(0, i)).find((p) => !taken.has(p.name.toLowerCase()));
+      nm = free ? free.name : TEAM_PRESETS[i].name;
+      taken.add(nm.toLowerCase());
+    }
+    return { id: `t${i + 1}`, name: nm, color: TEAM_PRESETS[i].color, members: [] };
   });
 }
 

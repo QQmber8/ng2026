@@ -11,7 +11,8 @@ import {
 export const id = 'r0';
 export const title = 'Разминка капитанов';
 export const usesPhones = true;
-export const keys = { ' ': 'r0/next', 'Enter': 'r0/next' };
+// Digits 1–4 are claimed (no-op): the warm-up gives no points, so they must not reach the shell's manual +1.
+export const keys = { ' ': 'r0/next', 'Enter': 'r0/next', '1': 'r0/digit', '2': 'r0/digit', '3': 'r0/digit', '4': 'r0/digit' };
 
 // PhoneView types the captain page (js/phone/captain.js) can draw — checked 08.12: choice, bet, buzz, bid, dial.
 // A step whose view is not in this list is skipped (the round works with only 'choice' and 'bet').
@@ -218,19 +219,13 @@ export function keyHints(rs) {
 
 const px = (n) => `calc(${n} * var(--u))`;
 
+// The captain link (p.html?r=ROOM#k=SECRET, the same as the lobby QR) comes from the shell: api.capUrl().
 function capUrlOf(win, ctx, api) {
   try {
     if (api && typeof api.capUrl === 'function') return api.capUrl() || null;
     if (api && typeof api.capUrl === 'string') return api.capUrl;
     if (ctx && typeof ctx.capUrl === 'string') return ctx.capUrl;
-    const g = win && win.__ng;   // host page debug hook: room + game secret (the same link as the lobby QR)
-    const st = g && g.state;
-    if (!st || !st.room || !g.secret) return null;
-    const base = new URL('p.html', win.location.href);
-    base.search = '';
-    base.hash = '';
-    base.searchParams.set('r', st.room);
-    return `${base.href}#k=${encodeURIComponent(g.secret)}`;
+    return null;
   } catch { return null; }
 }
 

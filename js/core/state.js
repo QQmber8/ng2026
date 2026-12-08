@@ -27,6 +27,9 @@ export function cleanTeamName(raw) {
 // finished, «next» returns to the lobby. Rounds themselves know nothing about it.
 export const ROUND_CHAIN = { r0: 'r1', r2: 'r5' };
 const CHAIN_GUARD_MS = 1000; // a double Space on the last reveal must not skip the round summary
+// … nor the chained round's first screen: for this long after a chain step (state.chainAt) every
+// keyboard / remote action of the new round is ignored (r1 intro, r5 «Ва-банк» rules stay on screen).
+export const CHAIN_START_GUARD_MS = 1000;
 
 function finalRevealPending(state) {
   const rs = state.rounds ? state.rounds[state.roundId] : null;
@@ -87,18 +90,35 @@ function roundIdOf(type) {
   return i > 0 ? type.slice(0, i) : null;
 }
 
+// Actions the host screen sends by itself (timer ticks, player reports «failed» / «stopped») and
+// phone input: never control actions, never accepted from the host remote.
+const AUTO_SUFFIXES = ['/tick', '/phone', '/failed', '/stopped'];
+const isAuto = (type) => AUTO_SUFFIXES.some((x) => type.endsWith(x));
+
 // Actions that move the game on (keyboard, host remote, menus). Phone answers,
 // hellos and timer ticks are not control actions: they must not make a host
 // remote press stale (see `ctlSeq` in docs/CONTRACT.md, CHANGES).
 function isControl(type) {
-  return type !== 'phone/in' && !type.endsWith('/tick') && !type.endsWith('/phone');
+  return type !== 'phone/in' && !isAuto(type);
+}
+
+// A non-control action (phone, timer, player report) that moves the active round to another phase
+// or item still bumps ctlSeq: a remote press made on the old screen is then stale (CHANGES review-fix 2).
+const STEP_FIELDS = ['phase', 'i', 'k', 'b', 'si', 'ki', 'wi', 'tbi'];
+function roundMoved(prev, next) {
+  const id = next.roundId;
+  if (!id || prev.roundId !== id || !prev.rounds || !next.rounds) return false;
+  const a = prev.rounds[id];
+  const b = next.rounds[id];
+  if (!a || !b || a === b || typeof a !== 'object' || typeof b !== 'object') return false;
+  return STEP_FIELDS.some((f) => a[f] !== b[f]);
 }
 
 function hostActionAllowed(type, ctx) {
   if (HOST_GLOBAL_ACTIONS.has(type)) return true;
   const rid = roundIdOf(type);
   if (!rid || !ctx || !ctx.rounds || !ctx.rounds[rid]) return false;
-  return !type.endsWith('/phone') && !type.endsWith('/tick');
+  return !isAuto(type);
 }
 
 // A host-remote round action counts only while that round is on the TV (not over the scoreboard or
@@ -204,7 +224,15 @@ function chainStep(state, id, ctx, seq) {
   if (rs && Number.isFinite(rs.at) && now - rs.at < CHAIN_GUARD_MS) return null;
   if (!rounds[to] || roundDone(rounds[to], state.rounds[to])) return { ...state, screen: 'lobby' };
   const r = step(state, { type: 'round/start', id: to }, ctx, seq);
-  return r ? r.next : null;
+  return r ? { ...r.next, chainAt: now } : null;
+}
+
+// Within CHAIN_START_GUARD_MS of a chain step: a keyboard / remote action of the chained round.
+function chainGuarded(state, id, type, ctx) {
+  if (!Number.isFinite(state.chainAt) || isAuto(type)) return false;
+  if (!Object.values(ROUND_CHAIN).includes(id)) return false;
+  const now = ctx && typeof ctx.now === 'number' ? ctx.now : 0;
+  return now - state.chainAt >= 0 && now - state.chainAt < CHAIN_START_GUARD_MS;
 }
 
 // -> {next, control} or null when nothing changes. `seq` is the seq the new state will get.
@@ -288,6 +316,7 @@ function step(state, action, ctx, seq) {
     default: {
       const id = roundIdOf(type);
       if (id && id === state.roundId) {
+        if (chainGuarded(state, id, type, ctx)) break;
         next = applyRound(state, id, action, ctx, seq);
         if (!next && type === `${id}/next`) next = chainStep(state, id, ctx, seq);
       }
@@ -301,7 +330,8 @@ export function reduce(state, action, ctx) {
   const seq = state.seq + 1;
   const r = step(state, action, ctx || {}, seq);
   if (!r) return state;
-  return { ...r.next, seq, ctlSeq: r.control ? seq : state.ctlSeq || 0 };
+  const bump = r.control || roundMoved(state, r.next);
+  return { ...r.next, seq, ctlSeq: bump ? seq : state.ctlSeq || 0 };
 }
 
 export function scores(state) {

@@ -14,7 +14,7 @@ export const KZ_TEST = 'Ә ә Ғ ғ Қ қ Ң ң Ө ө Ұ ұ Ү ү Һ һ І і �
 
 export function qrSvg(text) {
   const q = globalThis.qrcode;
-  if (typeof q !== 'function') return '<div class="small" style="color:#000;line-height:1.2;padding:1em">QR не загрузился — код комнаты выше</div>';
+  if (typeof q !== 'function') return '<div class="small" style="color:#000;line-height:1.2;padding:1em">QR не загрузился — обнови страницу (Ctrl+F5)</div>';
   try {
     const qr = q(0, 'M');
     qr.addData(text);

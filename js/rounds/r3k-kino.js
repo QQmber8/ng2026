@@ -308,6 +308,8 @@ export function publicHost(rs, ctx = {}) {
     round: 'r3k', view: 'kino', phase: rs.phase,
     block: bl ? bl.title : null, blockN: rs.b + 1, blocks: rs.blocks.length, type: bl ? bl.type : null,
     n: it ? rs.i + 1 : 0, total: bl ? bl.items.length : 0,
+    // item id: the host remote looks the film up in content/kino.json itself (never sent to the phones' views)
+    id: it ? it.id : null,
     q: it ? promptText(it) : bl ? bl.title : title,
     answer: it && rev ? answerText(it) : null,
     price: shout && it ? (rev ? rs.price : priceAt(rs, now)) : null,

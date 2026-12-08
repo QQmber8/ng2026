@@ -7,7 +7,8 @@ globalThis.localStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null)
 globalThis.document = { createElement: () => ({ style: {}, setAttribute() {} }), activeElement: null };
 
 const { createMusic, checkClip, ERR_TIMEOUT } = await import('../js/host/music.js');
-const { applyOverrides, saveOverride, OVERRIDES_KEY } = await import('../js/host/music-check.js');
+const { applyOverrides, saveOverride, OVERRIDES_KEY, m2Key, itemClip } = await import('../js/host/music-check.js');
+const { cleanItem } = await import('../js/rounds/r1-music2.js');
 
 // behavior per video id: 'play' (default), an error code number, 'stall' (never starts)
 function fakeYT(behavior = {}) {
@@ -150,20 +151,28 @@ test('checkClip: ok with used id, error when nothing plays', async () => {
   assert.deepEqual({ ok: r2.ok, usedId: r2.usedId, error: r2.error }, { ok: false, usedId: null, error: 150 });
 });
 
-test('applyOverrides applies saved start/dur to songs and quiz clips', () => {
+test('applyOverrides: round-1 items (music2) by id, quiz clips by yt; a stale correction is ignored', () => {
   store.delete(OVERRIDES_KEY);
-  saveOverride('A', { start: 14 });
+  saveOverride(m2Key('l1'), { yt: 'YL', start: 49, stopAt: 62.5 });
+  saveOverride(m2Key('c1'), { yt: 'OLD', start: 1 });               // main recording changed since: ignored
   saveOverride('Q', { start: 4, dur: 9 });
-  const songs = { sections: [{ title: '70-е', songs: [{ title: 's', yt: 'A', start: 10, dur: 12, alts: [] }, { title: 't', yt: 'B', start: 0, dur: 12, alts: [] }] }] };
-  const out = applyOverrides(songs);
-  assert.equal(out.sections[0].songs[0].start, 14);
-  assert.equal(out.sections[0].songs[0].dur, 12);
-  assert.equal(out.sections[0].songs[1].start, 0);
-  assert.equal(songs.sections[0].songs[0].start, 10, 'input not mutated');
+  const music2 = { items: [
+    { id: 'l1', mode: 'line', yt: 'YL', alts: ['A1', 'A2'], altStarts: { A1: 55 }, start: 50, stopAt: 62, title: 'L' },
+    { id: 'c1', mode: 'chorus', yt: 'YC', start: 30, title: 'C' },
+  ] };
+  const out = applyOverrides(music2);
+  assert.deepEqual([out.items[0].start, out.items[0].stopAt, out.items[0].altStarts.A1], [49, 62.5, 54]);
+  assert.equal(out.items[1].start, 30);
+  assert.equal(music2.items[0].start, 50, 'input not mutated');
+  // the round plays the corrected clip; the measured alt keeps its stop point (start moved, length grew by 1.5 s)
+  const it = cleanItem(out.items[0], 0);
+  const clip = itemClip(it);
+  assert.deepEqual([clip.yt, clip.start, clip.dur, clip.starts.A1], ['YL', 49, 13.5, 54]);
   const quiz = { questions: [{ id: 'q6', clip: { yt: 'Q', start: 0, dur: 12, alts: [] } }, { id: 'q1' }] };
   const oq = applyOverrides(quiz);
   assert.deepEqual([oq.questions[0].clip.start, oq.questions[0].clip.dur], [4, 9]);
-  assert.deepEqual(JSON.parse(store.get(OVERRIDES_KEY)), { A: { start: 14 }, Q: { start: 4, dur: 9 } });
+  saveOverride(m2Key('l1'), null);
+  assert.equal(applyOverrides(music2).items[0].start, 50, 'reset');
 });
 
 // ---- fix-B 08.12: status() for the red "не играет" line; replay after a total failure

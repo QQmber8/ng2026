@@ -37,12 +37,14 @@ function run(rs, list) {
 const buzz = (team, qid, at) => ({ type: 'r1/phone', team, kind: 'answer', payload: { qid, value: 1 }, at });
 const bid = (team, qid, v, at) => ({ type: 'r1/phone', team, kind: 'bet', payload: { qid, value: v, bet: v }, at });
 
-// to the first chorus song playing (intro → practice → card → play); the song starts at 5100
-function toChorus(content = FIX, extra) {
+// render's report "the player of this play really plays now" (on) / "stopped playing" (off)
+const clock = (rs, at, on = true, extra) => R.reduce(rs, { type: 'r1/clock', tok: R.runTok(rs), on }, ctx(at, extra)).rs;
+// to the first chorus song playing (intro → practice → card → play); the song starts (and is heard) at 5100
+function toChorus(content = FIX, extra, heard = true) {
   let rs = R.init(content);
   ({ rs } = run(rs, [[{ type: 'r1/next' }, -6000, extra], [{ type: 'r1/next' }, -5000, extra], [{ type: 'r1/tick' }, 5100, extra]]));
   assert.equal(rs.phase, 'play');
-  return rs;
+  return heard ? clock(rs, 5100, true, extra) : rs;
 }
 // Space (or a tick on a card) every second until stop(rs)
 function drive(rs, t, stop, extra) {
@@ -85,7 +87,7 @@ test('clipOf: alt start shifts start and the line stop point by the same delta',
 test('practice: buzz order shown, nothing counted, R = again', () => {
   let rs = R.init(FIX);
   let score;
-  ({ rs, score } = run(rs, [[{ type: 'r1/next' }, 1000], [buzz('t2', 'p.1', 1500), 1500], [buzz('t1', 'p.1', 1620), 1620], [buzz('t2', 'p.1', 1700), 1700]]));
+  ({ rs, score } = run(rs, [[{ type: 'r1/next' }, 1000], [buzz('t2', `p.${rs.nonce}.1`, 1500), 1500], [buzz('t1', `p.${rs.nonce}.1`, 1620), 1620], [buzz('t2', `p.${rs.nonce}.1`, 1700), 1700]]));
   assert.equal(rs.phase, 'practice');
   assert.deepEqual(rs.prac.presses.map((p) => p.team), ['t2', 't1']);
   assert.deepEqual(R.answered(rs, ctx(1700)), ['t2', 't1']);
@@ -96,7 +98,7 @@ test('practice: buzz order shown, nothing counted, R = again', () => {
   ({ rs } = run(rs, [[{ type: 'r1/replay' }, 2000]]));
   assert.equal(rs.prac.win, 2);
   assert.deepEqual(rs.prac.presses, []);
-  assert.equal(R.phoneFor(rs, ctx(2000), 't2').qid, 'p.2');
+  assert.equal(R.phoneFor(rs, ctx(2000), 't2').qid, `p.${rs.nonce}.2`);
   ({ rs, score } = run(rs, [[{ type: 'r1/next' }, 3000]]));
   assert.equal(rs.phase, 'card');
   assert.deepEqual(score, []);
@@ -122,7 +124,7 @@ test('cards: block card auto-advances after 3 s; joker card before the joker son
 
 test('chorus: first press wins, presses within 300 ms are shown, music pauses', () => {
   let rs = toChorus();                                         // play started at 5100
-  const qid = `c1.${rs.win}`;
+  const qid = R.buzzQid(rs);
   ({ rs } = run(rs, [[buzz('t2', qid, 6100), 6100], [buzz('t1', qid, 6350), 6350], [buzz('t3', qid, 6500), 6500]]));
   assert.equal(rs.phase, 'buzz');
   assert.equal(rs.first, 't2');
@@ -140,22 +142,23 @@ test('chorus: first press wins, presses within 300 ms are shown, music pauses', 
 test('chorus price: 3 → 2 → 1 by heard time; the clock stops while a team answers', () => {
   assert.deepEqual([0, 4999, 5000, 9999, 10000, 19000].map(R.priceAt), [3, 3, 2, 2, 1, 1]);
   let rs = toChorus();                                          // runFrom 5100
-  ({ rs } = run(rs, [[buzz('t1', `c1.${rs.win}`, 11100), 11100]])); // 6 s heard
+  ({ rs } = run(rs, [[buzz('t1', R.buzzQid(rs), 11100), 11100]])); // 6 s heard
   assert.equal(rs.buzzPrice, 2);
   assert.equal(rs.playedMs, 6000);
   ({ rs } = run(rs, [[{ type: 'r1/wrong' }, 21100]]));         // 10 s of answering do not count
   assert.equal(rs.phase, 'play');
   assert.equal(rs.mcmd.op, 'resume');
-  ({ rs } = run(rs, [[buzz('t2', `c1.${rs.win}`, 23100), 23100]])); // 8 s heard
+  rs = clock(rs, 21100);                                        // the player plays again
+  ({ rs } = run(rs, [[buzz('t2', R.buzzQid(rs), 23100), 23100]])); // 8 s heard
   assert.equal(rs.buzzPrice, 2);
 });
 
 test('chorus: wrong locks the team for this song, new button for the others; all wrong -> reveal', () => {
   let rs = toChorus();
-  const q1 = `c1.${rs.win}`;
+  const q1 = R.buzzQid(rs);
   ({ rs } = run(rs, [[buzz('t1', q1, 6000), 6000], [{ type: 'r1/wrong' }, 8000]]));
   assert.deepEqual(rs.locked, ['t1']);
-  const q2 = `c1.${rs.win}`;
+  const q2 = R.buzzQid(rs);
   assert.notEqual(q1, q2);
   assert.equal(R.phoneFor(rs, ctx(8000), 't1').locked, true);
   assert.equal(R.phoneFor(rs, ctx(8000), 't2').qid, q2);
@@ -165,7 +168,7 @@ test('chorus: wrong locks the team for this song, new button for the others; all
   assert.equal(r.rs, rs);                                      // host digit for a locked team ignored too
   r = R.reduce(rs, buzz('t2', q1, 8500), ctx(8500));
   assert.equal(r.rs, rs);                                      // old window qid ignored
-  ({ rs } = run(rs, [[buzz('t2', q2, 9000), 9000], [{ type: 'r1/wrong' }, 10000], [buzz('t3', `c1.${rs.win + 1}`, 11000), 11000]]));
+  ({ rs } = run(rs, [[buzz('t2', q2, 9000), 9000], [{ type: 'r1/wrong' }, 10000], [buzz('t3', `c1.${rs.nonce}.${rs.win + 1}`, 11000), 11000]]));
   assert.equal(rs.first, 't3');
   let score;
   ({ rs, score } = run(rs, [[{ type: 'r1/wrong' }, 12000]]));
@@ -178,7 +181,7 @@ test('chorus: right gives the price; joker doubles; reveal keeps the song playin
   let rs = toChorus();                                          // c1: not the joker
   assert.equal(R.isJoker(rs), false);
   let score;
-  ({ rs, score } = run(rs, [[buzz('t3', `c1.${rs.win}`, 6000), 6000], [{ type: 'r1/right' }, 9000]]));
+  ({ rs, score } = run(rs, [[buzz('t3', R.buzzQid(rs), 6000), 6000], [{ type: 'r1/right' }, 9000]]));
   assert.deepEqual(score.map((e) => [e.team, e.pts]), [['t3', 3]]);
   assert.equal(rs.phase, 'reveal');
   assert.deepEqual(rs.mcmd, { op: 'more', sec: 12 });
@@ -186,7 +189,7 @@ test('chorus: right gives the price; joker doubles; reveal keeps the song playin
   assert.equal(R.phoneFor(rs, ctx(9000), 't3').tone, 'good');
   ({ rs } = run(rs, [[{ type: 'r1/next' }, 11000]]));
   assert.equal(rs.phase, 'joker');                              // the joker card before c2
-  ({ rs, score } = run(rs, [[{ type: 'r1/tick' }, 14000], [buzz('t1', `c2.${rs.win + 1}`, 15000), 15000], [{ type: 'r1/right' }, 16000]]));
+  ({ rs, score } = run(rs, [[{ type: 'r1/tick' }, 14000], [buzz('t1', `c2.${rs.nonce}.${rs.win + 1}`, 15000), 15000], [{ type: 'r1/right' }, 16000]]));
   assert.equal(R.phoneFor(rs, ctx(16000), 't1').tone, 'good');
   assert.deepEqual(score.map((e) => [e.team, e.pts]), [['t1', 6]]); // joker: 3 × 2
 });
@@ -204,6 +207,134 @@ test('chorus: 20 s heard without a right answer -> reveal, no points; Space skip
   assert.deepEqual(score, []);
 });
 
+test('clock: price and the 20-s limit run only while the player really plays (loading, P pause, reload)', () => {
+  let rs = toChorus(FIX, undefined, false);                    // Space at 5100, YouTube still loading
+  assert.equal(rs.runFrom, null);
+  ({ rs } = run(rs, [[{ type: 'r1/tick' }, 5100 + 30000]]));
+  assert.equal(rs.phase, 'play');                               // 30 s of loading: no 20-s reveal
+  assert.equal(R.played(rs, 35100), 0);
+  let b = R.reduce(rs, buzz('t1', R.buzzQid(rs), 35100), ctx(35100)).rs;
+  assert.equal(b.buzzPrice, 3);                                 // nothing heard yet -> price 3
+  rs = clock(rs, 36000);                                        // plays from 36000
+  assert.equal(R.reduce(rs, { type: 'r1/clock', tok: R.runTok(rs), on: true }, ctx(36500)).rs, rs, 'repeated report: no-op');
+  assert.equal(R.reduce(rs, { type: 'r1/clock', tok: '0|999', on: false }, ctx(37000)).rs, rs, 'other play: ignored');
+  rs = clock(rs, 39000, false);                                 // host pressed P after 3 s
+  assert.equal(rs.playedMs, 3000);
+  ({ rs } = run(rs, [[{ type: 'r1/tick' }, 80000]]));
+  assert.equal(rs.phase, 'play');                               // paused: no limit, price frozen
+  assert.equal(R.priceAt(R.played(rs, 80000)), 3);
+  rs = clock(rs, 80000);                                        // P again
+  b = R.reduce(rs, buzz('t2', R.buzzQid(rs), 83000), ctx(83000)).rs;
+  assert.equal(b.buzzPrice, 2);                                 // 3 + 3 s heard
+  assert.equal(b.playedMs, 6000);
+  assert.equal(R.reduce(b, { type: 'r1/clock', tok: R.runTok(b), on: true }, ctx(83100)).rs, b, 'no clock while a team answers');
+  ({ rs } = run(rs, [[{ type: 'r1/tick' }, 80000 + 16999]]));
+  assert.equal(rs.phase, 'play');
+  ({ rs } = run(rs, [[{ type: 'r1/tick' }, 80000 + 17000]]));
+  assert.equal(rs.phase, 'reveal');                             // 3 + 17 = 20 s heard
+  // reload mid-song: the page reports "not playing" until R; R starts the clock from zero again
+  let r = toChorus();
+  r = JSON.parse(JSON.stringify(clock(r, 7100, false)));
+  assert.equal(r.playedMs, 2000);
+  ({ rs: r } = run(r, [[{ type: 'r1/replay' }, 9000]]));
+  assert.equal(r.mcmd.op, 'play');
+  assert.deepEqual([r.playedMs, r.runFrom], [0, null]);
+  // line: the 2.5-s fallback counts heard music too
+  let l = R.init(FIX);
+  ({ rs: l } = drive(l, 0, atCard('line')));
+  ({ rs: l } = run(l, [[{ type: 'r1/tick' }, l.cardUntil]]));
+  const T = l.phaseAt;
+  ({ rs: l } = run(l, [[{ type: 'r1/tick' }, T + 12000 + 2500]]));
+  assert.equal(l.phase, 'play');                                // never played: no «Продолжите»
+  l = clock(l, T + 3000);
+  ({ rs: l } = run(l, [[{ type: 'r1/tick' }, T + 3000 + 14499]]));
+  assert.equal(l.phase, 'play');
+  ({ rs: l } = run(l, [[{ type: 'r1/tick' }, T + 3000 + 14500]]));
+  assert.equal(l.phase, 'cont');
+});
+
+test('off screen (scoreboard / lobby): nothing moves by itself, phones pause; deadlines move by the time away', () => {
+  const away = (rs, at, on) => R.reduce(rs, { type: 'r1/tick', away: on }, ctx(at)).rs;
+  // a block card: frozen while away, then the rest of its 3 s
+  let rs = R.init(FIX);
+  ({ rs } = run(rs, [[{ type: 'r1/next' }, 0], [{ type: 'r1/next' }, 1000]]));
+  assert.equal(rs.phase, 'card');
+  const until = rs.cardUntil;                                   // 4000
+  rs = away(rs, 2000, true);
+  ({ rs } = run(rs, [[{ type: 'r1/tick' }, until + 60000]]));
+  assert.equal(rs.phase, 'card');
+  assert.deepEqual(R.phoneFor(rs, ctx(until + 60000), 't1'), { view: 'wait', text: 'Пауза — на экране счёт' });
+  rs = away(rs, 12000, false);                                  // 10 s away
+  assert.equal(rs.cardUntil, until + 10000);
+  ({ rs } = run(rs, [[{ type: 'r1/tick' }, until + 9999]]));
+  assert.equal(rs.phase, 'card');
+  ({ rs } = run(rs, [[{ type: 'r1/tick' }, until + 10000]]));
+  assert.equal(rs.phase, 'play');
+  // a chorus: the clock stops, no 20-s reveal, ЗНАЕМ! closed and ignored; back -> clock again once the music plays
+  let c = toChorus();                                           // heard from 5100
+  c = away(c, 9100, true);
+  assert.deepEqual([c.playedMs, c.runFrom], [4000, null]);
+  ({ rs: c } = run(c, [[{ type: 'r1/tick' }, 60000]]));
+  assert.equal(c.phase, 'play');
+  assert.equal(R.phoneFor(c, ctx(60000), 't1').view, 'wait');
+  assert.equal(R.reduce(c, buzz('t1', R.buzzQid(c), 60000), ctx(60000)).rs, c, 'press while away ignored');
+  assert.equal(R.reduce(c, { type: 'r1/tick', clock: { tok: R.runTok(c), on: true } }, ctx(60000)).rs, c, 'no clock while away');
+  c = away(c, 70000, false);
+  c = R.reduce(c, { type: 'r1/tick', clock: { tok: R.runTok(c), on: true } }, ctx(70500)).rs;  // the shell resumed the music
+  assert.equal(R.phoneFor(c, ctx(70500), 't1').open, true);
+  const b = R.reduce(c, buzz('t2', R.buzzQid(c), 71500), ctx(71500)).rs;
+  assert.deepEqual([b.phase, b.playedMs, b.buzzPrice], ['buzz', 5000, 2]);
+  ({ rs: c } = run(c, [[{ type: 'r1/tick' }, 70500 + 15999]]));
+  assert.equal(c.phase, 'play');
+  ({ rs: c } = run(c, [[{ type: 'r1/tick' }, 70500 + 16000]]));
+  assert.equal(c.phase, 'reveal');                              // 4 + 16 = 20 s heard
+  // sealed bids: the 10-s window is frozen while away
+  let a = toAuction();
+  const dl = a.deadline;                                        // 33000
+  a = away(a, 25000, true);
+  ({ rs: a } = run(a, [[{ type: 'r1/tick' }, dl + 30000]]));
+  assert.equal(a.phase, 'bid');
+  a = away(a, 45000, false);
+  assert.equal(a.deadline, dl + 20000);
+  ({ rs: a } = run(a, [[bid('t1', R.bidQid(a), 2, 46000), 46000], [{ type: 'r1/tick' }, dl + 19999]]));
+  assert.deepEqual([a.phase, a.bids.t1.n], ['bid', 2]);
+  ({ rs: a } = run(a, [[{ type: 'r1/tick' }, dl + 20000]]));
+  assert.equal(a.phase, 'bids');
+  // the summary is never frozen
+  const end = { ...R.init(FIX), phase: 'end' };
+  assert.equal(R.reduce(end, { type: 'r1/tick', away: true }, ctx(1)).rs, end);
+});
+
+test('buzz and bid codes carry a random part per round init: an old press never matches after «заново»', () => {
+  const a = R.init(FIX);
+  const b = R.init(FIX);
+  assert.match(a.nonce, /^[0-9a-z]+$/);
+  assert.notEqual(a.nonce, b.nonce);
+  let pa = R.reduce(a, { type: 'r1/next' }, ctx(1000)).rs;
+  let pb = R.reduce(b, { type: 'r1/next' }, ctx(1000)).rs;
+  const old = R.phoneFor(pa, ctx(1000), 't1').qid;
+  assert.notEqual(old, R.phoneFor(pb, ctx(1000), 't1').qid);
+  assert.equal(R.reduce(pb, buzz('t1', old, 1500), ctx(1500)).rs, pb, 'old practice press ignored');
+  assert.equal(R.reduce(pa, buzz('t1', old, 1500), ctx(1500)).rs.prac.presses.length, 1);
+  // chorus and bids too; the same game keeps its codes over a reload (JSON)
+  const ca = toChorus();
+  const cb = toChorus();
+  assert.equal(R.reduce(cb, buzz('t1', R.buzzQid(ca), 6000), ctx(6000)).rs, cb);
+  assert.equal(R.buzzQid(JSON.parse(JSON.stringify(ca))), R.buzzQid(ca));
+  const aa = toAuction();
+  const ab = toAuction();
+  assert.equal(R.reduce(ab, bid('t1', R.bidQid(aa), 2, 24000), ctx(24000)).rs, ab);
+  // through the real reducer: «Заново с этими командами» re-inits r1 with a new code
+  const C = { rounds: { r1: R }, content: { r1: FIX } };
+  let st = S.initialState({ room: 'ROOM1' });
+  st = { ...st, teams: TEAMS.map((t) => ({ ...t })), screen: 'lobby' };
+  st = S.reduce(st, { type: 'round/start', id: 'r1' }, { ...C, now: 1 });
+  const n1 = st.rounds.r1.nonce;
+  st = S.reduce(st, { type: 'game/restart-keep-teams' }, { ...C, now: 2 });
+  st = S.reduce(st, { type: 'round/start', id: 'r1' }, { ...C, now: 3 });
+  assert.notEqual(st.rounds.r1.nonce, n1);
+});
+
 test('guard: a second next / right within 700 ms is a double press', () => {
   let rs = R.init(FIX);
   ({ rs } = run(rs, [[{ type: 'r1/next' }, 1000]]));
@@ -213,7 +344,7 @@ test('guard: a second next / right within 700 ms is a double press', () => {
   // Enter does not skip a playing song (a buzz that did not arrive must not lose the song)
   let c = toChorus();
   assert.equal(R.reduce(c, { type: 'r1/right' }, ctx(9000)).rs, c);
-  ({ rs: c } = run(c, [[buzz('t1', `c1.${c.win}`, 9000), 9000], [{ type: 'r1/right' }, 9300], [{ type: 'r1/right' }, 9800]]));
+  ({ rs: c } = run(c, [[buzz('t1', R.buzzQid(c), 9000), 9000], [{ type: 'r1/right' }, 9300], [{ type: 'r1/right' }, 9800]]));
   assert.equal(c.phase, 'reveal');
   const again = R.reduce(c, { type: 'r1/right' }, ctx(9900));   // 600 ms after the right: ignored (not the next song)
   assert.equal(again.rs, c);
@@ -221,9 +352,9 @@ test('guard: a second next / right within 700 ms is a double press', () => {
 
 test('reload mid-song: state survives JSON and continues identically', () => {
   let rs = toChorus();
-  ({ rs } = run(rs, [[buzz('t2', `c1.${rs.win}`, 7000), 7000], [buzz('t1', `c1.${rs.win}`, 7100), 7100]]));
+  ({ rs } = run(rs, [[buzz('t2', R.buzzQid(rs), 7000), 7000], [buzz('t1', R.buzzQid(rs), 7100), 7100]]));
   const copy = JSON.parse(JSON.stringify(rs));
-  const steps = [[{ type: 'r1/wrong' }, 9000], [buzz('t1', `c1.${rs.win + 1}`, 10000), 10000], [{ type: 'r1/right' }, 12000]];
+  const steps = [[{ type: 'r1/wrong' }, 9000], [buzz('t1', `c1.${rs.nonce}.${rs.win + 1}`, 10000), 10000], [{ type: 'r1/right' }, 12000]];
   const a = run(rs, steps);
   const b = run(copy, steps);
   assert.deepEqual(b.rs, a.rs);
@@ -277,7 +408,7 @@ test('auction: sealed bids, lowest wins, tie -> earlier, pass excluded; points 3
   let rs = toAuction();
   assert.equal(rs.phase, 'bid');
   assert.equal(R.current(rs).id, 'a1');
-  const q = 'a1.bid';
+  const q = R.bidQid(rs);
   ({ rs } = run(rs, [[bid('t1', q, 2, 23500), 23500], [bid('t3', q, 0, 23600), 23600]]));
   assert.deepEqual(R.publicHost(rs, ctx(23600)).bidded, ['t1', 't3']);
   assert.equal(R.publicHost(rs, ctx(23600)).bids, undefined);  // sealed: no values on the remote / phones
@@ -296,10 +427,14 @@ test('auction: sealed bids, lowest wins, tie -> earlier, pass excluded; points 3
   assert.deepEqual(score.map((e) => [e.team, e.pts]), [['t1', 3]]);
   // wrong -> others shout for +1 (not the winner)
   let w = toAuction();
-  ({ rs: w } = run(w, [[bid('t2', q, 5, 23500), 23500], [{ type: 'r1/tick' }, 33600]]));
+  ({ rs: w } = run(w, [[bid('t2', R.bidQid(w), 5, 23500), 23500], [{ type: 'r1/tick' }, 33600]]));
   assert.equal(w.phase, 'bids');
   assert.equal(w.winner, 't2');
-  ({ rs: w } = run(w, [[{ type: 'r1/next' }, 34400], [{ type: 'r1/tick' }, 34400 + 5000 + 2500]]));
+  ({ rs: w } = run(w, [[{ type: 'r1/next' }, 34400]]));
+  w = clock(w, 35400);                                          // YouTube needed 1 s to start
+  ({ rs: w } = run(w, [[{ type: 'r1/tick' }, 34400 + 5000 + 2500]]));
+  assert.equal(w.phase, 'auPlay');                             // 6.5 s heard < 5 s + 2.5 s slack
+  ({ rs: w } = run(w, [[{ type: 'r1/tick' }, 35400 + 5000 + 2500]]));
   assert.equal(w.phase, 'auAnswer');                           // fallback without the player's "ended"
   ({ rs: w, score } = run(w, [[{ type: 'r1/wrong' }, 42000], [{ type: 'r1/d2' }, 42500], [{ type: 'r1/d3' }, 42600]]));
   assert.equal(w.phase, 'auSteal');
@@ -308,7 +443,7 @@ test('auction: sealed bids, lowest wins, tie -> earlier, pass excluded; points 3
   assert.equal(w.phase, 'reveal');
   // right with N ≥ 3 -> 2 points
   let r3 = toAuction();
-  ({ rs: r3 } = run(r3, [[bid('t3', q, 3, 23500), 23500], [{ type: 'r1/next' }, 25100], [{ type: 'r1/next' }, 26000]]));
+  ({ rs: r3 } = run(r3, [[bid('t3', R.bidQid(r3), 3, 23500), 23500], [{ type: 'r1/next' }, 25100], [{ type: 'r1/next' }, 26000]]));
   ({ rs: r3, score } = run(r3, [[{ type: 'r1/right' }, 27000]]));  // right while it plays
   assert.deepEqual(score.map((e) => [e.team, e.pts]), [['t3', 2]]);
   // nobody bids -> everybody hears 5 s, then anyone shouts
@@ -325,7 +460,7 @@ test('live mode: digits mark the first team (chorus) and the winning team + seco
   const L = { live: true };
   let rs = toChorus(FIX, L);
   assert.equal(R.phoneFor(rs, ctx(5200, L), 't1').view, 'wait');
-  assert.equal(R.reduce(rs, buzz('t1', `c1.${rs.win}`, 6000), ctx(6000, L)).rs, rs);
+  assert.equal(R.reduce(rs, buzz('t1', R.buzzQid(rs), 6000), ctx(6000, L)).rs, rs);
   ({ rs } = run(rs, [[{ type: 'r1/d2' }, 6000, L]]));
   assert.equal(rs.phase, 'buzz');
   assert.equal(rs.first, 't2');
@@ -375,7 +510,7 @@ test('publicHost never carries the answer before the reveal; keyHints per phase'
   const hasAnswer = (o) => /C1|"title"|artist/.test(JSON.stringify(o));
   assert.equal(hasAnswer(R.publicHost(rs, ctx(6000))), false);
   assert.equal(hasAnswer(R.phoneFor(rs, ctx(6000), 't1')), false);
-  ({ rs } = run(rs, [[buzz('t1', `c1.${rs.win}`, 6000), 6000]]));
+  ({ rs } = run(rs, [[buzz('t1', R.buzzQid(rs), 6000), 6000]]));
   assert.equal(hasAnswer(R.publicHost(rs, ctx(6000))), false);
   assert.ok(R.keyHints(rs, ctx(6000)).includes('Enter — верно'));
   ({ rs } = run(rs, [[{ type: 'r1/right' }, 7000]]));
