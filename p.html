@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0A0F1E">
+<meta name="color-scheme" content="dark">
+<meta name="format-detection" content="telephone=no">
+<meta name="robots" content="noindex">
+<title>Новогодняя игра</title>
+<link rel="stylesheet" href="css/phone.css">
+<script src="vendor/mqtt.min.js"></script>
+<script type="module" src="js/phone/app.js"></script>
+</head>
+<body>
+<div id="app" class="app">
+  <div class="wait"><div class="spinner" aria-hidden="true"></div><p class="wait-t">Загружаем игру…</p></div>
+</div>
+<script nomodule>
+  document.getElementById('app').innerHTML = '<div class="wait"><p class="wait-t">Этот браузер устарел — отвечайте вслух ведущему</p></div>';
+</script>
+</body>
+</html>
