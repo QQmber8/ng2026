@@ -1,0 +1,475 @@
+// Host shell (SHELL): boot, state + persistence, network wiring, keys, render loop.
+// Rule of the house: nothing a round, the network or YouTube does may take the screen down —
+// every outside call is wrapped, errors are logged and shown as a small toast.
+import { initialState, reduce, publicView, roundContext } from '../core/state.js';
+import * as store from '../core/store.js';
+import { createLink } from '../core/net.js';
+import { randomId, roomCode } from '../core/ids.js';
+import { ROUND_MAP, ROUND_ERRORS } from '../rounds/index.js';
+import * as screens from './screens.js';
+
+// ---------- optional modules (a broken file must not stop the game) ----------
+async function optional(path) {
+  try { return await import(path); } catch (e) { console.error(`[app] ${path} failed to load:`, e); return null; }
+}
+const [musicMod, checkMod] = await Promise.all([optional('./music.js'), optional('./music-check.js')]);
+
+const noop = () => {};
+const MUSIC_STUB = {
+  ready: Promise.resolve(false), lastError: null, stub: true,
+  play: noop, replay: noop, extend: noop, stop: noop, fadeOut: () => Promise.resolve(), pause: noop, resume: noop,
+  togglePause: noop, setVisible: noop, isPlaying: () => false, currentTime: () => 0,
+};
+
+// ---------- DOM ----------
+const $ = (id) => document.getElementById(id);
+const shellEl = $('shell');
+const gameEl = $('game');
+const topEl = $('topbar');
+const stageEl = $('stage');
+const boardEl = $('board');
+const toastEl = $('toast');
+
+function toast(text, bad = false) {
+  const d = document.createElement('div');
+  d.textContent = text;
+  if (bad) d.className = 'bad';
+  toastEl.appendChild(d);
+  while (toastEl.children.length > 3) toastEl.firstChild.remove();
+  setTimeout(() => d.remove(), 2800);
+}
+let lastErrToast = 0;
+function reportError(where, e) {
+  console.error(`[app] ${where}:`, e);
+  const now = Date.now();
+  if (now - lastErrToast > 4000) { lastErrToast = now; toast(`Сбой: ${where} — игра продолжается`, true); }
+}
+window.addEventListener('error', (e) => reportError('скрипт', e.error || e.message));
+window.addEventListener('unhandledrejection', (e) => reportError('скрипт', e.reason));
+
+// ---------- music ----------
+let music = MUSIC_STUB;
+try { if (musicMod) music = musicMod.createMusic($('music')); } catch (e) { reportError('музыка', e); }
+
+// ---------- content ----------
+const FILES = [['r1', 'songs', 'Песни'], ['r2', 'quiz', 'Вопросы'], ['r4', 'bat', 'Бита'], ['r5', 'final', 'Финал']];
+const raw = {};
+const content = {};
+const contentErrors = [];
+const contentInfo = [];
+await Promise.all(FILES.map(async ([rid, file, label]) => {
+  try {
+    const r = await fetch(`content/${file}.json`, { cache: 'no-cache' });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    raw[file] = await r.json();
+  } catch (e) {
+    contentErrors.push(`content/${file}.json — ${e && e.message ? e.message : e}`);
+    raw[file] = null;
+  }
+  const c = raw[file];
+  const n = !c ? 0 : Array.isArray(c.questions) ? c.questions.length : Array.isArray(c.sections) ? c.sections.reduce((a, s) => a + ((s.songs || []).length), 0) : 0;
+  contentInfo.push({ rid, label, ok: !!c, n });
+}));
+contentInfo.sort((a, b) => FILES.findIndex((f) => f[0] === a.rid) - FILES.findIndex((f) => f[0] === b.rid));
+function applyContent() {
+  for (const [rid, file] of FILES) {
+    let c = raw[file];
+    try { if (c && checkMod && checkMod.applyOverrides && (file === 'songs' || file === 'quiz')) c = checkMod.applyOverrides(c); } catch (e) { reportError('правки музыки', e); }
+    content[rid] = c || undefined;
+  }
+}
+applyContent();
+
+// ---------- state ----------
+const P = new URLSearchParams(location.search);
+const urlRoom = (P.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12) || null;
+const SAVED_AT = 'ng26.savedAt.';
+function savedAt(room) { try { return Number(localStorage.getItem(SAVED_AT + room)) || 0; } catch { return 0; } }
+const saved = urlRoom ? store.load(urlRoom) : store.load();
+
+let state = null; // null = start screen, no game chosen yet
+const boot = { saved, savedAt: saved ? savedAt(saved.room) : 0, contentErrors, ignoreErrors: false };
+let net = { connected: 0, total: 3, seen: false, brokers: [] };
+let link = null;
+let linkRoom = null;
+let prevScreen = null; // where S / Esc return to from the scoreboard and the music check
+let standby = false; // another tab took over this game
+
+const now = () => Date.now();
+const ctx = () => ({ now: now(), rounds: ROUND_MAP, content });
+// ctx for round.render: built by state.js so it matches what the reducer gives rounds (teams, live, now, scores)
+const rctx = () => roundContext(state, ctx());
+function scoresNow() {
+  const out = {};
+  for (const t of state.teams) out[t.id] = 0;
+  for (const e of state.scoreLog) out[e.team] = (out[e.team] || 0) + e.pts;
+  return out;
+}
+
+let warnedSave = false;
+function persist() {
+  if (store.save(state)) {
+    try { localStorage.setItem(SAVED_AT + state.room, String(now())); } catch { /* ignore */ }
+  } else if (!warnedSave) {
+    warnedSave = true;
+    toast('Браузер не сохраняет игру — нажми «Сохранить копию» в настройке', true);
+  }
+}
+function publish() {
+  if (!link) return;
+  try { link.publishState(publicView(state, ctx())); } catch (e) { reportError('отправка на телефоны', e); }
+}
+
+function dispatch(action) {
+  if (!state || standby || !action || typeof action.type !== 'string') return false;
+  let next;
+  try { next = reduce(state, action, ctx()); } catch (e) { reportError('ход игры', e); return false; }
+  if (next === state) return false;
+  // remember where the scoreboard / music check was opened from (keyboard or host remote alike)
+  const overlay = (x) => x === 'scores' || x === 'music-check';
+  if (next.screen !== state.screen && overlay(next.screen) && !overlay(state.screen)) prevScreen = state.screen;
+  state = next;
+  persist();
+  publish();
+  scheduleRender();
+  return true;
+}
+
+// ---------- network ----------
+const tabId = randomId(8);
+const bc = typeof BroadcastChannel === 'function' ? new BroadcastChannel('ng26-host') : null;
+if (bc) {
+  bc.onmessage = (e) => {
+    const m = e.data || {};
+    if (m.type === 'claim' && state && m.room === state.room && m.tab !== tabId && !standby) {
+      standby = true;
+      if (link) { try { link.close(); } catch { /* ignore */ } link = null; linkRoom = null; }
+      $('standby').hidden = false;
+    }
+  };
+}
+function connect() {
+  if (link && linkRoom === state.room) { publish(); return; }
+  if (link) { try { link.close(); } catch { /* ignore */ } }
+  link = null;
+  net = { connected: 0, total: 3, seen: false, brokers: [] };
+  try {
+    link = createLink({
+      room: state.room, role: 'host', deviceId: `host-${tabId}`,
+      // ?net=off: no brokers at all — rehearse the "phones not connected" / live-mode path
+      ...(P.get('net') === 'off' ? { brokers: [] } : {}),
+      onIn: (msg) => dispatch({ type: 'phone/in', msg }),
+      onStatus: (s) => {
+        net = { ...s, seen: true, brokers: link ? link.status().brokers : [] };
+        if (s.connected > 0) publish();
+        scheduleRender();
+      },
+    });
+    net.brokers = link.status().brokers;
+  } catch (e) {
+    net = { connected: 0, total: 0, seen: true, error: String(e && e.message ? e.message : e), brokers: [] };
+    reportError('связь', e);
+  }
+  linkRoom = state.room;
+  if (bc) bc.postMessage({ type: 'claim', room: state.room, tab: tabId });
+  publish();
+}
+
+// ---------- start / load ----------
+function begin(s) {
+  state = s;
+  if (state.screen === 'start' || state.screen === 'music-check') {
+    state = reduce(state, { type: 'screen/go', screen: state.teams.length ? 'lobby' : 'setup' }, ctx());
+  }
+  if (state.screen === 'round' && !(state.roundId && ROUND_MAP[state.roundId] && state.rounds[state.roundId] !== undefined)) {
+    state = reduce(state, { type: 'screen/go', screen: 'lobby' }, ctx());
+  }
+  persist();
+  connect();
+  // F5 reopens this game; keep the rehearsal switch ?net=off if it was there
+  try { history.replaceState(null, '', `?room=${encodeURIComponent(state.room)}${P.get('net') === 'off' ? '&net=off' : ''}`); } catch { /* file:// etc. */ }
+  remount();
+}
+function continueSaved() { if (boot.saved) begin(boot.saved); }
+function startNew() {
+  const room = urlRoom && !store.load(urlRoom) ? urlRoom : roomCode();
+  const s = initialState({ room, hostKey: randomId(10) });
+  begin(reduce(s, { type: 'screen/go', screen: 'setup' }, ctx()));
+}
+async function importCopy(file) {
+  try {
+    const s = await store.importFile(file);
+    const ok = window.confirm(`Загрузить игру ${s.room} из файла? Текущее состояние на экране заменится (оно останется в браузере под своим кодом).`);
+    if (!ok) return;
+    persist();
+    begin(s);
+    toast(`Загружено: игра ${s.room}`);
+  } catch (e) {
+    toast(e && e.message ? e.message : 'Файл не загрузился', true);
+  }
+}
+
+function urls() {
+  const cap = new URL('p.html', location.href);
+  cap.search = '';
+  cap.hash = '';
+  cap.searchParams.set('r', state.room);
+  const host = new URL(cap.href);
+  host.searchParams.set('h', state.hostKey);
+  return { cap: cap.href, host: host.href };
+}
+
+// ---------- screen navigation ----------
+function go(screen) {
+  if (!state) return;
+  dispatch({ type: 'screen/go', screen });
+}
+function back() {
+  // from the scoreboard / music check to where the host was
+  let to = prevScreen;
+  if (!to || to === 'start' || to === 'scores' || to === 'music-check') to = state.roundId ? 'round' : (state.teams.length ? 'lobby' : 'setup');
+  if (to === 'round' && !(state.roundId && state.rounds[state.roundId] !== undefined)) to = 'lobby';
+  dispatch({ type: 'screen/go', screen: to });
+}
+
+// ---------- rendering ----------
+const S = {
+  get state() { return state; },
+  get net() { return net; },
+  boot, contentInfo, rounds: ROUND_MAP, roundErrors: ROUND_ERRORS,
+  dispatch, toast, go, urls, continueSaved, startNew, importCopy,
+  exportCopy() { try { store.exportFile(state); toast('Копия сохранена в «Загрузки»'); } catch (e) { reportError('сохранение копии', e); } },
+  remount,
+};
+const api = { dispatch, music, now };
+
+let mounted = null; // shell screen currently built in #shell
+let mc = null; // music-check controller
+let stageRound = null;
+let queued = false;
+function scheduleRender() {
+  if (queued) return;
+  queued = true;
+  queueMicrotask(() => { queued = false; render(); });
+}
+function remount() { mounted = null; scheduleRender(); }
+
+function render() {
+  const scr = state ? state.screen : 'start';
+  const roundOk = !!state && !!state.roundId && !!ROUND_MAP[state.roundId] && state.rounds[state.roundId] !== undefined;
+  const showGame = scr === 'round' && roundOk;
+  const showBoard = scr === 'scores' && !!state;
+  document.body.classList.toggle('is-round', showGame);
+  gameEl.hidden = !showGame;
+  if (!showBoard && !boardEl.hidden) boardEl.__sig = null;
+  boardEl.hidden = !showBoard;
+  shellEl.hidden = showGame || showBoard;
+  if (showGame) renderGame();
+  if (showBoard) { try { screens.renderBoard(boardEl, S); } catch (e) { reportError('счёт', e); } }
+  if (!showGame && !showBoard) renderShell(scr === 'round' ? 'lobby' : scr);
+}
+
+function renderGame() {
+  try { screens.renderTopbar(topEl, S); } catch (e) { reportError('верхняя строка', e); }
+  const id = state.roundId;
+  const round = ROUND_MAP[id];
+  if (stageRound !== id) {
+    stageEl.innerHTML = '';
+    stageRound = id;
+  }
+  try {
+    const err = stageEl.querySelector(':scope > .stage-err');
+    if (err) err.remove();
+    round.render(stageEl, state.rounds[id], rctx(), api);
+  } catch (e) {
+    reportError(`раунд ${id}`, e);
+    if (!stageEl.querySelector(':scope > .stage-err')) {
+      const d = document.createElement('div');
+      d.className = 'stage-err';
+      d.innerHTML = '<h2>Экран раунда не нарисовался</h2><div class="mute">Счёт и ход игры целы. Пробел — дальше, Esc — лобби.</div>';
+      stageEl.appendChild(d);
+    }
+  }
+}
+
+function renderShell(scr) {
+  if (mounted !== scr) {
+    if (mc) { try { mc.destroy(); } catch { /* ignore */ } mc = null; }
+    shellEl.innerHTML = '';
+    shellEl.onclick = null;
+    const el = document.createElement('div');
+    el.className = 'scrwrap';
+    shellEl.appendChild(el);
+    mounted = scr;
+    try {
+      if (scr === 'music-check') mountMusicCheck(el);
+      else (screens[scr] || screens.start).mount(el, S);
+    } catch (e) { reportError(`экран ${scr}`, e); }
+  }
+  const el = shellEl.firstChild;
+  if (scr === 'music-check' || !el) return;
+  try { (screens[scr] || screens.start).update(el, S); } catch (e) { reportError(`экран ${scr}`, e); }
+}
+
+function mountMusicCheck(el) {
+  const close = () => { mc = null; applyContent(); back(); };
+  if (!checkMod || typeof checkMod.renderMusicCheck !== 'function') {
+    el.innerHTML = '<div class="scr start"><h1>Проверка музыки не загрузилась</h1><div class="mute">Файл js/host/music-check.js не открылся. Игра работает, музыка — по ходу раундов.</div><button class="btn big" data-act="back">Назад (Esc)</button></div>';
+    el.onclick = (e) => { if (e.target.closest('[data-act="back"]')) back(); };
+    return;
+  }
+  el.className = 'mc-wrap';
+  mc = checkMod.renderMusicCheck(el, { songs: raw.songs, quiz: raw.quiz, music, onClose: close });
+}
+
+// ---------- ticks ----------
+setInterval(() => {
+  if (state && !standby && state.roundId && (state.screen === 'round' || state.screen === 'scores')) dispatch({ type: `${state.roundId}/tick` });
+}, 250);
+
+// ---------- keys ----------
+const RU = { KeyR: 'к', KeyX: 'ч', KeyZ: 'я', KeyS: 'ы', KeyL: 'д', KeyM: 'ь', KeyP: 'з', KeyN: 'т' };
+function roundKey(round, e) {
+  const keys = round && round.keys;
+  if (!keys || typeof keys !== 'object') return null;
+  if (Object.prototype.hasOwnProperty.call(keys, e.key)) return keys[e.key];
+  if (/^Key[A-Z]$/.test(e.code)) {
+    const lat = e.code.slice(3).toLowerCase();
+    const ru = RU[e.code];
+    for (const k of [lat, lat.toUpperCase(), ru, ru && ru.toUpperCase()]) if (k && Object.prototype.hasOwnProperty.call(keys, k)) return keys[k];
+  }
+  return null;
+}
+function isTyping(t) {
+  return !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+}
+function musicCall(fn, label) {
+  try { if (typeof music[fn] === 'function') music[fn](); toast(label); } catch (e) { reportError('музыка', e); }
+}
+function teamKey(e) {
+  const m = /^(?:Digit|Numpad)([1-4])$/.exec(e.code);
+  return m ? Number(m[1]) - 1 : -1;
+}
+function points(ti, shift) {
+  const t = state.teams[ti];
+  if (!t) return;
+  const id = state.screen === 'round' ? state.roundId : null;
+  if (id === 'r4') { toast('В этом раунде очки ставит сам раунд'); return; }
+  if (shift) {
+    if (dispatch({ type: 'score/add', team: t.id, pts: -1, note: 'вручную' })) toast(`${t.name}: −1`);
+    return;
+  }
+  const rs = id ? state.rounds[id] : null;
+  const toggles = id === 'r1' || ((id === 'r2' || id === 'r5') && (state.live || (rs && rs.mode === 'live')));
+  if (toggles) {
+    if (!dispatch({ type: `${id}/award`, team: t.id })) toast(id === 'r1' ? 'Очки — во время песни или ответа' : 'Очки ставятся на экране с ответом');
+    return;
+  }
+  if (dispatch({ type: 'score/add', team: t.id, pts: 1, note: 'вручную' })) toast(`${t.name}: +1`);
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.altKey || e.metaKey) return;
+  if (isTyping(e.target)) { if (e.key === 'Escape') e.target.blur(); return; }
+  if (e.key === ' ' || e.key === 'Backspace' || e.key === 'Enter') e.preventDefault(); // no scroll / no button re-click / no history back
+  if (e.repeat || standby) return;
+  try { onKey(e); } catch (err) { reportError('клавиша', err); }
+});
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('button, [role="button"]');
+  if (b) setTimeout(() => b.blur(), 0); // a focused button must not catch the next Space
+});
+
+function onKey(e) {
+  const code = e.code;
+  if (!state) {
+    if (boot.contentErrors.length && !boot.ignoreErrors) return;
+    if (e.key === ' ' || e.key === 'Enter') { if (boot.saved) continueSaved(); else startNew(); }
+    else if (code === 'KeyN' && boot.saved) { const b = shellEl.querySelector('[data-act="new"]'); if (b) b.click(); }
+    return;
+  }
+  const scr = state.screen;
+  const inRound = scr === 'round' && state.roundId && ROUND_MAP[state.roundId];
+
+  if (inRound) {
+    const act = roundKey(ROUND_MAP[state.roundId], e);
+    if (act) { dispatch({ type: act }); return; }
+    if (e.key === ' ' || e.key === 'Enter') { dispatch({ type: `${state.roundId}/next` }); return; }
+  }
+  if (scr === 'music-check') {
+    if (code === 'Escape' || code === 'KeyM') { if (mc) { try { mc.destroy(); } catch { /* ignore */ } mc = null; } applyContent(); back(); }
+    return;
+  }
+  const ti = teamKey(e);
+  if (ti >= 0) { if (scr === 'round' || scr === 'lobby' || scr === 'scores') points(ti, e.shiftKey); return; }
+  switch (code) {
+    case 'Backspace':
+      if (scr === 'round' || scr === 'lobby' || scr === 'scores') {
+        const last = state.scoreLog[state.scoreLog.length - 1];
+        if (last && dispatch({ type: 'score/undo' })) {
+          const t = state.teams.find((x) => x.id === last.team);
+          toast(`Отменено: ${t ? t.name : last.team} ${last.pts > 0 ? '+' : '−'}${Math.abs(last.pts)}`);
+        }
+      }
+      return;
+    case 'KeyR': musicCall('replay', 'Музыка: повтор'); return;
+    case 'KeyP': musicCall('togglePause', 'Музыка: пауза / дальше'); return;
+    case 'KeyS':
+      if (scr === 'scores') back();
+      else if (scr === 'round' || scr === 'lobby') go('scores');
+      return;
+    case 'KeyL':
+      if (scr === 'round' || scr === 'lobby' || scr === 'scores') {
+        if (dispatch({ type: 'live/toggle' })) toast(state.live ? 'Живой режим: ВКЛ — ответы ставит ведущий' : 'Живой режим: выкл — отвечают телефоны');
+      }
+      return;
+    case 'KeyM':
+      if (scr !== 'teams') go('music-check');
+      return;
+    case 'Escape':
+      if (scr === 'scores') back();
+      else if (scr === 'round') go('lobby');
+      else if ((scr === 'setup' || scr === 'teams') && state.teams.length) go('lobby');
+      return;
+    default:
+  }
+}
+
+// ---------- decorations: snow + garland (shell screens only) ----------
+(function fx() {
+  const fxEl = $('fx');
+  const bulbs = [];
+  const colors = ['#FFD36B', '#FF8F5A', '#9BE38A', '#7FB8FF', '#F2C14E'];
+  for (let i = 0; i < 26; i++) {
+    const x = 20 + i * 76;
+    const y = 18 + 14 * Math.sin((i / 25) * Math.PI * 4) ** 2;
+    bulbs.push(`<circle class="bulb" cx="${x}" cy="${y + 10}" r="7" fill="${colors[i % colors.length]}" style="animation-delay:${(i % 7) * 0.45}s;filter:drop-shadow(0 0 6px ${colors[i % colors.length]})"/>`);
+  }
+  let path = 'M0 18';
+  for (let i = 0; i <= 26; i++) path += ` Q${i * 76 - 18} 40 ${i * 76 + 20} ${18 + 14 * Math.sin((i / 25) * Math.PI * 4) ** 2}`;
+  let html = `<div class="garland"><svg viewBox="0 0 1920 70" preserveAspectRatio="none"><path d="${path}" stroke="rgba(242,193,78,.35)" stroke-width="2" fill="none"/>${bulbs.join('')}</svg></div>`;
+  for (let i = 0; i < 38; i++) {
+    const size = 2 + Math.random() * 5;
+    html += `<span class="flake" style="left:${(Math.random() * 100).toFixed(2)}vw;width:${size.toFixed(1)}px;height:${size.toFixed(1)}px;opacity:${(0.18 + Math.random() * 0.4).toFixed(2)};--dx:${(Math.random() * 80 - 40).toFixed(0)}px;animation-duration:${(14 + Math.random() * 16).toFixed(1)}s;animation-delay:-${(Math.random() * 30).toFixed(1)}s"></span>`;
+  }
+  fxEl.innerHTML = html;
+})();
+
+// ---------- debug / e2e hook (local only, no names leave the page) ----------
+window.__ng = {
+  get state() { return state; },
+  get net() { return net; },
+  scores: () => (state ? scoresNow() : null),
+  view: () => (state ? publicView(state, ctx()) : null),
+  // on-screen check for e2e: numbers in the top bar / scoreboard vs state
+  screenScores() {
+    const out = {};
+    const host = !boardEl.hidden ? boardEl : topEl;
+    const sel = host === boardEl ? '.brow' : '.chip';
+    host.querySelectorAll(sel).forEach((n) => { out[n.querySelector('.nm').textContent] = Number((n.querySelector('.sc,.pt') || {}).dataset?.v ?? n.querySelector('.sc,.pt').textContent); });
+    return out;
+  },
+  dispatch,
+};
+
+render();

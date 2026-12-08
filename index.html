@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Новый год 2026 — игра</title>
+<link rel="preload" href="fonts/montserrat-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/montserrat-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/host.css">
+<script src="vendor/mqtt.min.js"></script>
+<script src="vendor/qrcode.js"></script>
+</head>
+<body>
+<div id="fx" aria-hidden="true"></div>
+<main id="shell"><div class="scr start"><h1>Семейная игра</h1><div class="mute" id="loading">Загрузка…</div></div></main>
+<section id="game" hidden><header id="topbar" class="tb"></header><div id="stage"></div></section>
+<section id="board" hidden></section>
+<div id="music"></div>
+<div id="toast" aria-live="polite"></div>
+<div id="standby" class="scr start" hidden style="position:fixed;inset:0;z-index:30;background:#070B18">
+  <h1>Игра открыта в другой вкладке</h1>
+  <div class="mute">Эта вкладка отключена, чтобы два экрана не спорили. Закрой её или обнови, чтобы вернуть игру сюда.</div>
+</div>
+<script type="module" src="js/host/app.js"></script>
+<script>
+  // If the module script fails to load at all (old browser, file:// open), say so instead of a blank screen.
+  setTimeout(function () {
+    if (!window.__ng) {
+      var l = document.getElementById('loading');
+      if (l) l.textContent = 'Игра не запустилась. Открой страницу через сервер (не как файл) в Chrome и обнови (F5).';
+    }
+  }, 12000);
+</script>
+</body>
+</html>

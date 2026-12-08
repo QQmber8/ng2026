@@ -1,0 +1,163 @@
+#!/usr/bin/env bash
+# End-to-end check of the host screen with 3 simulated captain phones (live MQTT brokers).
+# Usage (Git Bash, from anywhere):  bash tools/e2e.sh
+# Needs: python, node (npm install done), gstack browse at ~/.claude/skills/gstack/browse/dist/browse,
+# internet (MQTT brokers). Writes screenshots to tests/shots/host-*.png. Exit code 0 = PASS.
+set -u
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
+PORT="${E2E_PORT:-8092}"
+ROOM="E2E$(printf '%05d' $((RANDOM % 100000)))"
+B="${BROWSE:-$HOME/.claude/skills/gstack/browse/dist/browse}"
+TMPW="$(cygpath -u "${TEMP:-/tmp}" 2>/dev/null || echo /tmp)"
+WORK="${E2E_WORK:-$TMPW/ng2026-e2e}"   # own folder = own browse daemon (other builders share the default one)
+URL="http://localhost:$PORT/index.html?room=$ROOM"   # localhost, not 127.0.0.1: YouTube refuses embeds on an IP origin
+mkdir -p "$WORK" "$REPO/tests/shots"
+cd "$WORK" || exit 2
+rm -f host-*.png
+FAILS=0
+SERVER_PID=""
+SIM_PID=""
+
+log() { printf '%s %s\n' "$(date +%H:%M:%S)" "$*"; }
+ok() { log "PASS  $*"; }
+bad() { log "FAIL  $*"; FAILS=$((FAILS + 1)); }
+js() { "$B" js "$1" 2>/dev/null | tr -d '\r' | tail -n 1; }
+shot() { "$B" screenshot --viewport "host-$1.png" >/dev/null 2>&1 && log "shot  host-$1.png"; }
+key() { "$B" press "$1" >/dev/null 2>&1; }
+# wait_js EXPR SECONDS — polls until EXPR evaluates to true
+wait_js() {
+  local i=0 n=$(( $2 * 4 ))
+  while [ $i -lt $n ]; do
+    [ "$(js "$1")" = "true" ] && return 0
+    sleep 0.25; i=$((i + 1))
+  done
+  return 1
+}
+cleanup() {
+  [ -n "$SIM_PID" ] && kill "$SIM_PID" 2>/dev/null
+  "$B" stop >/dev/null 2>&1
+  if [ -n "$SERVER_PID" ]; then
+    kill "$SERVER_PID" 2>/dev/null
+    for p in $(netstat -ano 2>/dev/null | grep "127.0.0.1:$PORT .*LISTENING" | awk '{print $NF}' | sort -u); do taskkill //PID "$p" //F >/dev/null 2>&1; done
+  fi
+}
+trap cleanup EXIT
+
+# ---- server
+if curl -s -o /dev/null "http://127.0.0.1:$PORT/index.html"; then
+  log "server already on :$PORT"
+else
+  (cd "$REPO" && exec python -m http.server "$PORT" --bind 127.0.0.1 >"$WORK/http.log" 2>&1) &
+  SERVER_PID=$!
+  sleep 1.5
+fi
+
+# ---- 1. start, setup, demo teams, lobby
+log "room $ROOM"
+"$B" viewport 1920x1080 >/dev/null 2>&1
+"$B" goto "$URL" >/dev/null 2>&1
+wait_js "!!window.__ng" 15 || { bad "page did not start"; exit 1; }
+shot start
+key Space
+wait_js "__ng.state && __ng.state.screen === 'setup'" 5 && ok "new game -> setup" || bad "setup screen"
+wait_js "__ng.net.connected >= 1" 15 && ok "brokers: $(js "__ng.net.connected + '/' + __ng.net.total")" || bad "no broker connected"
+shot setup
+js "document.fonts.check('40px \"NG Montserrat\"', 'әғқңөұүһі')" | grep -q true && ok "font loaded for Kazakh letters" || bad "font check"
+"$B" click '[data-act="teams"]' >/dev/null 2>&1
+"$B" click '[data-act="demo"]' >/dev/null 2>&1
+wait_js "__ng.state.teams.length === 3 && __ng.state.people.length === 12" 5 && ok "demo teams 3 x 4" || bad "demo teams"
+shot teams
+"$B" click '[data-act="lobby"]' >/dev/null 2>&1
+wait_js "__ng.state.screen === 'lobby'" 5 || bad "lobby"
+[ "$(js "JSON.stringify(__ng.view()).includes('Игрок')")" = "false" ] && ok "no names in the published state" || bad "names leak into publicView"
+
+# ---- 2. phones
+(cd "$REPO" && exec node tools/sim-phones.mjs --room "$ROOM" --phones 3 --auto >"$WORK/sim.log" 2>&1) &
+SIM_PID=$!
+wait_js "Object.values(__ng.state.devices).filter(d => d.role === 'cap' && d.team).length >= 3" 25 && ok "3 captains in the lobby" || bad "captains did not join"
+shot lobby
+
+# ---- 3. round 2: two questions, reload in the middle of the second
+"$B" click '[data-round="r2"]' >/dev/null 2>&1
+wait_js "__ng.state.screen === 'round' && __ng.state.roundId === 'r2'" 5 && ok "r2 started" || bad "r2 start"
+key Space
+wait_js "__ng.state.rounds.r2.phase === 'question'" 5 || bad "r2 q1 did not open"
+wait_js "__ng.state.rounds.r2.phase === 'reveal'" 25 && ok "r2 q1 closed: answered $(js "__ng.view().answered.join(',') || Object.keys(__ng.state.rounds.r2.answers).join(',')")" || bad "r2 q1 did not close"
+sleep 0.5
+S1="$(js "JSON.stringify(__ng.scores())")"
+[ "$(js "JSON.stringify(Object.values(__ng.screenScores())) === JSON.stringify(Object.values(__ng.scores()))")" = "true" ] && ok "q1 scores on screen = state $S1" || bad "q1 screen scores $(js "JSON.stringify(__ng.screenScores())") vs $S1"
+key 1
+wait_js "__ng.scores().t1 === JSON.parse('$S1').t1 + 1" 3 && ok "key 1 (phone mode) -> first team +1" || bad "key 1"
+key Backspace
+wait_js "JSON.stringify(__ng.scores()) === '$S1'" 3 && ok "Backspace -> undo" || bad "undo"
+key 2
+key 2
+wait_js "__ng.scores().t2 === JSON.parse('$S1').t2 + 2" 3 && ok "key 2 twice -> second team +2" || bad "key 2"
+sleep 0.3
+S1="$(js "JSON.stringify(__ng.scores())")"
+[ "$(js "JSON.stringify(Object.values(__ng.screenScores())) === JSON.stringify(Object.values(__ng.scores()))")" = "true" ] && ok "top bar shows $S1" || bad "top bar after manual points"
+shot r2-reveal
+key Space
+wait_js "__ng.state.rounds.r2.phase === 'question' && __ng.state.rounds.r2.i === 1" 5 || bad "r2 q2 did not open"
+shot r2-question
+"$B" reload >/dev/null 2>&1
+wait_js "!!window.__ng && !!document.querySelector('[data-act=continue]')" 15 && ok "after reload: «Продолжить игру» offered" || bad "continue offer"
+shot continue
+key Space
+wait_js "__ng.state && __ng.state.screen === 'round'" 5 || bad "continue did not open the round"
+[ "$(js "__ng.state.rounds.r2.i")" = "1" ] && ok "same question after reload (q2)" || bad "question after reload: $(js "__ng.state.rounds.r2.i")"
+[ "$(js "JSON.stringify(__ng.scores())")" = "$S1" ] && ok "same scores after reload $S1" || bad "scores after reload $(js "JSON.stringify(__ng.scores())") vs $S1"
+wait_js "__ng.state.rounds.r2.phase === 'reveal'" 25 && ok "r2 q2 closed after reload (phones kept going)" || bad "r2 q2 did not close"
+sleep 0.5
+S2="$(js "JSON.stringify(__ng.scores())")"
+[ "$(js "JSON.stringify(Object.values(__ng.screenScores())) === JSON.stringify(Object.values(__ng.scores()))")" = "true" ] && ok "q2 scores on screen = state $S2" || bad "q2 screen scores"
+shot r2-reveal2
+
+# ---- 4. scoreboard
+key s
+wait_js "__ng.state.screen === 'scores'" 3 && sleep 1.6
+[ "$(js "JSON.stringify(Object.values(__ng.screenScores()).sort()) === JSON.stringify(Object.values(__ng.scores()).sort())")" = "true" ] && ok "scoreboard = state" || bad "scoreboard numbers"
+shot scores
+key Escape
+wait_js "__ng.state.screen === 'round'" 3 && ok "Esc from scoreboard -> back to round" || bad "Esc from scoreboard"
+
+# ---- 5. round 5 to the end
+key Escape
+wait_js "__ng.state.screen === 'lobby'" 3 || bad "Esc -> lobby"
+"$B" click '[data-round="r5"]' >/dev/null 2>&1
+wait_js "__ng.state.roundId === 'r5' && __ng.state.screen === 'round'" 5 && ok "r5 started" || bad "r5 start"
+i=0; shots=""
+while [ $i -lt 60 ]; do
+  ph="$(js "__ng.state.rounds.r5.phase")"
+  case "$ph" in
+    done) break ;;
+    question|tbq) sleep 1 ;;   # closes itself when every team answered (or on the deadline)
+    topic)
+      case "$shots" in *topic*) ;; *) shot r5-topic; shots="$shots topic";; esac
+      wait_js "__ng.view().answered.length >= 3" 10; key Space; sleep 0.9 ;;
+    *)
+      case "$shots" in *"$ph"*) ;; *) [ "$ph" = reveal ] || [ "$ph" = final ] && { shot "r5-$ph"; shots="$shots $ph"; };; esac
+      key Space; sleep 1.2 ;;
+  esac
+  i=$((i + 1))
+done
+[ "$(js "__ng.state.rounds.r5.phase")" = "done" ] && ok "r5 played to the end; scores $(js "JSON.stringify(__ng.scores())")" || bad "r5 stuck in phase $(js "__ng.state.rounds.r5.phase")"
+sleep 1.5
+shot r5-done
+[ "$(js "JSON.stringify(Object.values(__ng.screenScores())) === JSON.stringify(Object.values(__ng.scores()))")" = "true" ] && ok "final scores on screen = state" || bad "final screen scores"
+
+# ---- 6. live mode + lobby marks
+key l
+wait_js "__ng.state.live === true" 3 && ok "L -> live mode" || bad "live toggle"
+shot live
+key l
+key Escape
+wait_js "__ng.state.screen === 'lobby'" 3
+[ "$(js "document.querySelectorAll('.rcard.done').length")" = "1" ] && ok "lobby marks r5 as played" || bad "lobby done marks: $(js "document.querySelectorAll('.rcard.done').length")"
+shot lobby-after
+[ -z "$(${B} console --errors 2>/dev/null | grep -i '\[error\]' | grep -v 'favicon')" ] && ok "no console errors" || { bad "console errors:"; "$B" console --errors 2>/dev/null | grep -i '\[error\]' | head -5; }
+
+# ---- copy screenshots into the repo
+cp -f host-*.png "$REPO/tests/shots/" 2>/dev/null
+log "screenshots: $(ls host-*.png 2>/dev/null | wc -l) -> tests/shots/"
+if [ "$FAILS" -eq 0 ]; then log "E2E PASS (room $ROOM)"; exit 0; else log "E2E FAIL: $FAILS check(s)"; exit 1; fi
