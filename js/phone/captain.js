@@ -310,7 +310,9 @@ export function createCaptain({ room, els, send, getState, info }) {
     const t = s ? teamById(s, team) : null;
     if (!t || picking) return '<span class="bar-title">Новогодняя игра</span>';
     const sc = s.scores && Number.isFinite(s.scores[t.id]) ? s.scores[t.id] : 0;
-    return `<span class="chip" style="--c:${safeColor(t.color)}"><i></i>${esc(t.name)}</span><span class="score">${sc} ${plural(sc, 'очко', 'очка', 'очков')}</span>`;
+    // final standings are being revealed on the TV: keep the total off the phone until the winner shows
+    const scTxt = s.scoresHidden ? 'итоги — на экране' : `${sc} ${plural(sc, 'очко', 'очка', 'очков')}`;
+    return `<span class="chip" style="--c:${safeColor(t.color)}"><i></i>${esc(t.name)}</span><span class="score">${scTxt}</span>`;
   }
 
   function render() {

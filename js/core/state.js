@@ -8,6 +8,11 @@ const SCREENS = ['start', 'setup', 'teams', 'lobby', 'round', 'scores', 'music-c
 const HOST_GLOBAL_ACTIONS = new Set(['screen/go', 'score/add', 'score/undo', 'live/toggle', 'remote/ack']);
 const PHONE_KINDS = new Set(['answer', 'bet', 'order', 'number']);
 
+function finalRevealPending(state) {
+  const rs = state.rounds ? state.rounds[state.roundId] : null;
+  return state.roundId === 'r5' && state.screen === 'round' && !!rs && rs.phase === 'final' && (rs.shown || 0) < (state.teams || []).length;
+}
+
 export function initialState({ room, hostKey }) {
   return {
     v: 1, seq: 0, ctlSeq: 0, room, hostKey,
@@ -254,6 +259,8 @@ export function publicView(state, ctx) {
     live: !!state.live,
     teams: publicTeams(state),
     scores: scores(state),
+    // r5 standings are revealed from the last place up: phones must not show totals before the TV does
+    scoresHidden: finalRevealPending(state),
     roundId: state.roundId || null,
     roundTitle: a ? (a.round.title == null ? null : a.round.title) : null,
     phone,

@@ -47,8 +47,8 @@ button, input, textarea, select { font: inherit; color: inherit; }
 #stage { position: relative; height: calc(100vh - var(--bar)); flex: none; overflow: hidden; }
 #board { position: fixed; inset: 0; z-index: 5; }
 #music { z-index: 0; }
-/* toasts sit in the top-left corner just under the top bar: never over a question or the answer options */
-#toast { position: fixed; left: calc(var(--u) * 24); top: calc(var(--bar) + var(--u) * 8); z-index: 20; display: flex; flex-direction: column; gap: calc(var(--u) * 8); align-items: flex-start; pointer-events: none; max-width: calc(var(--u) * 760); }
+/* toasts sit in the bottom-right corner: never over the question, the answer options or «Вопрос N / M» */
+#toast { position: fixed; right: calc(var(--u) * 24); bottom: calc(var(--u) * 20); z-index: 20; display: flex; flex-direction: column; gap: calc(var(--u) * 8); align-items: flex-end; pointer-events: none; max-width: calc(var(--u) * 560); }
 #toast div { background: rgba(10, 15, 30, .94); border: 2px solid var(--gold); color: var(--ink); padding: calc(var(--u) * 8) calc(var(--u) * 22); border-radius: calc(var(--u) * 14); font-size: calc(var(--u) * 28); font-weight: 600; box-shadow: 0 10px 40px rgba(0, 0, 0, .5); animation: tin .25s ease-out; }
 #toast div.bad { border-color: var(--bad); }
 @keyframes tin { from { opacity: 0; transform: translateY(12px); } }
