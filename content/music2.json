@@ -1,6 +1,6 @@
 {
-  "version": 4,
-  "note": "v4 (08.12): current Kazakhstan hits by data (Spotify/Apple/Yandex KZ charts, YouTube views, toi lists) + «Напой» (mode hum: someone hums the melody, start = the best-known part for a ~12-s reveal after the guess; h5 is a spare). chorus: the 21-s window from start has no title; line: stop before a verse line; auction: intro; singalong: LRCLIB synced lyrics. Timing: start/stopAt are for the main id (yt); altStarts = start for that alt (loudness cross-correlation with the main upload, tools/music2-offsets.mjs); line items: stopAt moves by the same delta. altTimingUnverified: offset not measured reliably — playable fallback, the moment may be off. timingSource says where each timing comes from.",
+  "version": 5,
+  "note": "v5 (08.12): v4 + one USSR-era song (≤ 1991) per guessing block for the 45–65 relatives (c4, l2, a3, h4). Hum order h3, h4, h2, h1 (+ spare h5): with 3 teams only the first 3 are played, so the USSR song h4 is 2nd and the weakest modern one (h1) is last. v4: current Kazakhstan hits by data (Spotify/Apple/Yandex KZ charts, YouTube views, toi lists) + «Напой» (mode hum: someone hums the melody, start = the best-known part for a ~12-s reveal after the guess; h5 is a spare). chorus: the 21-s window from start has no title; line: stop before a verse line; auction: intro; singalong: LRCLIB synced lyrics. Timing: start/stopAt are for the main id (yt); altStarts = start for that alt (loudness cross-correlation with the main upload, tools/music2-offsets.mjs); line items: stopAt moves by the same delta. altTimingUnverified: offset not measured reliably — playable fallback, the moment may be off. timingSource says where each timing comes from.",
   "items": [
     {
       "id": "c1",
@@ -68,24 +68,27 @@
     {
       "id": "c4",
       "mode": "chorus",
-      "title": "Айдахар (Бека)",
-      "artist": "Ирина Кайратовна",
-      "year": 2024,
+      "title": "Седая ночь",
+      "artist": "Ласковый май (Юрий Шатунов)",
+      "year": 1988,
       "lang": "ru",
-      "yt": "G69R7cwKYWs",
+      "yt": "MJMGAOR3NRo",
       "alts": [
-        "t9O2w6sAJj8"
+        "xJBI_vCheSg",
+        "dFlDm3QMbSc"
       ],
-      "start": 6,
+      "start": 1,
       "dur": 10,
       "after": 12,
-      "level": "young",
-      "timingSource": "LRCLIB 11300115 / 16065427 (186 s = this [AUDIO] upload 186 s): «Сәлем, джиги» 5.47, 1st verse «Открываю двери без ключа» 7.89, «Налетели, как саранча» 11.95, «Кто тут такой красавчик?» 23.99; «Айдахар» first sung 43.67, «Бека» 49.99 — outside the window 6–27. The MV t9O2w6sAJj8 (402 M views) is a 170-s cut. Alt offsets (music2-offsets 08.12): t9O2w6sAJj8 -0.04? (corr 0.83 < 0.85, probable).",
+      "level": "old",
+      "timingSource": "LRCLIB 29270418 (419 s; Topic video 418 s): first vocal «Я не знаю, что сказать тебе при встрече» 50.28, the title only in the chorus after it — the window 1–22 s is the synth intro only (no words). The 2019 version dFlDm3QMbSc (330 s): LRCLIB 40954780 (333 s) first vocal 49.62 — also intro-only. Alts start at 1 s = the start of their own intro, offset not measured.",
       "altStarts": {
-        "t9O2w6sAJj8": 6
+        "xJBI_vCheSg": 1,
+        "dFlDm3QMbSc": 1
       },
       "altTimingUnverified": [
-        "t9O2w6sAJj8"
+        "xJBI_vCheSg",
+        "dFlDm3QMbSc"
       ]
     },
     {
@@ -113,29 +116,28 @@
     {
       "id": "l2",
       "mode": "line",
-      "title": "Медина",
-      "artist": "Jah Khalib",
-      "year": 2018,
+      "title": "Миллион алых роз",
+      "artist": "Алла Пугачёва",
+      "year": 1982,
       "lang": "ru",
-      "yt": "qMJNP18TMTo",
+      "yt": "At3Qo9n4_Uc",
       "alts": [
-        "C1eqUhS7V8Y",
-        "jFBJnbTW_z8"
+        "kA4S0RvMMGs",
+        "kbqwD7A2rUQ"
       ],
-      "start": 14,
-      "stopAt": 27.6,
-      "prevLine": "Одинокий странник потерял свою дорогу",
-      "answerLine": "Время потеряло часовые пояса",
+      "start": 8,
+      "stopAt": 23.8,
+      "prevLine": "Жил-был художник один, домик имел и холсты",
+      "answerLine": "Но он актрису любил, ту, что любила цветы",
       "resume": 8,
       "level": "all",
-      "timingSource": "Main = the album upload on the Jah Khalib channel (222 s), because 5 LRCLIB records of 222 s agree (2752131 / 2752130 / 27259003 / 40558874 and more): «Одинокий странник потерял свою дорогу» 21.86–21.88, answer «Время потеряло часовые пояса» 28.10–28.17 — stop 27.6 is 0.5 s before the earliest. 1st verse, not the chorus. Alt offsets (music2-offsets 08.12): C1eqUhS7V8Y (221 s) −0.04 (corr 0.73, probable); the MV jFBJnbTW_z8 (246 s, 224 M views) +9.58 (corr 0.43, not reliable — the MV has a longer intro).",
+      "timingSource": "LRCLIB 9809548 (354 s = video 354 s): «Жил был художник один» 12.29, «Домик имел и холсты» 18.42, «Но он актрису любил» 24.48 (LRCLIB 22695923: 11.99 / 18.57 / 24.25) — stop 23.8 is 0.45 s before the earliest answer time. 1st verse, not the chorus. Alt kA4S0RvMMGs offset 0 measured earlier; kbqwD7A2rUQ +0.02 (corr 0.73, same 353.7 s length) — below the 0.85 bar, kept as unverified.",
       "altStarts": {
-        "C1eqUhS7V8Y": 14,
-        "jFBJnbTW_z8": 23.6
+        "kA4S0RvMMGs": 8,
+        "kbqwD7A2rUQ": 8
       },
       "altTimingUnverified": [
-        "C1eqUhS7V8Y",
-        "jFBJnbTW_z8"
+        "kbqwD7A2rUQ"
       ]
     },
     {
@@ -217,26 +219,27 @@
     {
       "id": "a3",
       "mode": "auction",
-      "title": "Last Christmas",
-      "artist": "Wham!",
-      "year": 1984,
-      "lang": "en",
-      "yt": "E8gmARGvPlI",
+      "title": "Той жыры",
+      "artist": "Дос-Мұқасан",
+      "year": 1972,
+      "lang": "kz",
+      "yt": "9mqDghrm5Jk",
       "alts": [
-        "T0T9GyM28tg",
-        "IPtNMeBPStc"
+        "vKFcQIVh5Ak",
+        "KCmlOVdhVLc"
       ],
-      "start": 0.5,
+      "start": 0.3,
       "dur": 5,
       "after": 12,
       "level": "all",
-      "timingSource": "LRCLIB 6447021 (278 s = this official video 278 s): first vocal «Last Christmas I gave you my heart» 17.41 — the bid window (≤ 5 s from 0.5) is the synth intro only. Alt T0T9GyM28tg offset −0.1 measured 08.12 (corr ≥ 0.85).",
+      "timingSource": "LRCLIB 10053942 (132 s; Topic video 133 s): first vocal «Махаббаттың құдірет күші әлдилеп» 3.33, the refrain «Той үстінде тәтті күндер» 15.51 — the bid window (≤ 5 s from 0.3) is 3 s of intro + the first words of the 1st verse, no «той». Alts: other recordings (177 s, 129 s), start at 0.3 = their own beginning, offset not measured.",
       "altStarts": {
-        "T0T9GyM28tg": 0.4,
-        "IPtNMeBPStc": 0.6
+        "vKFcQIVh5Ak": 0.3,
+        "KCmlOVdhVLc": 0.3
       },
       "altTimingUnverified": [
-        "IPtNMeBPStc"
+        "vKFcQIVh5Ak",
+        "KCmlOVdhVLc"
       ]
     },
     {
@@ -269,25 +272,47 @@
       ]
     },
     {
-      "id": "h1",
+      "id": "h3",
       "mode": "hum",
-      "title": "Жіберем қалай?",
-      "artist": "Duman",
+      "title": "Расстояние",
+      "artist": "Ulukmanapo & Bakr",
       "year": 2022,
-      "lang": "kz",
-      "yt": "ixu5atpS_Wo",
+      "lang": "ru",
+      "yt": "V0qAq6ZLpic",
       "alts": [
-        "Sy4R4fCwpPE"
+        "rnwlnFBZgI8"
       ],
-      "start": 51.3,
+      "start": 37.5,
       "dur": 12,
       "level": "young",
-      "timingSource": "LRCLIB 14726113 (160 s = this official upload 160 s): the hook «Сезімімді біле тұра, сені сүйе тұра — Жіберем қалай?» opens the song at 6.01 and returns at 51.81 — reveal 51.3–63.3 is the 2nd hook. Alt Sy4R4fCwpPE (official MV, 162 s): the loudness capture failed, start 52 is a guess (+1 s for the longer video).",
+      "timingSource": "LRCLIB 18117485 (203 s = official video 203 s): the hook «Между нами расстояние» 38.02, «Но я слышу твоё дыхание» 40.96, «Я во снах вижу твоё сияние» 43.75. Alt rnwlnFBZgI8 (lyric re-upload, 181 s): start 20.5 from LRCLIB 7682343 / 11673664 (181 s: hook at 21.01 / 21.72), not measured. The official 169-s audio uploads did not correlate (≤ 0.54) and were dropped.",
       "altStarts": {
-        "Sy4R4fCwpPE": 52
+        "rnwlnFBZgI8": 20.5
       },
       "altTimingUnverified": [
-        "Sy4R4fCwpPE"
+        "rnwlnFBZgI8"
+      ]
+    },
+    {
+      "id": "h4",
+      "mode": "hum",
+      "title": "Звезда по имени Солнце",
+      "artist": "Кино (Виктор Цой)",
+      "year": 1989,
+      "lang": "ru",
+      "yt": "sME4iAUFYts",
+      "alts": [
+        "TsC0MuZIYzo"
+      ],
+      "start": 44.9,
+      "dur": 12,
+      "level": "all",
+      "timingSource": "LRCLIB 4367346 / 3821322 / 32895354 (204 s = Kino - Topic upload 204 s; the three records differ by 0.1–0.4 s): «А над городом жёлтый дым» 40.73, «Городу две тысячи лет» 45.44, «Прожитых под светом звезды по имени Солнце» 49.70, «И две тысячи лет война» 61.38 — reveal 44.9–56.9 ends on the title line (kept under 60 s: automated Chrome cannot start a clip past 60 s). Alt TsC0MuZIYzo (lyric video, 223 s): start 44.5 from LRCLIB 4718579 (222 s: «Городу две тысячи лет» 45.03, the title line 48.70); the loudness capture failed (music2-offsets 08.12), not measured. No second official upload of this 204-s recording found; 6MagMrsw3O4 (177 s) / z03wZdJzjBs (184 s) are other edits, not used.",
+      "altStarts": {
+        "TsC0MuZIYzo": 44.5
+      },
+      "altTimingUnverified": [
+        "TsC0MuZIYzo"
       ]
     },
     {
@@ -316,47 +341,25 @@
       ]
     },
     {
-      "id": "h3",
+      "id": "h1",
       "mode": "hum",
-      "title": "Расстояние",
-      "artist": "Ulukmanapo & Bakr",
-      "year": 2022,
-      "lang": "ru",
-      "yt": "V0qAq6ZLpic",
-      "alts": [
-        "rnwlnFBZgI8"
-      ],
-      "start": 37.5,
-      "dur": 12,
-      "level": "young",
-      "timingSource": "LRCLIB 18117485 (203 s = official video 203 s): the hook «Между нами расстояние» 38.02, «Но я слышу твоё дыхание» 40.96, «Я во снах вижу твоё сияние» 43.75. Alt rnwlnFBZgI8 (lyric re-upload, 181 s): start 20.5 from LRCLIB 7682343 / 11673664 (181 s: hook at 21.01 / 21.72), not measured. The official 169-s audio uploads did not correlate (≤ 0.54) and were dropped.",
-      "altStarts": {
-        "rnwlnFBZgI8": 20.5
-      },
-      "altTimingUnverified": [
-        "rnwlnFBZgI8"
-      ]
-    },
-    {
-      "id": "h4",
-      "mode": "hum",
-      "title": "Көркемім",
-      "artist": "Қазыбек Құрайыш (Kazybek Kuraiysh)",
+      "title": "Жіберем қалай?",
+      "artist": "Duman",
       "year": 2022,
       "lang": "kz",
-      "yt": "fkh9ycqPKKA",
+      "yt": "ixu5atpS_Wo",
       "alts": [
-        "OaMhDvqXxd0"
+        "Sy4R4fCwpPE"
       ],
-      "start": 37.4,
+      "start": 51.3,
       "dur": 12,
-      "level": "all",
-      "timingSource": "LRCLIB 6918050 (187 s = video 187 s): the chorus «Қыс пен күз, жазым менен көктемім» 37.92, «Қалаймын өзіңменен әр сәтімнің өткенін» 40.97. Alt OaMhDvqXxd0 is a live version (OYU Live, 219 s): the loudness capture failed, start 37.5 is a guess.",
+      "level": "young",
+      "timingSource": "LRCLIB 14726113 (160 s = this official upload 160 s): the hook «Сезімімді біле тұра, сені сүйе тұра — Жіберем қалай?» opens the song at 6.01 and returns at 51.81 — reveal 51.3–63.3 is the 2nd hook. Alt Sy4R4fCwpPE (official MV, 162 s): the loudness capture failed, start 52 is a guess (+1 s for the longer video).",
       "altStarts": {
-        "OaMhDvqXxd0": 37.5
+        "Sy4R4fCwpPE": 52
       },
       "altTimingUnverified": [
-        "OaMhDvqXxd0"
+        "Sy4R4fCwpPE"
       ]
     },
     {

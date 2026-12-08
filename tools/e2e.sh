@@ -241,7 +241,16 @@ wait_js "__ng.state.rounds.fin.phase === 'done' && !!document.querySelector('.rb
 sleep 1.5; shot finale
 sleep 0.8; key Space
 wait_js "__ng.state.screen === 'lobby'" 3 && ok "Space on the finished «Итоги» -> lobby" || bad "finale end -> $(js "__ng.state.screen")"
-[ -z "$(${B} console --errors 2>/dev/null | grep -i '\[error\]' | grep -v 'favicon' | grep -viE 'youtube|googlevideo|doubleclick|pagead|google\.com|gstatic|compute-pressure|ytimg')" ] && ok "no console errors" || { bad "console errors:"; "$B" console --errors 2>/dev/null | grep -i '\[error\]' | head -5; "$B" network 2>/dev/null > "$WORK/network.log"; echo "network log: $WORK/network.log"; }
+CERR="$(${B} console --errors 2>/dev/null | grep -i '\[error\]' | grep -v 'favicon' | grep -viE 'youtube|googlevideo|doubleclick|pagead|google\.com|gstatic|compute-pressure|ytimg')"
+if [ -z "$CERR" ]; then ok "no console errors"
+else
+  # «Failed to load resource» carries no URL: decide by the network log — our own (localhost) requests must all be 2xx/3xx
+  "$B" network 2>/dev/null > "$WORK/network.log"
+  OWNBAD="$(grep -E '^[A-Z]+ http://localhost' "$WORK/network.log" | grep -vE '→ (2|3)[0-9][0-9] ')"
+  OTHER="$(printf '%s\n' "$CERR" | grep -v 'Failed to load resource: net::ERR_FAILED')"
+  if [ -z "$OWNBAD" ] && [ -z "$OTHER" ]; then ok "no console errors of our own (only a third-party load failed; network log $WORK/network.log)"
+  else bad "console errors:"; printf '%s\n' "$CERR" | head -5; printf '%s\n' "$OWNBAD" | head -5; fi
+fi
 
 # ---- copy screenshots into the repo
 cp -f host-*.png "$REPO/tests/shots/" 2>/dev/null
