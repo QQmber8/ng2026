@@ -57,6 +57,8 @@ document.head.appendChild(css);
 
 const PRESETS = [{ name: 'Мандарины', color: '#FF8F00' }, { name: 'Ёлки', color: '#2E9E4F' }, { name: 'Снежинки', color: '#2F80ED' }, { name: 'Звёзды', color: '#9B51E0' }];
 const teams = PRESETS.slice(0, Math.min(4, Math.max(1, +P.get('teams') || 3))).map((t, i) => ({ id: 't' + (i + 1), ...t }));
+// long-name checks (final-fix 08.12): names=Имя1|Имя2|… (URL-encoded) replaces the preset names in order
+(P.get('names') || '').split('|').forEach((n, k) => { if (n && teams[k]) teams[k].name = n; });
 let live = !!P.get('live');
 
 const logEl = document.getElementById('log');

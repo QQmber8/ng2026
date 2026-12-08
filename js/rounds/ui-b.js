@@ -86,6 +86,7 @@ export function startTicker(root, api) {
   const now = () => (api && typeof api.now === 'function' ? api.now() : Date.now());
   const upd = () => {
     root.querySelectorAll('.rb-ring').forEach((r) => {
+      if (r.hasAttribute('data-wait')) return; // audio question waiting for its clip: the ring stands still
       const s = Math.ceil(Math.max(0, Number(r.getAttribute('data-deadline')) - now()) / 1000);
       const n = r.querySelector('.rb-ring-n');
       if (n && n.textContent !== String(s)) n.textContent = String(s);
@@ -268,6 +269,8 @@ radial-gradient(circle at 96% 8%,rgba(255,255,255,.4) 0 1.2px,transparent 1.8px)
 .rb-ring-bg{stroke:rgba(255,255,255,.13)}
 .rb-ring-fg{stroke:var(--gold);stroke-linecap:round;stroke-dasharray:326.73;stroke-dashoffset:0;animation-name:rb-ring;animation-timing-function:linear;animation-fill-mode:forwards;transition:stroke .3s}
 .rb-ring.is-urgent .rb-ring-fg{stroke:#FF6B6B}
+.rb-ring.is-wait{animation:rb-wait 1.1s ease-in-out infinite}
+@keyframes rb-wait{50%{opacity:.4}}
 .rb-ring-n{position:absolute;inset:0;display:grid;place-items:center;font-size:${px(64)};font-weight:800}
 .rb-main{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:${px(16)}}
 .rb-q{margin:0;font-size:${px(66)};font-weight:800;line-height:1.14;max-width:${px(1680)};text-wrap:balance}
@@ -306,10 +309,10 @@ background:color-mix(in oklab,var(--c) 24%,var(--deep));border:${px(4)} solid va
 .rb-note{font-size:${px(40)};font-weight:700;color:var(--gold)}
 .rb-hint{font-size:${px(34)};color:var(--mute);text-align:center;flex:none}
 .rb-key{display:inline-grid;place-items:center;min-width:${px(48)};height:${px(48)};padding:0 ${px(8)};border-radius:${px(10)};border:${px(2)} solid currentColor;font-size:${px(32)};font-weight:700;line-height:1}
-.rb-results{flex:none;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:${px(20)}}
+.rb-results{flex:none;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);max-width:100%;gap:${px(20)}}
 .rb-res{--tc:#888;display:flex;flex-direction:column;gap:${px(8)};padding:${px(14)} ${px(24)};border-radius:${px(20)};background:rgba(255,255,255,.04);border:${px(3)} solid color-mix(in oklab,var(--tc) 45%,transparent);font-size:${px(40)};font-weight:700;color:var(--mute);animation:rb-rise .5s both}
 .rb-res.is-good{background:color-mix(in oklab,var(--tc) 30%,var(--deep));border-color:var(--tc);color:var(--ink)}
-.rb-res-name{display:flex;align-items:center;gap:${px(14)};white-space:nowrap;overflow:hidden;color:var(--ink)}
+.rb-res-name{display:flex;align-items:center;gap:${px(14)};white-space:nowrap;overflow:hidden;color:var(--ink);min-width:0}
 .rb-res-name span:last-child{overflow:hidden;text-overflow:ellipsis}
 .rb-res-line{display:flex;align-items:center;gap:${px(14)};min-height:${px(56)}}
 .rb-pts{margin-left:auto;color:var(--gold);font-weight:800;font-size:${px(48)};white-space:nowrap}

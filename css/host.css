@@ -261,6 +261,12 @@ body.is-round #fx { display: none; }
 /* names up to 18 characters (captain rename): wrap to two lines in the narrow lobby card, smaller on the scoreboard */
 .lcol.quick h2 { white-space: normal; overflow-wrap: break-word; line-height: 1.05; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .lcol.quick h2.long { font-size: calc(var(--u) * 38); }
+/* final-fix 08.12: a long single word (lobby card ~275u wide with 4 teams) shrinks until it fits whole */
+.lcol.quick h2 { overflow-wrap: normal; word-break: normal; }
+.lcol.quick h2.xl { font-size: calc(var(--u) * 30); }
+.lcol.quick h2.xxl { font-size: calc(var(--u) * 22); }
 .brow { grid-template-columns: calc(var(--u) * 90) calc(var(--u) * 480) 1fr calc(var(--u) * 190); }
-.brow .nm.long { font-size: calc(var(--u) * 40); }
+.brow .nm.long { font-size: calc(var(--u) * 40); white-space: normal; text-overflow: clip; line-height: 1.05; text-wrap: balance; }
+.brow .nm.xl { font-size: calc(var(--u) * 36); }
+.brow .nm.xxl { font-size: calc(var(--u) * 33); }
 .brow .fill { display: block; } /* a span: without it the width never applied and the bars stayed empty */

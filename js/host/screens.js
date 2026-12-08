@@ -12,6 +12,15 @@ const GEN_SHORT = { old: 'старш.', adult: 'взросл.', young: 'моло
 const num = (n) => (n < 0 ? `−${-n}` : String(n)); // real minus sign, reads better on TV
 export const KZ_TEST = 'Ә ә Ғ ғ Қ қ Ң ң Ө ө Ұ ұ Ү ү Һ һ І і — Жаңа жылыңызбен! Ёлка, «ёж», №1';
 
+// Team names (up to 18 chars, one word or two) on the lobby cards and the scoreboard: ' class="long"' past
+// `len` chars, plus 'xl' / 'xxl' when the longest word is past `word` chars (the word must fit whole, no mid-word break).
+function nameCls(name, len, word) {
+  const n = Array.from(String(name || ''));
+  const w = Math.max(0, ...String(name || '').split(/\s+/).map((x) => Array.from(x).length));
+  const c = [n.length > len ? 'long' : '', w > word ? 'xl' : '', w > word + 3 ? 'xxl' : ''].filter(Boolean).join(' ');
+  return c ? ` class="${c}"` : '';
+}
+
 export function qrSvg(text) {
   const q = globalThis.qrcode;
   if (typeof q !== 'function') return '<div class="small" style="color:#000;line-height:1.2;padding:1em">QR не загрузился — обнови страницу (Ctrl+F5)</div>';
@@ -468,7 +477,7 @@ export const lobby = {
       el.querySelector('[data-cols]').innerHTML = st.teams.map((t, ti) => {
         const names = t.members.map((pi) => st.people[pi] && st.people[pi].name).filter(Boolean);
         // no names: name on its own line (4 narrow cards), captain status and score under it
-        if (!named) return `<div class="lcol quick" style="--c:${color(t.color)}"><h2${Array.from(t.name).length > 10 ? ' class="long"' : ''}>${esc(t.name)}</h2><div class="row qline"><div class="cap">${capHtml(caps[ti], true)}</div><b class="lsc">${sc[t.id] || 0}</b></div></div>`;
+        if (!named) return `<div class="lcol quick" style="--c:${color(t.color)}"><h2${nameCls(t.name, 10, 10)}>${esc(t.name)}</h2><div class="row qline"><div class="cap">${capHtml(caps[ti], true)}</div><b class="lsc">${sc[t.id] || 0}</b></div></div>`;
         return `<div class="lcol" style="--c:${color(t.color)}"><div class="row" style="justify-content:space-between"><h2>${esc(t.name)}</h2><b style="font-size:calc(var(--u)*56)">${sc[t.id] || 0}</b></div>
           <div class="cap">${capHtml(caps[ti])}</div>
           <div class="names">${esc(names.join(', '))}</div></div>`;
@@ -639,7 +648,7 @@ export function renderBoard(el, S) {
   el.innerHTML = `<div class="board"><div class="kick" style="text-align:center">Новый год · 2026</div><h1>Счёт</h1><div class="bars">${rows.map((x, i) => {
     if (x.s !== last) { place = i + 1; last = x.s; }
     return `<div class="brow${x.s === top && top > 0 ? ' first' : ''}" style="--c:${color(x.t.color)};animation-delay:${first ? i * 0.12 : 0}s">
-      <span class="pl">${place}</span><span class="nm${Array.from(x.t.name).length > 12 ? ' long' : ''}">${esc(x.t.name)}</span><span class="track"><span class="fill" data-w="${width(x.s).toFixed(1)}"></span></span><span class="sc" data-v="${x.s}">${first ? 0 : num(x.s)}</span></div>`;
+      <span class="pl">${place}</span><span class="nm${nameCls(x.t.name, 12, 13).replace(/^ class="(.*)"$/, ' $1')}">${esc(x.t.name)}</span><span class="track"><span class="fill" data-w="${width(x.s).toFixed(1)}"></span></span><span class="sc" data-v="${x.s}">${first ? 0 : num(x.s)}</span></div>`;
   }).join('') || '<div class="mute" style="text-align:center">Команд пока нет</div>'}</div>
     <div class="foot">Esc или S — назад</div></div>`;
   requestAnimationFrame(() => requestAnimationFrame(() => {

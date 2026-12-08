@@ -238,7 +238,10 @@ background:conic-gradient(var(--c) calc(var(--p)*360deg),#ffffff14 0);box-shadow
 .ngr3c .wd.no{color:var(--mute);border-style:dashed}
 .ngr3c .tbl{display:flex;justify-content:center;gap:calc(var(--u)*26);padding-top:calc(var(--u)*22)}
 .ngr3c .tch{--c:#888;display:flex;align-items:center;gap:calc(var(--u)*16);font-size:calc(var(--u)*42);font-weight:700;padding:calc(var(--u)*10) calc(var(--u)*30);border-radius:999px;background:#ffffff0a;border:calc(var(--u)*3) solid color-mix(in oklab,var(--c) 50%,transparent);transition:transform .3s}
-.ngr3c .tch i{width:calc(var(--u)*26);height:calc(var(--u)*26);border-radius:50%;background:var(--c)}
+.ngr3c .tn{max-width:100%;overflow-wrap:anywhere;text-wrap:balance}
+.ngr3c .tch{min-width:0;flex:0 1 auto}
+.ngr3c .tch .tnm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ngr3c .tch i{flex:none;width:calc(var(--u)*26);height:calc(var(--u)*26);border-radius:50%;background:var(--c)}
 .ngr3c .tch b{font-variant-numeric:tabular-nums;color:var(--gold);font-size:calc(var(--u)*50)}
 .ngr3c .tch.cur{background:color-mix(in oklab,var(--c) 28%,#0A0F1E);border-color:var(--c);transform:translateY(calc(var(--u)*-6))}
 .ngr3c .tbl .lbl{align-self:center;font-size:calc(var(--u)*34);color:var(--mute)}
@@ -286,7 +289,7 @@ ${teams.length ? `<div class="hint"><kbd>↑</kbd><kbd>↓</kbd> ходы · <kb
   }
   const team = T(teamOfTurn(rs));
   if (rs.phase === 'ready') {
-    return `<div class="who">Показывает команда</div><div class="tn">${esc(team.name)}</div>
+    return `<div class="who">Показывает команда</div><div class="tn" style="font-size:calc(var(--u)*${tnSize(team.name)})">${esc(team.name)}</div>
 <div class="rule" style="font-size:calc(var(--u)*46)">Выходит один игрок. Без слов и звуков — только жесты. Отгадывает своя команда.</div>
 <div class="phone">📱 Слово — у ведущего на телефоне</div>
 <div class="hint"><kbd>Пробел</kbd> — старт, ${TURN_MS / 1000} секунд</div>`;
@@ -313,7 +316,7 @@ function tableHTML(rs, ctx) {
   if (rs.phase === 'intro' || rs.phase === 'final') return '';
   const cur = teamOfTurn(rs);
   return `<span class="lbl">за раунд</span>` + (ctx && Array.isArray(ctx.teams) ? ctx.teams : []).map(t =>
-    `<span class="tch${t.id === cur ? ' cur' : ''}" style="--c:${esc(t.color)}"><i></i>${esc(t.name)}<b>${rs.tally[t.id] || 0}</b></span>`).join('');
+    `<span class="tch${t.id === cur ? ' cur' : ''}" style="--c:${esc(t.color)}"><i></i><span class="tnm">${esc(t.name)}</span><b>${rs.tally[t.id] || 0}</b></span>`).join('');
 }
 
 // got count and skip pips change in place, so the scene does not re-enter on every word
@@ -383,3 +386,6 @@ export function render(el, rs, ctx = {}, api = {}) {
   paintStats(m);
   paintClock(m);
 }
+
+// final-fix 08.12: team names up to 18 chars — the big «Показывает команда X» shrinks by length
+function tnSize(name) { const n = [...String(name || '')].length; return n <= 9 ? 170 : n <= 12 ? 140 : n <= 15 ? 118 : 100; }

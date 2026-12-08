@@ -132,6 +132,7 @@ function dispatch(action) {
   let next;
   try { next = reduce(state, action, ctx()); } catch (e) { reportError('ход игры', e); return false; }
   if (next === state) return false;
+  if (isRoundCmd(action, state) || roundMoved(state, next)) pausedByHost = false; // the round drives the player again (P must not resume over it)
   // remember where the scoreboard / music check was opened from (keyboard or host remote alike)
   const overlay = (x) => x === 'scores' || x === 'music-check';
   if (next.screen !== state.screen && overlay(next.screen) && !overlay(state.screen)) prevScreen = state.screen;
@@ -158,6 +159,33 @@ function renamedToast(prev, next) {
 // Leaving the round: the scoreboard pauses the clip (and resumes it on the way back), any
 // other screen (lobby, setup, teams, music check) stops it.
 let boardPaused = false;
+// P paused the clip itself: only P resumes it. A round command (keyboard or host remote, not a tick /
+// phone / player report) clears it, so P never un-pauses a pause the round made (ЗНАЕМ! → answer).
+let pausedByHost = false;
+const AUTO_VERBS = new Set(['tick', 'clock', 'phone', 'failed', 'stopped']);
+function isRoundCmd(a, s) {
+  let t = a.type;
+  if (t === 'phone/in' && a.msg && a.msg.kind === 'host' && a.msg.payload && a.msg.payload.action) t = String(a.msg.payload.action.type || '');
+  const i = t.indexOf('/');
+  return !!(s && s.roundId) && i > 0 && t.slice(0, i) === s.roundId && !AUTO_VERBS.has(t.slice(i + 1));
+}
+// a phase change or a new music command of the round on screen (also from a phone or a timer)
+function roundMoved(a, b) {
+  const id = a.roundId;
+  const x = id && a.rounds ? a.rounds[id] : null;
+  const y = id && b.rounds ? b.rounds[id] : null;
+  return !!x && !!y && (x.phase !== y.phase || x.mtok !== y.mtok || x.i !== y.i);
+}
+function hostPause(src) {
+  try {
+    let st = null;
+    try { st = typeof music.status === 'function' ? music.status().state : null; } catch { /* ignore */ }
+    if (pausedByHost && st === 'paused') { pausedByHost = false; music.resume(); toast(`${src}: музыка дальше`); return; }
+    pausedByHost = false; // a new clip started since (play() drops the pause): this P pauses it
+    if (music.isPlaying()) { music.pause(); pausedByHost = true; toast(`${src}: музыка на паузе · P — дальше`); return; }
+    toast(`${src}: музыка не играет`);
+  } catch (e) { reportError('музыка', e); }
+}
 function musicOnScreen(from, to) {
   try {
     if (from === 'round' && to === 'scores') {
@@ -169,6 +197,7 @@ function musicOnScreen(from, to) {
       boardPaused = false;
     } else if (from === 'round' || from === 'scores') {
       boardPaused = false;
+      pausedByHost = false;
       music.stop();
       stopBed();
     }
@@ -220,7 +249,7 @@ function connect() {
 // Host-remote music buttons (music/pause, music/replay) are side effects of this screen, not state.
 // They are acknowledged with a no-op control action (remote/ack in state.js): that bumps seq so the
 // remote unlocks at once, and the same ctlSeq check drops a stale or repeated press.
-const REMOTE_MUSIC = { 'music/pause': ['togglePause', 'Пульт: музыка пауза / дальше'], 'music/replay': ['replay', 'Пульт: музыка повтор'] };
+const REMOTE_MUSIC = { 'music/replay': ['replay', 'Пульт: музыка повтор'] };
 // Every phone message is already signed with the game secret (net.js). A host-remote message
 // must also prove the host key (hk, net.js verifyIn); only then it reaches the reducer with
 // `key: state.hostKey` filled in — the reducer interface stays as it was.
@@ -235,7 +264,8 @@ async function onPhoneIn(raw) {
   if (!state || msg.key == null || msg.key !== state.hostKey) return;
   const acked = dispatch({ type: 'phone/in', msg: { ...msg, payload: { ...msg.payload, action: { type: 'remote/ack' } } } });
   const m = REMOTE_MUSIC[a.type];
-  if (acked && m) musicCall(m[0], m[1]);
+  if (acked && a.type === 'music/pause') hostPause('Пульт');
+  else if (acked && m) musicCall(m[0], m[1]);
 }
 
 // ---------- start / load ----------
@@ -418,6 +448,7 @@ function isTyping(t) {
   return !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 }
 function musicCall(fn, label) {
+  if (fn === 'replay') pausedByHost = false;
   try { if (typeof music[fn] === 'function') music[fn](); toast(label); } catch (e) { reportError('музыка', e); }
 }
 function teamKey(e) {
@@ -487,7 +518,7 @@ function onKey(e) {
       }
       return;
     case 'KeyR': musicCall('replay', 'Музыка: повтор'); return;
-    case 'KeyP': musicCall('togglePause', 'Музыка: пауза / дальше'); return;
+    case 'KeyP': hostPause('P'); return;
     case 'KeyS':
       if (scr === 'scores') back();
       else if (scr === 'round' || scr === 'lobby') go('scores');
@@ -497,8 +528,8 @@ function onKey(e) {
         if (dispatch({ type: 'live/toggle' })) toast(state.live ? 'Живой режим: ВКЛ — ответы ставит ведущий' : 'Живой режим: выкл — отвечают телефоны');
       }
       return;
-    case 'KeyM':
-      if (scr !== 'teams') go('music-check');
+    case 'KeyM': // music check only before / between rounds: in a round it would stop the song (N «неверно» is next to M)
+      if (scr === 'lobby' || scr === 'setup') go('music-check');
       return;
     case 'Escape':
       if (scr === 'scores') back();
@@ -508,6 +539,23 @@ function onKey(e) {
     default:
   }
 }
+
+// ---------- keep the laptop awake (Screen Wake Lock) ----------
+// Browsers grant it only after a user gesture and drop it when the tab is hidden: ask on the first
+// key / click, ask again when the page is visible again. Unsupported or refused: nothing is shown.
+let wakeLock = null;
+let wakeWanted = false;
+let waking = false;
+async function wake() {
+  if (!wakeWanted || waking || !navigator.wakeLock || document.visibilityState !== 'visible') return;
+  if (wakeLock && !wakeLock.released) return;
+  waking = true;
+  try { wakeLock = await navigator.wakeLock.request('screen'); } catch { /* not allowed / not supported */ } finally { waking = false; }
+}
+const wantWake = () => { wakeWanted = true; wake(); };
+document.addEventListener('keydown', wantWake, true);
+document.addEventListener('pointerdown', wantWake, { capture: true, passive: true });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wake(); });
 
 // ---------- decorations: snow + garland (shell screens only) ----------
 (function fx() {
@@ -533,7 +581,8 @@ function onKey(e) {
 window.__ng = {
   get state() { return state; },
   get net() { return net; },
-  get music() { return music; }, // e2e: isPlaying(), currentTime(), usedId, lastError
+  get music() { return music; },
+  get wakeLock() { return wakeLock; }, // e2e: the host's screen wake lock (null until the first key / click) // e2e: isPlaying(), currentTime(), usedId, lastError
   get secret() { return gameSecret; }, // e2e / sims: the game secret (local page only)
   get boot() { return bootAt; },
   scores: () => (state ? scoresNow() : null),

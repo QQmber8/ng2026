@@ -495,7 +495,8 @@ const CSS = `
 .r0-tap{position:relative}
 .r0-tap::after{content:"";position:absolute;left:50%;top:50%;width:${px(70)};height:${px(70)};margin:${px(-35)} 0 0 ${px(-35)};border-radius:50%;background:rgba(255,255,255,.55);box-shadow:0 0 0 ${px(4)} rgba(255,255,255,.8);animation:rb-tap 2.2s ease-out infinite;pointer-events:none}
 .r0-ph-cam{align-self:center;font-size:${px(24)};font-weight:700;color:var(--gold);border:${px(2)} solid var(--hair);border-radius:999px;padding:${px(4)} ${px(18)}}
-.r0-ph-teams{display:flex;flex-direction:column;gap:${px(14)};margin-top:${px(8)}}
+.r0-ph-teams{display:flex;flex-direction:column;gap:${px(14)};margin-top:${px(8)};min-width:0;max-width:100%}
+.r0-ph-teams .r0-ph-team{padding:${px(12)} ${px(14)};font-size:${px(28)};min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .r0-ph-team{--tc:#888;display:block;padding:${px(20)} ${px(16)};border-radius:${px(20)};background:color-mix(in oklab,var(--tc) 30%,#0B1024);border:${px(3)} solid var(--tc);text-align:center;font-size:${px(32)};font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .r0-ph-k{align-self:center;white-space:nowrap;font-size:${px(26)};font-weight:800;text-align:center;color:#0B1024;background:#FF8A5B;border-radius:999px;padding:${px(6)} ${px(26)}}
 .r0-ph-buzz{align-self:center;width:${px(270)};height:${px(270)};border-radius:50%;display:grid;place-items:center;font-size:${px(52)};font-weight:900;color:#fff;letter-spacing:.02em;

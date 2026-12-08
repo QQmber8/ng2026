@@ -33,6 +33,8 @@ const PRESETS = [
   { id: 't3', name: 'Снежинки', color: '#2F80ED' }, { id: 't4', name: 'Звёзды', color: '#9B51E0' },
 ];
 const teams = PRESETS.slice(0, P.get('teams') === '3' ? 3 : 4);
+// long-name checks (final-fix 08.12): names=Имя1|Имя2|… (URL-encoded) replaces the preset names in order
+(P.get('names') || '').split('|').forEach((n, k) => { if (n && teams[k]) teams[k].name = n; });
 const base = {};
 (P.get('base') || '').split(',').forEach((v, k) => { if (teams[k]) base[teams[k].id] = Number(v) || 0; });
 

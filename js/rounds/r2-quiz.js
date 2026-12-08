@@ -29,6 +29,9 @@ export const EARLY_CLOSE_MS = 1500;  // "next" may close an open question only a
 export const PTS_CORRECT = 2;
 export const PTS_FASTEST = 1;
 export const PRACTICE_MS = 15000;
+// Audio question: the 20 s start when the clip really plays (render reports r2/tick {clock}),
+// at the latest LOAD_CAP_MS after the question opened (a dead clip never blocks the question).
+export const LOAD_CAP_MS = 6000;
 
 // Audience (`for` in quiz.json) only balances the order and picks a spare of the same group; it is never shown.
 const AUD = new Set(['old', 'adult', 'young', 'kid', 'all']);
@@ -135,15 +138,34 @@ function recent(ctx, t, ms) {
   return d >= 0 && d < ms;
 }
 
+// question timer: an audio question waits for its clip (rs.wait) with the deadline of the loading cap
+function timer(q, now) {
+  return isAudio(q) ? { wait: true, deadline: now + LOAD_CAP_MS + QUESTION_MS } : { wait: false, deadline: now + QUESTION_MS };
+}
+
 function open(rs, i, ctx) {
   return {
-    ...rs, phase: 'question', i, p: false, at: ctx.now, openedAt: ctx.now, deadline: ctx.now + QUESTION_MS,
+    ...rs, phase: 'question', i, p: false, at: ctx.now, openedAt: ctx.now, ...timer(rs.qs[i], ctx.now),
     answers: {}, n: 0, mode: null, marks: [], fastest: null, alt: 0, plays: 0, failed: null,
   };
 }
 
+// tick: {clock:{tok, on:true}} from render = the clip of this play really sounds -> the 20 s start now
+// (never later than the cap); a plain tick ends the wait at the cap and closes the question at the deadline
+function tick(rs, a, ctx) {
+  if (rs.phase !== 'question') return same(rs);
+  let nrs = rs;
+  if (rs.wait) {
+    const c = a.clock;
+    if (c && c.on && c.tok === runTok(rs)) nrs = { ...rs, wait: false, deadline: Math.min(rs.deadline, ctx.now + QUESTION_MS) };
+    else if (ctx.now >= rs.deadline - QUESTION_MS) nrs = { ...rs, wait: false };
+  }
+  if (ctx.now >= nrs.deadline) return close(nrs, ctx);
+  return nrs === rs ? same(rs) : { rs: nrs, score: [] };
+}
+
 function openPractice(rs, ctx) {
-  return { ...open(rs, -1, ctx), p: true, deadline: ctx.now + rs.practice.ms };
+  return { ...open(rs, -1, ctx), p: true, wait: false, deadline: ctx.now + rs.practice.ms };
 }
 
 function close(rs, ctx) {
@@ -207,7 +229,7 @@ function award(rs, a, ctx) {
 function spare(rs, ctx) {
   if (rs.phase !== 'question' || rs.p) return same(rs);
   if (altsLeft(rs) > 0) {
-    return { rs: { ...rs, alt: (rs.alt || 0) + 1, plays: (rs.plays || 0) + 1, at: ctx.now, openedAt: ctx.now, deadline: ctx.now + QUESTION_MS }, score: [] };
+    return { rs: { ...rs, alt: (rs.alt || 0) + 1, plays: (rs.plays || 0) + 1, at: ctx.now, openedAt: ctx.now, ...timer(cur(rs), ctx.now) }, score: [] };
   }
   if (!rs.spares.length) return same(rs);
   const now = rs.qs[rs.i];
@@ -222,7 +244,7 @@ export function reduce(rs, action, ctx = {}) {
   const type = String((action && action.type) || '');
   const verb = type.slice(type.indexOf('/') + 1);
   if (verb === 'next') return next(rs, ctx);
-  if (verb === 'tick') return rs.phase === 'question' && ctx.now >= rs.deadline ? close(rs, ctx) : same(rs);
+  if (verb === 'tick' || verb === 'clock') return tick(rs, action || {}, ctx);
   if (verb === 'phone') return phone(rs, action, ctx);
   if (verb === 'award') return award(rs, action, ctx);
   if (verb === 'spare') return spare(rs, ctx);
@@ -345,12 +367,18 @@ ${phoneChoiceHtml()}</div>
 <div class="rb-hint">Пробел — ${rs.practice ? 'тренировочный вопрос (не в счёт)' : 'первый вопрос'}${rs.bad ? ` · пропущено ошибочных вопросов: ${rs.bad}` : ''}</div></div>`;
 }
 
+// the ring of the question: counting, or full and pulsing while an audio question waits for its clip
+function qRingHtml(rs, now) {
+  if (!rs.wait) return ringHtml(rs.deadline, qTotal(rs), now);
+  return `<div class="rb-ring is-wait" data-wait="1" title="ждём музыку"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="rb-ring-bg" cx="60" cy="60" r="52"/><circle class="rb-ring-fg" cx="60" cy="60" r="52" style="animation:none"/></svg><span class="rb-ring-n">${Math.round(QUESTION_MS / 1000)}</span></div>`;
+}
+
 function questionHtml(rs, q, ctx, now) {
   const teams = ctx.teams || [];
   const foot = ctx.live
     ? '<div class="rb-note">Живой режим · отвечаем вслух</div>'
     : teams.map((t) => chipHtml(t)).join('');
-  return `<div class="rb rb-r2">${topHtml(rs, q, ringHtml(rs.deadline, qTotal(rs), now))}
+  return `<div class="rb rb-r2">${topHtml(rs, q, qRingHtml(rs, now))}
 <main class="rb-main">${promptHtml(q, false)}</main>
 ${optionsHtml(q.options)}
 <footer class="rb-foot">${foot}</footer></div>`;
@@ -402,13 +430,24 @@ function doneHtml(rs, teams) {
 <div class="rb-table">${rows}</div></div><div class="rb-hint">Очки уже в общем счёте · Пробел — Ва-банк</div></div>`;
 }
 
+// one play request of the audio question on screen (render plays the clip once per token)
+function audioTok(rs) {
+  const q = cur(rs);
+  return `${q.id}@${rs.openedAt}#${rs.alt || 0}#${rs.plays || 0}`;
+}
+
+function heard(music) {
+  if (!music || typeof music.status !== 'function') return false;
+  try { const st = music.status(); return !!st && st.state === 'playing'; } catch { return false; }
+}
+
 function syncAudio(el, rs, api) {
   const music = api && api.music;
   if (!music) return;
   const q = cur(rs);
   const on = isAudio(q) && (rs.phase === 'question' || rs.phase === 'reveal');
   // token changes on a new question / spare (openedAt), the next recording (alt) and R (plays)
-  const want = on ? `${q.id}@${rs.openedAt}#${rs.alt || 0}#${rs.plays || 0}` : null;
+  const want = on ? audioTok(rs) : null;
   if (want) {
     if (el.__r2audio === want) return;
     const prev = el.__r2audio;
@@ -445,6 +484,11 @@ function watchAudio(root, el, api, now0) {
       el.__r2sent = tok;                           // once per play: X then skips the recordings that already failed
       win.setTimeout(() => api.dispatch({ type: 'r2/failed', tok }), 0);
     }
+    // the clip of this question really plays -> start the 20 s (once per play request)
+    if (rs.wait && el.__r2clock !== tok && el.__r2audio === audioTok(rs) && heard(api && api.music) && api && typeof api.dispatch === 'function') {
+      el.__r2clock = tok;
+      win.setTimeout(() => api.dispatch({ type: 'r2/tick', clock: { tok, on: true } }), 0);
+    }
     const html = tr ? troubleHtml(tr === 'failed' ? { ...rs, failed: tok } : rs) : '';
     if (html !== shown) { shown = html; node.innerHTML = html; node.classList.toggle('is-on', !!html); node.parentNode.classList.toggle('is-err', !!html); }
   };
@@ -468,6 +512,7 @@ export function render(el, rs, ctx = {}, api = {}) {
   } else if (rs.phase === 'question') {
     const root = mount(el, `r2|q|${rs.i}|${q.id}|${rs.openedAt}|${ctx.live ? 1 : 0}|${tsig}`, questionHtml(rs, q, ctx, now));
     if (root) { startTicker(root, api); watchAudio(root, el, api, now); fitQuestion(root); }
+    patch(el.firstElementChild, '.rb-top .rb-end', rs.wait ? 'wait' : String(rs.deadline), qRingHtml(rs, now)); // the clip started: the ring starts counting
     el.firstElementChild.querySelectorAll('[data-team]').forEach((n) => n.classList.toggle('is-on', !!rs.answers[n.getAttribute('data-team')]));
   } else if (rs.phase === 'reveal') {
     const rroot = mount(el, `r2|r|${rs.i}|${q.id}|${rs.mode}|${tsig}`, revealHtml(rs, q));
