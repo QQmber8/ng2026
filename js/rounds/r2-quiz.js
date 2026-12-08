@@ -3,7 +3,7 @@
 // Pure part (init/reduce/done/publicPhone/phoneFor/publicHost/answered) runs in Node; render() needs a DOM.
 import {
   esc, safeColor, emojiSplit, ringHtml, mount, patch, startTicker, teamsSig,
-  chipHtml, optionsHtml, miniBadge, ensureStyle,
+  chipHtml, optionsHtml, miniBadge, ensureStyle, musicTrouble, fitQuestion,
 } from './ui-b.js';
 
 export const id = 'r2';
@@ -12,6 +12,7 @@ export const usesPhones = true;
 export const keys = {
   ' ': 'r2/next', 'Enter': 'r2/next',
   'x': 'r2/spare', 'X': 'r2/spare', 'ч': 'r2/spare', 'Ч': 'r2/spare',
+  'r': 'r2/replay', 'R': 'r2/replay', 'к': 'r2/replay', 'К': 'r2/replay',
 };
 
 export const QUESTION_MS = 20000;
@@ -68,9 +69,28 @@ export function init(content) {
   return {
     phase: qs.length ? 'intro' : 'empty', i: -1, qs, spares, bad,
     at: 0, openedAt: 0, deadline: 0, answers: {}, n: 0,
-    mode: null, marks: [], fastest: null, pts: {},
+    mode: null, marks: [], fastest: null, pts: {}, alt: 0, plays: 0, failed: null,
   };
 }
+
+// one play request (question opened / X / R); "every recording failed" is reported for it by render
+export function runTok(rs) { return `${rs.openedAt}|${rs.alt || 0}|${rs.plays || 0}`; }
+
+// Audio question: which recording plays ([yt, ...alts][alt]); later ones stay automatic fallbacks.
+export function clipFrom(clip, alt = 0) {
+  const ids = [clip.yt, ...(Array.isArray(clip.alts) ? clip.alts : [])];
+  const k = Math.max(0, Math.min(Number(alt) || 0, ids.length - 1));
+  return { ...clip, yt: ids[k], alts: ids.slice(k + 1) };
+}
+
+function isAudio(q) { return !!(q && q.type === 'audio' && q.clip); }
+
+export function altsLeft(rs) {
+  const q = rs.qs[rs.i];
+  if (rs.failed === runTok(rs)) return 0;
+  return isAudio(q) ? Math.max(0, (Array.isArray(q.clip.alts) ? q.clip.alts.length : 0) - (rs.alt || 0)) : 0;
+}
+
 
 function tally(rs, score) {
   if (!score.length) return rs;
@@ -91,7 +111,7 @@ function recent(ctx, t, ms) {
 function open(rs, i, ctx) {
   return {
     ...rs, phase: 'question', i, at: ctx.now, openedAt: ctx.now, deadline: ctx.now + QUESTION_MS,
-    answers: {}, n: 0, mode: null, marks: [], fastest: null,
+    answers: {}, n: 0, mode: null, marks: [], fastest: null, alt: 0, plays: 0, failed: null,
   };
 }
 
@@ -151,8 +171,13 @@ function award(rs, a, ctx) {
 }
 
 // Host replaces the open question with a spare one (bad clip, everyone knows it…): fresh 20 s.
+// Audio question first: X = the next recording of the clip (fresh 20 s, answers kept).
 function spare(rs, ctx) {
-  if (rs.phase !== 'question' || !rs.spares.length) return same(rs);
+  if (rs.phase !== 'question') return same(rs);
+  if (altsLeft(rs) > 0) {
+    return { rs: { ...rs, alt: (rs.alt || 0) + 1, plays: (rs.plays || 0) + 1, at: ctx.now, openedAt: ctx.now, deadline: ctx.now + QUESTION_MS }, score: [] };
+  }
+  if (!rs.spares.length) return same(rs);
   const cur = rs.qs[rs.i];
   let k = rs.spares.findIndex((s) => s.for === cur.for);
   if (k < 0) k = 0;
@@ -169,6 +194,14 @@ export function reduce(rs, action, ctx = {}) {
   if (verb === 'phone') return phone(rs, action, ctx);
   if (verb === 'award') return award(rs, action, ctx);
   if (verb === 'spare') return spare(rs, ctx);
+  if (verb === 'failed') {
+    const ok = (rs.phase === 'question' || rs.phase === 'reveal') && isAudio(rs.qs[rs.i]) && action.tok === runTok(rs) && rs.failed !== action.tok;
+    return ok ? { rs: { ...rs, failed: action.tok }, score: [] } : same(rs);
+  }
+  if (verb === 'replay') {
+    // R: play the clip again (question or answer screen); the timer is not touched
+    return (rs.phase === 'question' || rs.phase === 'reveal') && isAudio(rs.qs[rs.i]) ? { rs: { ...rs, plays: (rs.plays || 0) + 1 }, score: [] } : same(rs);
+  }
   return same(rs);
 }
 
@@ -234,7 +267,7 @@ function promptHtml(q, small) {
     if (emoji) return `${text ? `<p class="rb-cap">${esc(text)}</p>` : ''}<div class="rb-emoji${s}">${esc(emoji)}</div>`;
   }
   const audio = q.type === 'audio'
-    ? `<div class="rb-audio"><span class="rb-eq"><i></i><i></i><i></i><i></i></span><span>Слушаем${small ? '' : ' · <span class="rb-dim">R — ещё раз</span>'}</span></div>`
+    ? `<div class="rb-aud"><div class="rb-audio"><span class="rb-eq"><i></i><i></i><i></i><i></i></span><span>Слушаем${small ? '' : ' · <span class="rb-dim">R — ещё раз</span>'}</span></div>${small ? '' : '<div class="rb-err" data-err></div>'}</div>`
     : '';
   return `${audio}<h2 class="rb-q${s}" lang="${q.lang === 'kz' ? 'kk' : 'ru'}">${esc(q.q)}</h2>`;
 }
@@ -313,15 +346,50 @@ function syncAudio(el, rs, api) {
   const music = api && api.music;
   if (!music) return;
   const q = rs.qs[rs.i];
-  const want = rs.phase === 'question' && q && q.type === 'audio' && q.clip ? `${q.id}@${rs.openedAt}` : null;
+  const on = isAudio(q) && (rs.phase === 'question' || rs.phase === 'reveal');
+  // token changes on a new question / spare (openedAt), the next recording (alt) and R (plays)
+  const want = on ? `${q.id}@${rs.openedAt}#${rs.alt || 0}#${rs.plays || 0}` : null;
   if (want) {
     if (el.__r2audio === want) return;
+    const prev = el.__r2audio;
     el.__r2audio = want;
-    try { const p = music.play(q.clip); if (p && p.catch) p.catch(() => {}); } catch (e) { /* music module reports its own errors */ }
+    // answer screen: play only for R pressed there, not after a page reload
+    if (rs.phase === 'reveal' && !(typeof prev === 'string' && prev.startsWith(`${q.id}@${rs.openedAt}#`))) return;
+    el.__r2req = Date.now();
+    try { const p = music.play(clipFrom(q.clip, rs.alt)); if (p && p.catch) p.catch(() => {}); } catch (e) { /* music module reports its own errors */ }
   } else if (el.__r2audio && (rs.phase === 'question' || rs.phase === 'done' || rs.phase === 'intro')) {
     el.__r2audio = null;   // a new non-audio question: silence the previous clip
     try { if (music.stop) music.stop(); } catch (e) { /* ignore */ }
   }
+}
+
+function troubleHtml(rs) {
+  const x = altsLeft(rs) > 0 ? 'запасная запись' : rs.spares.length ? 'запасной вопрос' : '';
+  return `Не играет — ${x ? `<kbd>X</kbd>: ${x} · ` : ''}<kbd>R</kbd>: ещё раз`;
+}
+
+// Red "не играет" line on an audio question (fix-B): checked every 250 ms while this question is on screen.
+// Reads the latest state from el.__r2rs (R does not rebuild the node).
+function watchAudio(root, el, api, now0) {
+  const node = root.querySelector('[data-err]');
+  if (!node) return;
+  const win = root.ownerDocument.defaultView;
+  const skew = now0 - Date.now();                 // round clock (api.now) vs wall clock
+  let shown = '';
+  const upd = () => {
+    const rs = el.__r2rs;
+    if (!rs || rs.phase !== 'question') return;
+    const tok = runTok(rs);
+    const tr = Date.now() + skew < rs.deadline ? musicTrouble(api && api.music, el.__r2req || 0) : null;
+    if (tr === 'failed' && rs.failed !== tok && el.__r2sent !== tok && api && typeof api.dispatch === 'function') {
+      el.__r2sent = tok;                           // once per play: X then skips the recordings that already failed
+      win.setTimeout(() => api.dispatch({ type: 'r2/failed', tok }), 0);
+    }
+    const html = tr ? troubleHtml(tr === 'failed' ? { ...rs, failed: tok } : rs) : '';
+    if (html !== shown) { shown = html; node.innerHTML = html; node.classList.toggle('is-on', !!html); node.parentNode.classList.toggle('is-err', !!html); }
+  };
+  upd();
+  const h = win.setInterval(() => { if (!root.isConnected) { win.clearInterval(h); return; } upd(); }, 250);
 }
 
 export function render(el, rs, ctx = {}, api = {}) {
@@ -331,6 +399,7 @@ export function render(el, rs, ctx = {}, api = {}) {
   const now = api && typeof api.now === 'function' ? api.now() : ctx.now || Date.now();
   const tsig = teamsSig(teams);
   const q = rs.qs[rs.i];
+  el.__r2rs = rs;
   syncAudio(el, rs, api);
   if (rs.phase === 'empty') {
     mount(el, 'r2|empty', '<div class="rb rb-r2"><div class="rb-center"><h1 class="rb-title">Битва поколений</h1><p class="rb-sub">Вопросы не загружены — проверьте content/quiz.json</p></div></div>');
@@ -338,10 +407,11 @@ export function render(el, rs, ctx = {}, api = {}) {
     mount(el, `r2|intro|${ctx.live ? 1 : 0}|${rs.qs.length}`, introHtml(rs, ctx));
   } else if (rs.phase === 'question') {
     const root = mount(el, `r2|q|${rs.i}|${q.id}|${rs.openedAt}|${ctx.live ? 1 : 0}|${tsig}`, questionHtml(rs, q, ctx, now));
-    if (root) startTicker(root, api);
+    if (root) { startTicker(root, api); watchAudio(root, el, api, now); fitQuestion(root); }
     el.firstElementChild.querySelectorAll('[data-team]').forEach((n) => n.classList.toggle('is-on', !!rs.answers[n.getAttribute('data-team')]));
   } else if (rs.phase === 'reveal') {
-    mount(el, `r2|r|${rs.i}|${q.id}|${rs.mode}|${tsig}`, revealHtml(rs, q));
+    const rroot = mount(el, `r2|r|${rs.i}|${q.id}|${rs.mode}|${tsig}`, revealHtml(rs, q));
+    if (rroot) fitQuestion(rroot);
     patch(el.firstElementChild, '.rb-results', JSON.stringify([rs.marks, rs.fastest]), resultsHtml(rs, q, teams));
   } else {
     mount(el, `r2|done|${tsig}|${JSON.stringify(rs.pts)}`, doneHtml(rs, teams));

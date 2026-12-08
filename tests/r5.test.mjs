@@ -262,3 +262,37 @@ test('real content/final.json loads cleanly; empty content is done', async () =>
   assert.ok(rs.tbs.length >= 1);
   assert.equal(R.done(R.init(null)), true);
 });
+
+test('timeSec per question: f3 «по порядку» gets 30 s, others 20 s; ring and phones use it', () => {
+  const content = { ...CONTENT, questions: CONTENT.questions.map((q) => (q.id === 'f3' ? { ...q, timeSec: 30 } : q)) };
+  const g = game({ content });
+  assert.equal(g.rs.qs[0].ms, R.QUESTION_MS);
+  assert.equal(g.rs.qs[2].ms, 30000);
+  g.next(); g.next();                            // f1 topic -> question
+  assert.equal(g.rs.deadline - g.now, 20000);
+  g.closeByTick(); g.next(); g.next();           // reveal -> f2 topic -> question
+  g.closeByTick(); g.next(); g.next();           // f3 question
+  assert.equal(g.rs.qs[g.rs.i].id, 'f3');
+  assert.equal(g.rs.deadline - g.now, 30000);
+  assert.equal(R.phoneFor(g.rs, g.ctx(), 't1').msLeft, 30000);
+  g.now += 25000; g.do({ type: 'r5/tick' });
+  assert.equal(g.rs.phase, 'question', 'still open after 25 s');
+  g.ord('t1', [1, 3, 0, 2]);
+  assert.ok(g.rs.answers.t1, 'answer at 25 s accepted');
+  g.now += 5000; g.do({ type: 'r5/tick' });
+  assert.equal(g.rs.phase, 'reveal');
+  // bad values fall back to 20 s; a state saved before timeSec (no ms) also gets 20 s
+  const bad = R.init({ questions: [{ ...CONTENT.questions[0], timeSec: 2 }, { ...CONTENT.questions[1], timeSec: 'x' }] });
+  assert.deepEqual(bad.qs.map((q) => q.ms), [20000, 20000]);
+  const old = game();
+  delete old.rs.qs[0].ms;
+  old.next(); old.next();
+  assert.equal(old.rs.deadline - old.now, 20000);
+});
+
+test('real final.json: the order question has 30 s', async () => {
+  const fs = await import('node:fs/promises');
+  const raw = JSON.parse(await fs.readFile(new URL('../content/final.json', import.meta.url), 'utf8'));
+  const rs = R.init(raw);
+  for (const q of rs.qs) assert.equal(q.ms, q.type === 'order' ? 30000 : 20000, q.id);
+});

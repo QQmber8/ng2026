@@ -173,6 +173,39 @@ export function miniBadge(i) {
   return `<span class="rb-mini" style="--c:${o.color}">${shapeSvg(i)}</span>`;
 }
 
+// Long question text (e.g. an audio question with a 3-line quote) must not run under the options:
+// shrink .rb-q until .rb-main holds it (down to 55 %). Runs again when web fonts finish loading.
+export function fitQuestion(root) {
+  const main = root && root.querySelector('.rb-main');
+  const q = main && main.querySelector('.rb-q');
+  if (!q) return;
+  const doc = root.ownerDocument;
+  const run = () => {
+    if (!q.isConnected) return;
+    q.style.fontSize = '';
+    let fs = parseFloat(doc.defaultView.getComputedStyle(q).fontSize) || 0;
+    const min = fs * 0.55;
+    for (let k = 0; k < 20 && fs > min && main.scrollHeight > main.clientHeight + 1; k++) { fs *= 0.93; q.style.fontSize = `${fs.toFixed(1)}px`; }
+  };
+  run();
+  if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(run, () => {});
+}
+
+// Is the requested music really playing? -> null | 'failed' | 'silent' (fix-B 08.12). music.status() comes from
+// js/host/music.js; reqAt and the music clock are Date.now(). Failed = every recording failed (at once);
+// silent = still loading / stalled / nothing loaded for SILENT_MS after play was asked.
+export const SILENT_MS = 3000;
+export function musicTrouble(music, reqAt, nowMs = Date.now()) {
+  if (!music || typeof music.status !== 'function') return null;
+  let st = null;
+  try { st = music.status(); } catch { return null; }
+  if (!st) return null;
+  if (st.state === 'failed') return 'failed';
+  if (st.state === 'playing' || st.state === 'paused' || st.state === 'ended') return null;
+  const from = Math.max(Number(reqAt) || 0, st.state === 'stalled' ? Number(st.since) || 0 : 0);
+  return nowMs - from > SILENT_MS ? 'silent' : null;
+}
+
 export function ensureStyle(doc) {
   if (!doc || doc.getElementById('rb-style')) return;
   const st = doc.createElement('style');
@@ -220,6 +253,11 @@ radial-gradient(circle at 96% 8%,rgba(255,255,255,.4) 0 1.2px,transparent 1.8px)
 .rb-emoji{font-size:${px(150)};line-height:1.1;letter-spacing:.06em;font-family:"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif}
 .rb-emoji.is-small{font-size:${px(84)}}
 .rb-audio{display:flex;align-items:center;gap:${px(22)};color:var(--gold);font-size:${px(44)};font-weight:700}
+.rb-aud{position:relative;display:flex;justify-content:center}
+.rb-aud.is-err .rb-audio{visibility:hidden}
+.rb-err{display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);white-space:nowrap;font-size:${px(46)};font-weight:800;color:#fff;background:#C62828;border-radius:${px(20)};padding:${px(10)} ${px(32)};box-shadow:0 0 ${px(44)} rgba(229,57,53,.45)}
+.rb-err.is-on{display:block}
+.rb-err kbd{font:inherit;border:${px(3)} solid #ffffffaa;border-bottom-width:${px(6)};border-radius:${px(12)};padding:0 ${px(14)};margin:0 ${px(4)}}
 .rb-eq{display:flex;align-items:flex-end;gap:${px(7)};height:${px(56)}}
 .rb-eq i{display:block;width:${px(11)};height:100%;background:var(--gold);border-radius:${px(4)};transform-origin:bottom;animation:rb-eq 1s ease-in-out infinite}
 .rb-eq i:nth-child(2){animation-delay:-.3s}.rb-eq i:nth-child(3){animation-delay:-.6s}.rb-eq i:nth-child(4){animation-delay:-.15s}

@@ -1,5 +1,7 @@
 // Round 1 — «Угадай мелодию». Whole teams shout answers; host awards points.
 // Pure part (init/reduce/done/publicPhone/publicHost) runs in Node; render() needs a DOM.
+import { musicTrouble } from './ui-b.js';
+export { musicTrouble, SILENT_MS } from './ui-b.js';
 
 export const id = 'r1';
 export const title = 'Угадай мелодию';
@@ -12,6 +14,7 @@ export const keys = {
 
 export const DEFAULT_DUR = 12;          // seconds of a clip
 export const REVEAL_EXTEND_MS = 8000;   // music keeps playing on the answer screen
+export const STEP_GUARD_MS = 700;       // a second "next" this soon after a step is a double press: ignored
 
 const PHONE_TEXT = 'Угадай мелодию — отвечайте вслух';
 
@@ -37,6 +40,9 @@ export function init(content) {
     v: 1, sections, si: 0, ki: 0,
     phase: sections.length ? 'section' : 'end',   // section | ready | playing | reveal | end
     awarded: [], playAt: null, deadline: null, timeUp: false, revealAt: null, plays: 0,
+    at: null,                                     // ctx.now of the last "next" step (double-press guard)
+    alt: 0,                                       // X while playing: index of the recording in [yt, ...alts]
+    failed: null,                                 // runTok of a play where every recording failed (from render)
     results: [],                                  // [{si, ki, title, artist, teams}]
   };
 }
@@ -46,8 +52,20 @@ export function currentSong(rs) {
   return sec ? sec.songs[rs.ki] || null : null;
 }
 
-export function clipOf(song) {
-  return { yt: song.yt, start: song.start, dur: song.dur, alts: song.alts.slice() };
+// alt = which recording to start from (0 = main, 1 = first alt …); later ones stay as automatic fallbacks
+export function clipOf(song, alt = 0) {
+  const ids = [song.yt, ...song.alts];
+  const k = Math.max(0, Math.min(Number(alt) || 0, ids.length - 1));
+  return { yt: ids[k], start: song.start, dur: song.dur, alts: ids.slice(k + 1) };
+}
+
+// one play request (Space / R / X): the music side effect and the "all recordings failed" report use it
+export function runTok(rs) { return `${rs.playAt}|${rs.plays || 0}`; }
+
+// recordings X can still try; none once the music reported that this play failed on every recording
+export function altsLeft(rs, song = currentSong(rs)) {
+  if (!song || rs.failed === runTok(rs)) return 0;
+  return Math.max(0, song.alts.length - (rs.alt || 0));
 }
 
 function teamOk(team, ctx) {
@@ -58,7 +76,7 @@ function teamOk(team, ctx) {
 
 function advance(rs) {
   const sec = rs.sections[rs.si];
-  const base = { awarded: [], playAt: null, deadline: null, timeUp: false, revealAt: null };
+  const base = { awarded: [], playAt: null, deadline: null, timeUp: false, revealAt: null, alt: 0, failed: null };
   if (rs.ki + 1 < sec.songs.length) return { ...rs, ...base, ki: rs.ki + 1, phase: 'ready' };
   if (rs.si + 1 < rs.sections.length) return { ...rs, ...base, si: rs.si + 1, ki: 0, phase: 'section' };
   return { ...rs, ...base, phase: 'end' };
@@ -72,17 +90,19 @@ export function reduce(rs, action, ctx = {}) {
   const song = currentSong(rs);
 
   if (t === 'next') {
-    if (rs.phase === 'section') return { rs: { ...rs, phase: 'ready' }, score: [] };
+    // double Space (or keyboard + remote): a step within STEP_GUARD_MS of the previous one is ignored
+    if (rs.at != null && now - rs.at >= 0 && now - rs.at < STEP_GUARD_MS) return none;
+    if (rs.phase === 'section') return { rs: { ...rs, phase: 'ready', at: now }, score: [] };
     if (rs.phase === 'ready' && song) {
-      return { rs: { ...rs, phase: 'playing', playAt: now, plays: (rs.plays || 0) + 1, deadline: now + song.dur * 1000, timeUp: false }, score: [] };
+      return { rs: { ...rs, phase: 'playing', at: now, playAt: now, plays: (rs.plays || 0) + 1, deadline: now + song.dur * 1000, timeUp: false }, score: [] };
     }
-    if (rs.phase === 'playing') return { rs: { ...rs, phase: 'reveal', revealAt: now }, score: [] };
+    if (rs.phase === 'playing') return { rs: { ...rs, phase: 'reveal', at: now, revealAt: now }, score: [] };
     if (rs.phase === 'reveal' && song) {
       const sec = rs.sections[rs.si];
       const note = `${sec.title} · ${song.title}`;
       const score = rs.awarded.map(team => ({ team, pts: 1, note }));
       const results = rs.results.concat([{ si: rs.si, ki: rs.ki, title: song.title, artist: song.artist, teams: rs.awarded.slice() }]);
-      return { rs: advance({ ...rs, results }), score };
+      return { rs: { ...advance({ ...rs, results }), at: now }, score };
     }
     return none;
   }
@@ -104,6 +124,12 @@ export function reduce(rs, action, ctx = {}) {
     return none;
   }
 
+  if (t === 'failed') {
+    // sent once by render when the music reports that every recording of this play failed
+    if (rs.phase !== 'playing' || action.tok !== runTok(rs) || rs.failed === action.tok) return none;
+    return { rs: { ...rs, failed: action.tok }, score: [] };
+  }
+
   if (t === 'tick') {
     if (rs.phase === 'playing' && !rs.timeUp && rs.deadline != null && now >= rs.deadline) {
       return { rs: { ...rs, timeUp: true }, score: [] };
@@ -112,14 +138,18 @@ export function reduce(rs, action, ctx = {}) {
   }
 
   if (t === 'spare') {
-    // swap the current song for the section's next spare (when a clip will not play)
+    // X while a song plays: the next recording of the same song (fresh countdown); when the song has no
+    // recordings left (or before it plays): swap it for the section's next spare song
+    if (rs.phase === 'playing' && song && altsLeft(rs, song) > 0) {
+      return { rs: { ...rs, alt: (rs.alt || 0) + 1, playAt: now, plays: (rs.plays || 0) + 1, deadline: now + song.dur * 1000, timeUp: false }, score: [] };
+    }
     if (rs.phase !== 'ready' && rs.phase !== 'playing') return none;
     const sec = rs.sections[rs.si];
     if (!sec || !sec.spares.length) return none;
     const songs = sec.songs.slice(); songs[rs.ki] = sec.spares[0];
     const sections = rs.sections.slice();
     sections[rs.si] = { ...sec, songs, spares: sec.spares.slice(1) };
-    return { rs: { ...rs, sections, phase: 'ready', awarded: [], playAt: null, deadline: null, timeUp: false }, score: [] };
+    return { rs: { ...rs, sections, phase: 'ready', awarded: [], playAt: null, deadline: null, timeUp: false, alt: 0, failed: null }, score: [] };
   }
 
   return none;
@@ -138,7 +168,7 @@ export function publicHost(rs) {
   if (rs.phase === 'end' || !sec || !song) return { view: 'melody', phase: 'end' };
   const out = {
     view: 'melody', phase: rs.phase, section: sec.title, n: rs.ki + 1, m: sec.songs.length,
-    awarded: rs.awarded.slice(), spareLeft: sec.spares.length,
+    awarded: rs.awarded.slice(), spareLeft: sec.spares.length, altLeft: altsLeft(rs, song),
   };
   if (rs.phase === 'reveal') Object.assign(out, { title: song.title, artist: song.artist, year: song.year });
   return out;
@@ -180,6 +210,12 @@ animation:ngr1eq var(--d) ease-in-out var(--dl) infinite alternate;box-shadow:0 
 .ngr1.is-low .cd{color:#FF8A7A}
 .ngr1 .up{display:none;font-size:calc(var(--u)*56);font-weight:700;color:var(--gold);margin-top:calc(var(--u)*30)}
 .ngr1.is-up .up{display:block}.ngr1.is-up .cd{display:none}
+.ngr1 .eqw{position:relative}
+.ngr1 .err{display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:max-content;max-width:100%;font-size:calc(var(--u)*50);font-weight:800;color:#fff;background:#C62828;border-radius:calc(var(--u)*22);padding:calc(var(--u)*12) calc(var(--u)*36);box-shadow:0 0 calc(var(--u)*50) rgba(229,57,53,.45)}
+.ngr1 .err kbd{border-color:#ffffffaa}
+.ngr1 .err.on{display:block}
+.ngr1.is-err .eq i{animation-play-state:paused;opacity:.22}
+.ngr1.is-up .err{display:none}
 .ngr1 .was{font-size:calc(var(--u)*48);color:var(--gold);letter-spacing:.04em;font-weight:700}
 .ngr1 .ttl{font-weight:800;line-height:1.05;margin:calc(var(--u)*22) auto calc(var(--u)*18);max-width:calc(var(--u)*1700);text-wrap:balance}
 .ngr1 .art{font-size:calc(var(--u)*72);font-weight:600;color:var(--ink);opacity:.92}
@@ -232,12 +268,18 @@ function sceneHTML(rs) {
 <div class="hint"><kbd>Пробел</kbd> — играть</div>`;
   }
   if (rs.phase === 'playing') {
-    return `<div class="sect">${esc(sec.title)} · песня ${rs.ki + 1} из ${n}</div><div class="eq">${EQ}</div><div class="pr"><b data-pr></b></div>
+    return `<div class="sect">${esc(sec.title)} · песня ${rs.ki + 1} из ${n}</div><div class="eqw"><div class="eq">${EQ}</div><div class="err" data-err></div></div><div class="pr"><b data-pr></b></div>
 <div class="cd" data-cd>${song.dur}</div><div class="up">Время! <kbd>R</kbd> — ещё раз · <kbd>Пробел</kbd> — ответ</div>`;
   }
   // reveal
   return `<div class="was">${esc(sec.title)} · это была</div><div class="ttl" style="font-size:calc(var(--u)*${titleSize(song.title)})">${esc(song.title)}</div>
 <div class="art">${esc(song.artist)}</div>${song.year !== '' ? `<div class="yr">${esc(song.year)}</div>` : ''}`;
+}
+
+function troubleHtml(rs, song) {   // altsLeft is 0 once the failure was reported
+  const sec = rs.sections[rs.si];
+  const x = altsLeft(rs, song) > 0 ? 'запасная запись' : sec && sec.spares.length ? 'запасная песня' : '';
+  return `Не играет — ${x ? `<kbd>X</kbd>: ${x} · ` : ''}<kbd>R</kbd>: ещё раз`;
 }
 
 function plural(n, one, few, many) {
@@ -249,18 +291,20 @@ function plural(n, one, few, many) {
 
 // music side effects are tracked per page load (not per element), so a rebuilt
 // element never replays a clip by itself; music only follows host actions.
-const mus = { init: false, playAt: null, revealAt: null, songKey: null, on: false };
+const mus = { init: false, playAt: null, revealAt: null, songKey: null, on: false, reqAt: 0 };
 
 function safe(fn) { try { const p = fn(); if (p && typeof p.catch === 'function') p.catch(e => console.warn('r1 music', e)); } catch (e) { console.warn('r1 music', e); } }
+
+const playTokOf = rs => (rs.playAt == null ? null : `${rs.playAt}|${rs.plays}|${rs.si}|${rs.ki}`);
 
 function driveMusic(rs, api) {
   const music = api && api.music;
   const song = currentSong(rs);
-  const key = song ? `${rs.si}:${rs.ki}:${song.yt}` : null;
+  const key = song ? `${rs.si}:${rs.ki}:${song.yt}:${rs.alt || 0}` : null;
   // tokens: unique per play / reveal action even if two actions share a millisecond
-  const playTok = rs.playAt == null ? null : `${rs.playAt}|${rs.plays}|${rs.si}|${rs.ki}`;
+  const playTok = playTokOf(rs);
   const revealTok = rs.revealAt == null ? null : `${rs.revealAt}|${rs.si}|${rs.ki}`;
-  if (!mus.init) { mus.init = true; mus.playAt = playTok; mus.revealAt = revealTok; return; } // baseline after (re)load
+  if (!mus.init) { mus.init = true; mus.playAt = playTok; mus.revealAt = revealTok; mus.reqAt = Date.now(); return; } // baseline after (re)load
   if (!music) return;
   const now = api.now ? api.now() : Date.now();
   if (rs.phase === 'playing' && song) {
@@ -268,15 +312,15 @@ function driveMusic(rs, api) {
       mus.playAt = playTok;
       if (!rs.timeUp && rs.deadline - now > 300) {
         if (mus.on && mus.songKey === key) safe(() => music.replay());
-        else safe(() => music.play(clipOf(song), {}));
-        mus.songKey = key; mus.on = true;
+        else safe(() => music.play(clipOf(song, rs.alt), {}));
+        mus.songKey = key; mus.on = true; mus.reqAt = Date.now();
       }
     }
   } else if (rs.phase === 'reveal' && song) {
     if (playTok != null && mus.playAt !== playTok) {              // R on the answer screen
       mus.playAt = playTok;
-      if (mus.songKey === key) safe(() => music.replay()); else safe(() => music.play(clipOf(song), {}));
-      mus.songKey = key; mus.on = true;
+      if (mus.songKey === key) safe(() => music.replay()); else safe(() => music.play(clipOf(song, rs.alt), {}));
+      mus.songKey = key; mus.on = true; mus.reqAt = Date.now();
     }
     if (revealTok != null && mus.revealAt !== revealTok) {
       mus.revealAt = revealTok;
@@ -297,6 +341,18 @@ function paint(m) {
   if (m.pr) m.pr.style.width = `${(100 * left / total).toFixed(2)}%`;
   m.root.classList.toggle('is-up', rs.timeUp || left <= 0);
   m.root.classList.toggle('is-low', left > 0 && left <= 3000);
+  if (m.err) {
+    // only once driveMusic has started this play: before that the player still reports the previous one
+    const tr = !rs.timeUp && left > 0 && mus.playAt === playTokOf(rs) ? musicTrouble(m.api && m.api.music, mus.reqAt) : null;
+    const bad = !!tr;
+    const tok = runTok(rs);
+    if (tr === 'failed' && rs.failed !== tok && m.sentFail !== tok && m.api && typeof m.api.dispatch === 'function') {
+      m.sentFail = tok;                       // tell the reducer once, so X skips the recordings that already failed
+      setTimeout(() => m.api.dispatch({ type: 'r1/failed', tok }), 0);
+    }
+    const html = bad ? troubleHtml(rs, currentSong(rs)) : '';
+    if (m.errHtml !== html) { m.errHtml = html; m.err.innerHTML = html; m.err.classList.toggle('on', bad); m.root.classList.toggle('is-err', bad); }
+  }
 }
 
 function tick(m) {
@@ -333,7 +389,7 @@ export function render(el, rs, ctx = {}, api = {}) {
   if (m.html !== sceneKey) {
     m.html = sceneKey;
     m.sc.innerHTML = `<div class="scene">${html}</div>`;
-    m.cd = m.sc.querySelector('[data-cd]'); m.pr = m.sc.querySelector('[data-pr]');
+    m.cd = m.sc.querySelector('[data-cd]'); m.pr = m.sc.querySelector('[data-pr]'); m.err = m.sc.querySelector('[data-err]'); m.errHtml = null;
     const tot = m.sc.querySelector('[data-tot]');
     if (tot) {
       const sum = {}; for (const r of rs.results) for (const t of r.teams) sum[t] = (sum[t] || 0) + 1;
@@ -341,7 +397,7 @@ export function render(el, rs, ctx = {}, api = {}) {
     }
   }
   if (rs.phase === 'playing') paint(m);
-  else m.root.classList.remove('is-up', 'is-low');
+  else m.root.classList.remove('is-up', 'is-low', 'is-err');
 
   // team chips (updated in place so the highlight animates)
   const tk = teams.map(t => `${t.id}|${t.name}|${t.color}`).join(',');

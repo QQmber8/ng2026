@@ -14,7 +14,7 @@ export const title = 'Финал со ставками';
 export const usesPhones = true;
 export const keys = { ' ': 'r5/next', 'Enter': 'r5/next' };
 
-export const QUESTION_MS = 20000;
+export const QUESTION_MS = 20000;          // default; a question may set timeSec (5..120) in final.json
 export const TIEBREAK_MS = 30000;
 export const STEP_GUARD_MS = 700;
 export const EARLY_CLOSE_MS = 1500;
@@ -40,9 +40,11 @@ function cleanQ(q, k, seen) {
   seen.add(qid);
   const maxBet = Number.isInteger(q.maxBet) && q.maxBet >= 1 && q.maxBet <= 10 ? q.maxBet : 3;
   const years = Array.isArray(q.years) && q.years.length === n ? q.years.map((y) => String(y)) : null;
+  const sec = Number(q.timeSec);
+  const ms = Number.isFinite(sec) && sec >= 5 && sec <= 120 ? Math.round(sec * 1000) : QUESTION_MS;
   return {
     id: qid, topic: String(q.topic || ''), type, q: q.q, options: q.options.map((o) => String(o)),
-    correct: type === 'order' ? q.correct.slice() : q.correct, maxBet, years,
+    correct: type === 'order' ? q.correct.slice() : q.correct, maxBet, years, ms,
   };
 }
 
@@ -114,13 +116,15 @@ function topic(rs, i, ctx) {
   return { ...rs, ...base, phase: 'topic', i, at: ctx.now };
 }
 
+const qMs = (q) => (q && Number.isFinite(q.ms) ? q.ms : QUESTION_MS);   // states saved before timeSec: 20 s
+
 function openQuestion(rs, ctx) {
   const q = rs.qs[rs.i];
   const stakes = {};
   for (const t of ctx.teams || []) {
     stakes[t.id] = ctx.live ? Math.min(LIVE_BET, q.maxBet) : (rs.bets[t.id] ? rs.bets[t.id].bet : DEFAULT_BET);
   }
-  return { ...rs, phase: 'question', stakes, answers: {}, n: 0, at: ctx.now, openedAt: ctx.now, deadline: ctx.now + QUESTION_MS };
+  return { ...rs, phase: 'question', stakes, answers: {}, n: 0, at: ctx.now, openedAt: ctx.now, deadline: ctx.now + qMs(q) };
 }
 
 function close(rs, ctx) {
@@ -406,7 +410,7 @@ function topicHtml(rs, q, ctx) {
 function questionHtml(rs, q, ctx, now) {
   const teams = ctx.teams || [];
   const foot = ctx.live ? '<div class="rb-note">Живой режим · отвечаем вслух</div>' : teams.map((t) => chipHtml(t)).join('');
-  return `<div class="rb rb-r5"><header class="rb-top is-3">${kicker(rs)}<div class="rb-pill">${esc(q.topic)}</div><div class="rb-end">${ringHtml(rs.deadline, QUESTION_MS, now)}</div></header>
+  return `<div class="rb rb-r5"><header class="rb-top is-3">${kicker(rs)}<div class="rb-pill">${esc(q.topic)}</div><div class="rb-end">${ringHtml(rs.deadline, qMs(q), now)}</div></header>
 <main class="rb-main"><h2 class="rb-q">${esc(q.q)}</h2>${q.type === 'order' ? '<p class="rb-cap">Капитан нажимает по порядку на телефоне</p>' : ''}</main>
 ${optionsHtml(q.options)}
 <footer class="rb-foot">${foot}</footer></div>`;

@@ -13,6 +13,11 @@
 //   ok:true when the fragment reached start+dur (or the video ended), ok:false when every id failed.
 //   stop() and fadeOut() cancel the clip without calling onEnd.
 // extend(ms): keep playing past the fragment end (reveal); the end moves to max(now, end) + ms.
+// status(): {state, since, error, usedId, idx, n} for "is it really playing?" checks on the TV (fix-B 08.12):
+//   state 'idle' (no clip), 'loading' (requested, not started yet; since = when play/replay was called),
+//   'playing', 'paused' (pause()), 'ended' (fragment over), 'stalled' (started, but the player is not playing;
+//   since = when it stopped), 'failed' (every id failed; error = code). Times are Date.now() ms.
+//   replay() after 'failed' starts again from the first id of the clip.
 // lastError: last player error code, or ERR_TIMEOUT (-1, did not start), ERR_API (-2, IFrame API not loaded),
 //   ERR_STALL (-3, started but time did not move; checks only), ERR_NO_ID (-4, clip without ids). null = no error.
 //
@@ -177,6 +182,7 @@ export function createMusic(el, opts = {}) {
     if (!c || c.done) return;
     c.done = true;
     if (!ok) {
+      c.failed = true;
       lastError = code;
       stopTimer();
       call('stopVideo');
@@ -209,6 +215,7 @@ export function createMusic(el, opts = {}) {
       return;
     }
     if (paused) return;
+    if (st === PLAYING) c.npSince = 0; else if (!c.npSince) c.npSince = Date.now();
     if (st === PLAYING && t >= c.lastT - 1) { c.lastT = t; c.resumeAt = 0; }
     const dur = Number(call('getDuration')) || 0;
     const videoOver = st === ENDED && dur > 0 && c.lastT >= dur - 1;
@@ -249,7 +256,7 @@ export function createMusic(el, opts = {}) {
     const ids = [clip && clip.yt, ...((clip && clip.alts) || [])].filter((x) => typeof x === 'string' && x.length > 0);
     const start = Math.max(0, Number(clip && clip.start) || 0);
     const dur = Math.max(1, Number(clip && clip.dur) || 12);
-    const c = cur = { clip, ids, idx: 0, usedId: null, start, dur, until: start + dur, o, started: false, done: false };
+    const c = cur = { clip, ids, idx: 0, usedId: null, start, dur, until: start + dur, o, started: false, done: false, failed: false, requestedAt: Date.now(), npSince: 0 };
     if (!ids.length) { finish(c, false, ERR_NO_ID); return; }
     const ok = await ensure();
     if (my !== token) return;
@@ -260,7 +267,7 @@ export function createMusic(el, opts = {}) {
   function replay() {
     const c = cur;
     if (!c) return;
-    const ids = c.ids.slice(c.idx);
+    const ids = c.failed ? c.ids.slice() : c.ids.slice(c.idx);   // after a total failure: try every id again
     play({ ...c.clip, yt: ids[0], alts: ids.slice(1) }, c.o);
   }
 
@@ -322,6 +329,18 @@ export function createMusic(el, opts = {}) {
 
   function setVisible(v) { el.style.opacity = v ? '1' : '0'; }
 
+  function status() {
+    const c = cur;
+    const base = { since: 0, error: lastError, usedId: c ? c.usedId : null, idx: c ? c.idx : 0, n: c ? c.ids.length : 0 };
+    if (!c) return { ...base, state: 'idle' };
+    if (c.failed) return { ...base, state: 'failed' };
+    if (paused) return { ...base, state: 'paused' };
+    if (!c.started) return { ...base, state: 'loading', since: c.requestedAt };
+    if (call('getPlayerState') === PLAYING) return { ...base, state: 'playing' };
+    if (c.done && !timer) return { ...base, state: 'ended' };
+    return { ...base, state: 'stalled', since: c.npSince || Date.now() };
+  }
+
   const ready = init();
 
   return {
@@ -335,6 +354,7 @@ export function createMusic(el, opts = {}) {
     resume,
     togglePause() { if (paused) resume(); else pause(); },
     setVisible,
+    status,
     isPlaying() { return call('getPlayerState') === PLAYING; },
     currentTime() { return Number(call('getCurrentTime')) || 0; },
     videoTitle() { const d = call('getVideoData'); return d && d.title ? String(d.title) : ''; },

@@ -234,3 +234,64 @@ test('real content/quiz.json loads cleanly', async () => {
   assert.ok(rs.qs.length >= 10);
   assert.ok(rs.qs.every((q) => !raw.questions.find((x) => x.id === q.id).spare));
 });
+
+// ---- fix-B 08.12: audio question that does not play, round totals after Backspace
+const AUDIO = { questions: [
+  Q('a1', 'old', 1, { type: 'audio', clip: { yt: 'MAIN', start: 5, dur: 10, alts: ['ALT1', 'ALT2'] } }),
+  Q('t2', 'young'),
+  Q('sp', 'old', 0, { spare: true }),
+] };
+
+test('audio: X plays the next recording (fresh 20 s, answers kept), then the spare question', () => {
+  const g = game(AUDIO);
+  g.next();
+  assert.equal(g.rs.qs[g.rs.i].id, 'a1');
+  assert.equal(R.altsLeft(g.rs), 2);
+  g.ans('t1', 1);
+  g.now += 5000;
+  g.do({ type: 'r2/spare' });
+  assert.equal(g.rs.phase, 'question');
+  assert.equal(g.rs.qs[g.rs.i].id, 'a1', 'same question');
+  assert.equal(g.rs.alt, 1);
+  assert.equal(g.rs.deadline, g.now + R.QUESTION_MS, 'fresh timer');
+  assert.equal(g.rs.answers.t1.choice, 1, 'answer given before the switch is kept');
+  assert.deepEqual(R.clipFrom(g.rs.qs[g.rs.i].clip, g.rs.alt), { yt: 'ALT1', start: 5, dur: 10, alts: ['ALT2'] });
+  g.now += 1000; g.do({ type: 'r2/spare' });
+  assert.equal(g.rs.alt, 2);
+  assert.equal(R.altsLeft(g.rs), 0);
+  g.now += 1000; g.do({ type: 'r2/spare' });
+  assert.equal(g.rs.qs[g.rs.i].id, 'sp', 'no recording left: spare question');
+  assert.equal(g.rs.alt, 0);
+  assert.deepEqual(g.rs.answers, {});
+  assert.equal(R.altsLeft(g.rs), 0, 'text question has no recordings');
+});
+
+test('audio: R is a round key; replay bumps the music token on question and answer, ignored elsewhere', () => {
+  for (const k of ['r', 'R', 'к', 'К']) assert.equal(R.keys[k], 'r2/replay');
+  const g = game(AUDIO);
+  assert.equal(g.do({ type: 'r2/replay' }).rs, g.rs, 'intro: no-op');
+  g.next();
+  const d = g.rs.deadline;
+  g.do({ type: 'r2/replay' });
+  assert.equal(g.rs.plays, 1);
+  assert.equal(g.rs.deadline, d, 'replay does not touch the timer');
+  g.now += 3000; g.next();                       // close
+  assert.equal(g.rs.phase, 'reveal');
+  g.do({ type: 'r2/replay' });
+  assert.equal(g.rs.plays, 2, 'R on the answer screen');
+  g.now += 1000; g.next();                       // text question
+  const rs = g.rs;
+  assert.equal(g.do({ type: 'r2/replay' }).rs, rs, 'text question: no-op');
+});
+
+test('audio: r2/failed (from render) makes X skip dead recordings and give the spare question', () => {
+  const g = game(AUDIO);
+  g.next();
+  const tok = R.runTok(g.rs);
+  assert.equal(g.do({ type: 'r2/failed', tok: 'x' }).rs, g.rs, 'stale token ignored');
+  g.do({ type: 'r2/failed', tok });
+  assert.equal(R.altsLeft(g.rs), 0);
+  g.now += 1000; g.do({ type: 'r2/spare' });
+  assert.equal(g.rs.qs[g.rs.i].id, 'sp');
+  assert.equal(g.rs.failed, null);
+});

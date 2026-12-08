@@ -165,3 +165,62 @@ test('applyOverrides applies saved start/dur to songs and quiz clips', () => {
   assert.deepEqual([oq.questions[0].clip.start, oq.questions[0].clip.dur], [4, 9]);
   assert.deepEqual(JSON.parse(store.get(OVERRIDES_KEY)), { A: { start: 14 }, Q: { start: 4, dur: 9 } });
 });
+
+// ---- fix-B 08.12: status() for the red "не играет" line; replay after a total failure
+test('status(): idle -> loading -> playing -> paused -> playing -> ended; stop -> idle', async () => {
+  const f = fakeYT({ A: 'stall' });
+  const m = createMusic(el(), { YT: f.YT, pollMs: 10, startTimeoutMs: 60000 });
+  await m.ready;
+  assert.equal(m.status().state, 'idle');
+  const t0 = Date.now();
+  m.play({ yt: 'A', start: 0, dur: 2 });
+  await wait(40);
+  const ld = m.status();
+  assert.equal(ld.state, 'loading');
+  assert.ok(ld.since >= t0 && ld.since <= Date.now(), 'since = when play was asked');
+  m.stop();
+  assert.equal(m.status().state, 'idle');
+  const ends = [];
+  m.play({ yt: 'B', start: 0, dur: 2 }, { onEnd: (r) => ends.push(r) });
+  await until(() => m.status().state === 'playing');
+  m.pause();
+  assert.equal(m.status().state, 'paused');
+  m.resume();
+  await until(() => m.status().state === 'playing');
+  await until(() => ends.length === 1);
+  await wait(30);
+  assert.equal(m.status().state, 'ended');
+  m.stop();
+});
+
+test('status(): every id fails -> failed with the code; replay then tries all ids again', async () => {
+  const f = fakeYT({ A: 150, B: 101 });
+  const m = createMusic(el(), { YT: f.YT, pollMs: 10 });
+  const ends = [];
+  m.play({ yt: 'A', start: 0, dur: 2, alts: ['B'] }, { onEnd: (r) => ends.push(r) });
+  await until(() => ends.length === 1);
+  const st = m.status();
+  assert.equal(st.state, 'failed');
+  assert.equal(st.error, 101);
+  assert.equal(st.n, 2);
+  const before = f.players[0].loads.length;
+  m.replay();
+  await until(() => f.players[0].loads.length >= before + 2);
+  assert.deepEqual(f.players[0].loads.slice(before).map((l) => l.videoId), ['A', 'B'], 'replay after failure starts from the first id');
+  await until(() => ends.length === 2);
+  m.stop();
+});
+
+test('status(): started but the player stopped before the end -> stalled with since', async () => {
+  const f = fakeYT();
+  const m = createMusic(el(), { YT: f.YT, pollMs: 10 });
+  m.play({ yt: 'A', start: 0, dur: 60 });
+  await until(() => m.status().state === 'playing');
+  f.players[0].state = 3;                     // buffering forever
+  f.players[0].playVideo = () => {};          // and the resume attempt does nothing
+  const t = Date.now();
+  await until(() => m.status().state === 'stalled');
+  const st = m.status();
+  assert.ok(st.since >= t - 20, 'since = when it stopped playing');
+  m.stop();
+});
