@@ -147,6 +147,11 @@ body.is-round #fx { display: none; }
 .rcard .n { color: var(--gold); font-weight: 800; font-size: calc(var(--u) * 30); }
 .rcard .t { font-weight: 750; font-size: calc(var(--u) * 40); line-height: 1.1; }
 .rcard .st { font-size: calc(var(--u) * 28); color: var(--mute); }
+.rounds.many { gap: calc(var(--u) * 14); }
+.rounds.many .rcard { padding: calc(var(--u) * 18) calc(var(--u) * 18); }
+.rounds.many .rcard .n { font-size: calc(var(--u) * 26); }
+.rounds.many .rcard .t { font-size: calc(var(--u) * 30); hyphens: auto; overflow-wrap: anywhere; }
+.rounds.many .rcard .st { font-size: calc(var(--u) * 24); }
 .rcard.done { border-color: rgba(61, 220, 132, .6); }
 .rcard.done .st { color: var(--ok); }
 .rcard.live { color: var(--ink); background: rgba(242, 193, 78, .1); border-color: var(--gold); } /* not the gold .live badge style below */

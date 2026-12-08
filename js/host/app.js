@@ -52,7 +52,7 @@ let music = MUSIC_STUB;
 try { if (musicMod) music = musicMod.createMusic($('music')); } catch (e) { reportError('музыка', e); }
 
 // ---------- content ----------
-const FILES = [['r1', 'songs', 'Песни'], ['r2', 'quiz', 'Вопросы'], ['r4', 'bat', 'Бита'], ['r5', 'final', 'Финал']];
+const FILES = [['r1', 'songs', 'Песни'], ['r2', 'quiz', 'Вопросы'], ['r3c', 'croc', 'Крокодил'], ['r3t', 'tableau', 'Картины'], ['r4', 'bat', 'Бита'], ['r5', 'final', 'Финал']];
 const raw = {};
 const content = {};
 const contentErrors = [];
@@ -67,7 +67,7 @@ await Promise.all(FILES.map(async ([rid, file, label]) => {
     raw[file] = null;
   }
   const c = raw[file];
-  const n = !c ? 0 : Array.isArray(c.questions) ? c.questions.length : Array.isArray(c.sections) ? c.sections.reduce((a, s) => a + ((s.songs || []).length), 0) : 0;
+  const n = !c ? 0 : Array.isArray(c.questions) ? c.questions.length : Array.isArray(c.sections) ? c.sections.reduce((a, s) => a + ((s.songs || []).length), 0) : Array.isArray(c.words) ? c.words.length : Array.isArray(c.items) ? c.items.length : 0;
   contentInfo.push({ rid, label, ok: !!c, n });
 }));
 contentInfo.sort((a, b) => FILES.findIndex((f) => f[0] === a.rid) - FILES.findIndex((f) => f[0] === b.rid));

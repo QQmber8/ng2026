@@ -4,6 +4,8 @@
 const FILES = [
   ['r1', './r1-melody.js', 'Угадай мелодию'],
   ['r2', './r2-quiz.js', 'Битва поколений'],
+  ['r3c', './r3-croc.js', 'Крокодил'],          // round 3 candidate A (owner picks one or none)
+  ['r3t', './r3-tableau.js', 'Живая картина'],  // round 3 candidate B
   ['r4', './r4-bat.js', 'Только неправильные ответы'],
   ['r5', './r5-final.js', 'Финал со ставками'],
 ];

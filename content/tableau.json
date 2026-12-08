@@ -1,0 +1,40 @@
+{
+  "items": [
+    {
+      "title": "Богатыри",
+      "author": "Виктор Васнецов",
+      "year": "1881–1898",
+      "hint": "три богатыря на конях",
+      "file": "img/paintings/bogatyri.jpg",
+      "src": "https://commons.wikimedia.org/wiki/File:Viktor_Vasnetsov_-_%D0%91%D0%BE%D0%B3%D0%B0%D1%82%D1%8B%D1%80%D0%B8_-_Google_Art_Project.jpg",
+      "licence": "public domain"
+    },
+    {
+      "title": "Охотники на привале",
+      "author": "Василий Перов",
+      "year": "1871",
+      "hint": "три охотника рассказывают байки",
+      "file": "img/paintings/ohotniki.jpg",
+      "src": "https://commons.wikimedia.org/wiki/File:Wassili_Grigorjewitsch_Perow_-_Hunters_resting.jpg",
+      "licence": "public domain"
+    },
+    {
+      "title": "Утро в сосновом лесу",
+      "author": "Иван Шишкин и Константин Савицкий",
+      "year": "1889",
+      "hint": "медведица и три медвежонка на поваленном дереве",
+      "file": "img/paintings/utro.jpg",
+      "src": "https://commons.wikimedia.org/wiki/File:Shishkin,_Ivan_-_Morning_in_a_Pine_Forest.jpg",
+      "licence": "public domain"
+    },
+    {
+      "title": "Запорожцы пишут письмо турецкому султану",
+      "author": "Илья Репин",
+      "year": "1880–1891",
+      "hint": "один пишет письмо, все вокруг хохочут",
+      "file": "img/paintings/zaporozhcy.jpg",
+      "src": "https://commons.wikimedia.org/wiki/File:Ilja_Jefimowitsch_Repin_-_Reply_of_the_Zaporozhian_Cossacks_-_Yorck.jpg",
+      "licence": "public domain"
+    }
+  ]
+}

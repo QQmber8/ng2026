@@ -355,16 +355,21 @@ export const lobby = {
           <div class="names">${esc(names.join(', '))}</div></div>`;
       }).join('') || '<div class="panel mute">Команд нет — нажми «Команды».</div>';
     }
-    const ids = ['r1', 'r2', 'r4', 'r5'];
+    // round 3 has two candidates (owner picks one or none): both shown as «Раунд 3 А / Б»
+    const ids = ['r1', 'r2', 'r3c', 'r3t', 'r4', 'r5'];
+    const LABEL = { r1: 'Раунд 1', r2: 'Раунд 2', r3c: 'Раунд 3 А', r3t: 'Раунд 3 Б', r4: 'Раунд 4', r5: 'Раунд 5' };
     const sigR = JSON.stringify([ids.map((id) => roundStatus(S, id)), st.roundId]);
     if (sigR !== m.sigR) {
       m.sigR = sigR;
-      el.querySelector('[data-rounds]').innerHTML = ids.map((id, k) => {
+      const box = el.querySelector('[data-rounds]');
+      box.style.gridTemplateColumns = `repeat(${ids.length}, 1fr)`;
+      box.classList.toggle('many', ids.length > 4);
+      box.innerHTML = ids.map((id, k) => {
         const r = S.rounds[id];
         const fail = S.roundErrors.find((x) => x.id === id);
         const title = r ? r.title : (fail ? fail.title : id);
         const s = roundStatus(S, id);
-        return `<div class="rcard ${s.cls}" role="button" tabindex="-1" data-round="${id}"><span class="n">Раунд ${id.slice(1)}</span><span class="t">${esc(title)}</span><span class="st">${esc(s.text)}</span>
+        return `<div class="rcard ${s.cls}" role="button" tabindex="-1" data-round="${id}"><span class="n">${LABEL[id] || `Раунд ${id.slice(1)}`}</span><span class="t">${esc(title)}</span><span class="st">${esc(s.text)}</span>
           ${s.started ? `<button class="btn reset" data-reset="${id}">заново</button>` : ''}</div>`;
       }).join('');
     }

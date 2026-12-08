@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Round 3 harness</title>
+<link rel="stylesheet" href="../css/host.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; }
+  #stage { position: fixed; inset: 0; height: auto; }
+  body.shell #stage { top: calc(100vh * 92 / 1080); }
+  #panel { position: fixed; right: 10px; top: 10px; z-index: 10; width: 360px; background: rgba(0,0,0,.85); color: #eee;
+    font: 13px/1.45 Consolas, monospace; padding: 10px; border-radius: 10px; border: 1px solid #333; }
+  #panel button { font: inherit; margin: 2px; padding: 4px 8px; background: #222; color: #fff; border: 1px solid #555; border-radius: 6px; cursor: pointer; }
+  #panel pre { max-height: 180px; overflow: auto; margin: 6px 0 0; white-space: pre-wrap; color: #9fd; }
+  #remote { margin-top: 6px; padding: 6px; border: 1px dashed #F2C14E; border-radius: 8px; color: #F2C14E; white-space: pre-wrap; }
+  .clean #panel { display: none; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="panel">
+  <div><b id="rid"></b> · phase <b id="ph"></b> · <a href="#" id="hide" style="color:#9cf">hide (H)</a></div>
+  <div id="btns"></div>
+  <div>scores: <span id="sc"></span></div>
+  <div id="remote"></div>
+  <pre id="log"></pre>
+</div>
+<script type="module">
+// Visual check of the round-3 candidates without the shell: fake teams, keys, ticks.
+// URL: harness-r3.html?round=r3c|r3t&teams=3|4&clean=1&shell=1 (shell=1: stage below a 92-unit top bar, like index.html)
+const P = new URLSearchParams(location.search);
+const RID = P.get('round') === 'r3t' ? 'r3t' : 'r3c';
+if (P.get('clean')) document.body.classList.add('clean');
+if (P.get('shell')) document.body.classList.add('shell');
+const PRESETS = [{ name: 'Мандарины', color: '#FF8F00' }, { name: 'Ёлки', color: '#2E9E4F' }, { name: 'Снежинки', color: '#2F80ED' }, { name: 'Звёзды', color: '#9B51E0' }];
+const teams = PRESETS.slice(0, Math.min(4, Math.max(2, +P.get('teams') || 4))).map((t, i) => ({ id: 't' + (i + 1), ...t }));
+
+const logEl = document.getElementById('log');
+const lines = [];
+function log(...a) { const s = a.map(x => typeof x === 'string' ? x : JSON.stringify(x)).join(' '); console.log('[harness]', s); lines.push(s); logEl.textContent = lines.slice(-12).join('\n'); }
+
+let skew = 0;                                    // H.advance(ms) moves the fake clock
+const now = () => Date.now() + skew;
+const mod = await import(RID === 'r3t' ? '../js/rounds/r3-tableau.js' : '../js/rounds/r3-croc.js');
+const file = RID === 'r3t' ? '../content/tableau.json' : '../content/croc.json';
+let content = null;
+try { const r = await fetch(file, { cache: 'no-store' }); if (r.ok) content = await r.json(); } catch (e) { log('content failed', String(e)); }
+
+let rs = mod.init(content);
+const scoreLog = [];
+const stage = document.getElementById('stage');
+const ctx = () => ({ now: now(), teams, live: false, scores: {} });
+const api = { dispatch, music: null, now };
+
+function dispatch(action) {
+  const r = mod.reduce(rs, action, ctx());
+  for (const s of r.score) { scoreLog.push(s); log('score', s); }
+  if (r.rs !== rs) { rs = r.rs; draw(); }
+  return r;
+}
+function draw() {
+  mod.render(stage, rs, ctx(), api);
+  document.getElementById('ph').textContent = rs.phase + (mod.done(rs) ? ' (done)' : '');
+  const sum = {}; for (const s of scoreLog) sum[s.team] = (sum[s.team] || 0) + s.pts;
+  document.getElementById('sc').textContent = teams.map(t => `${t.name} ${sum[t.id] || 0}`).join(' · ');
+  const h = mod.publicHost(rs, ctx());
+  document.getElementById('remote').textContent = 'пульт: ' + (h && (h.word || h.title) ? (h.word || h.title) : '—') + (h && h.hint ? ` (${h.hint})` : '');
+}
+
+document.getElementById('rid').textContent = `${RID} (${content ? file : 'no content'})`;
+const B = [['next', { type: RID + '/next' }]];
+if (RID === 'r3c') B.push(['got', { type: 'r3c/got' }], ['skip', { type: 'r3c/skip' }], ['undo', { type: 'r3c/undo' }], ['turns+', { type: 'r3c/more' }], ['turns−', { type: 'r3c/less' }]);
+else teams.forEach((t, i) => B.push([`★ ${i + 1}`, { type: `r3t/award${i + 1}` }]));
+const btns = document.getElementById('btns');
+for (const [label, a] of B) { const b = document.createElement('button'); b.textContent = label; b.onclick = () => dispatch(a); btns.appendChild(b); }
+document.getElementById('hide').onclick = e => { e.preventDefault(); document.body.classList.toggle('clean'); };
+
+// same order as the shell: round keys first (with the Russian layout), then Space/Enter = next
+const RU = { KeyR: 'к', KeyX: 'ч', KeyZ: 'я', KeyS: 'ы', KeyL: 'д', KeyM: 'ь', KeyP: 'з', KeyN: 'т' };
+function roundKey(e) {
+  const keys = mod.keys || {};
+  if (Object.prototype.hasOwnProperty.call(keys, e.key)) return keys[e.key];
+  if (/^Key[A-Z]$/.test(e.code)) {
+    const lat = e.code.slice(3).toLowerCase(), ru = RU[e.code];
+    for (const k of [lat, lat.toUpperCase(), ru, ru && ru.toUpperCase()]) if (k && Object.prototype.hasOwnProperty.call(keys, k)) return keys[k];
+  }
+  return null;
+}
+addEventListener('keydown', e => {
+  if (e.key === ' ' || e.key === 'Enter') e.preventDefault();
+  if (e.key === 'h' || e.key === 'H') { document.body.classList.toggle('clean'); return; }
+  const act = roundKey(e);
+  if (act) { dispatch({ type: act }); return; }
+  if (e.key === ' ' || e.key === 'Enter') dispatch({ type: RID + '/next' });
+});
+setInterval(() => dispatch({ type: RID + '/tick' }), 250);
+
+window.H = { dispatch, get rs() { return rs; }, teams, scoreLog, advance(ms) { skew += ms; dispatch({ type: RID + '/tick' }); draw(); }, draw, publicHost: () => mod.publicHost(rs, ctx()) };
+draw();
+log('ready', RID);
+</script>
+</body>
+</html>
