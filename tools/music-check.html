@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ng2026 — Проверка музыки (отдельно от игры)</title>
+<style>html,body{margin:0;background:#0f1115;color:#fff;font-family:system-ui,sans-serif}</style>
+</head>
+<body>
+<!-- Standalone "Проверка музыки" (same screen as key M in the game). Open via http://localhost:8080/tools/music-check.html -->
+<div id="screen"></div>
+<div id="player"></div>
+<script type="module">
+import { createMusic } from '../js/host/music.js';
+import { renderMusicCheck } from '../js/host/music-check.js';
+
+const music = (window.__music = createMusic(document.getElementById('player')));
+const songs = await (await fetch('../content/songs.json', { cache: 'no-store' })).json();
+let quiz = null;
+try { const r = await fetch('../content/quiz.json', { cache: 'no-store' }); if (r.ok) quiz = await r.json(); } catch { /* no quiz */ }
+window.__screen = renderMusicCheck(document.getElementById('screen'), {
+  songs, quiz, music,
+  onClose: () => { document.getElementById('screen').textContent = 'Закрыто. Обновите страницу, чтобы открыть снова.'; },
+});
+</script>
+</body>
+</html>

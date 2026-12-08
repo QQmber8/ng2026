@@ -1,0 +1,162 @@
+ng2026 — проверка встраивания YouTube (tools/check-embed.html)
+Прогон: 2026-12-08T08:01:57.844Z .. 2026-12-08T08:03:31.154Z (UTC)
+Адрес страницы: http://localhost:8080/tools/check-embed.html, headless Chromium (gstack browse), User-Agent задан вручную как у обычного Chrome: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.7922.34 Safari/537.36
+Метод: каждый id (основной и запасные) запускается без звука через checkClip(); ok = плеер перешёл в «играет» и время видео пошло (>= 0,4 с).
+Итог: фрагментов 30, играют 30; id проверено 90, играют 90.
+
+ВАЖНО. С адреса http://127.0.0.1:8080 YouTube отвечает ошибкой 150 на большинство видео лейблов — даже dQw4w9WgXcQ и 9bZkp7q19f0;
+те же видео играют с http://localhost:8080 и с https://example.com (проверено 08.12.2026). Первый прогон с 127.0.0.1 (и User-Agent HeadlessChrome):
+9 из 28 песен не играли ни одним id. Вывод: локально открывать игру через http://localhost:8080, не через 127.0.0.1. На GitHub Pages адрес обычный — проблемы нет.
+oEmbed (youtube.com/oembed) отвечал 200 и для тех id, что давали 150, — как проверка встраиваемости он слабее проверки плеером.
+Headless без входа в аккаунт: реклама и Premium здесь не проверялись.
+
+70-е | Атамекен — Ескендир Хасангалиев, ≈1970
+   start 0 с, dur 12 с; играет: woZM1Sq0tEQ (основной)
+   основной woZM1Sq0tEQ: ok  «Атамекен»
+   запасной b_jiIt45uf0: ok  «Atameken»
+   запасной dwlW30-Bw1s: ok  «Ескендір Хасанғалиев & Ернар Айдар - Атамекен (аудио)»
+70-е | Арлекино — Алла Пугачёва, 1975
+   start 0 с, dur 12 с; играет: yxR0XBdkBX4 (основной)
+   основной yxR0XBdkBX4: ok  «Алла Пугачёва - Арлекино (2026 Remaster) [Official Audio]»
+   запасной ADcO6lW4Gc8: ok  «Арлекино»
+   запасной 6pZv1yfUGFU: ok  «Арлекино (2026 Remaster)»
+70-е | Daddy Cool — Boney M., 1976
+   start 0 с, dur 12 с; играет: PhSp_-dyjCg (основной)
+   основной PhSp_-dyjCg: ok  «Daddy Cool»
+   запасной -vW8x9H7Xe8: ok  «Daddy Cool»
+   запасной IYhz-aiaC9U: ok  «Daddy Cool»
+70-е | Dancing Queen — ABBA, 1976 (запасная)
+   start 0 с, dur 12 с; играет: xFrGuyw1V8s (основной)
+   основной xFrGuyw1V8s: ok  «ABBA - Dancing Queen (Official Music Video)»
+   запасной -sVB91NTa4A: ok  «ABBA - Dancing Queen (Official Lyric Video)»
+   запасной 7IqIXajrVHY: ok  «ABBA - Dancing Queen (From 'Det låg ett skimmer över Gustavs dagar')»
+80-е | Джулия — A'Studio, 1989
+   start 0 с, dur 12 с; играет: WbGmswCE0Hw (основной)
+   основной WbGmswCE0Hw: ok  «01 A'Studio – Джулия (аудио)»
+   запасной IcnOO2MKVds: ok  «13 A'Studio – Джулия (аудио)»
+   запасной _2UXM098YKc: ok  «01 A'Studio – Джулия (аудио)»
+80-е | Миллион алых роз — Алла Пугачёва, 1982
+   start 0 с, dur 12 с; играет: At3Qo9n4_Uc (основной)
+   основной At3Qo9n4_Uc: ok  «Миллион алых роз»
+   запасной kA4S0RvMMGs: ok  «Миллион алых роз»
+   запасной kbqwD7A2rUQ: ok  «Миллион алых роз»
+80-е | Last Christmas — Wham!, 1984
+   start 0 с, dur 12 с; играет: T0T9GyM28tg (основной)
+   основной T0T9GyM28tg: ok  «Last Christmas (Remastered)»
+   запасной IPtNMeBPStc: ok  «Last Christmas»
+   запасной E8gmARGvPlI: ok  «Wham! - Last Christmas (Official Video)»
+80-е | You're My Heart, You're My Soul — Modern Talking, 1984 (запасная)
+   start 0 с, dur 12 с; играет: _VIUybw5bB4 (основной)
+   основной _VIUybw5bB4: ok  «You're My Heart, You're My Soul (Remastered)»
+   запасной crEwTBHDElc: ok  «You're My Heart, You're My Soul»
+   запасной wSiNav4cyDo: ok  «You're My Heart, You're My Soul»
+90-е | Мальчик хочет в Тамбов — Мурат Насыров, 1997
+   start 0 с, dur 12 с; играет: MkSeISwUbV4 (основной)
+   основной MkSeISwUbV4: ok  «Мальчик хочет в Тамбов»
+   запасной lvZxukEVSYE: ok  «Мальчик хочет в Тамбов»
+   запасной mWBsYBXYJC4: ok  «Мальчик хочет в Тамбов»
+90-е | Тучи — Иванушки International, 1996
+   start 0 с, dur 12 с; играет: ftYsbkpwZDI (основной)
+   основной ftYsbkpwZDI: ok  «Тучи»
+   запасной X5Z9-4JV99c: ok  «ИВАНУШКИ Int. - Тучи»
+   запасной rzou-7MOoSs: ok  «Иванушки International - Тучи»
+90-е | Blue (Da Ba Dee) — Eiffel 65, 1998
+   start 0 с, dur 12 с; играет: kyzIQKuSqBs (основной)
+   основной kyzIQKuSqBs: ok  «Blue (Da Ba Dee) (Video Edit)»
+   запасной 68ugkg9RePc: ok  «Eiffel 65 - Blue (Da Ba Dee) [Gabry Ponte Ice Pop Mix] (Original Video with subtitles)»
+   запасной 2fGMXleB_zQ: ok  «Eiffel 65 - Blue (Da Ba Dee)  **HQ Audio**»
+90-е | All I Want for Christmas Is You — Mariah Carey, 1994 (запасная)
+   start 0 с, dur 12 с; играет: bXlk2q_kt3I (основной)
+   основной bXlk2q_kt3I: ok  «Mariah Carey - All I Want For Christmas Is You (Official Audio)»
+   запасной ueLKoC0wFJo: ok  «All I Want For Christmas Is You»
+   запасной yXQViqx6GMY: ok  «Mariah Carey - All I Want For Christmas Is You (Official Video)»
+2000-е | Сенің көзің — МузАРТ, ≈2001
+   start 0 с, dur 12 с; играет: h-jNbFkbQac (основной)
+   основной h-jNbFkbQac: ok  «Сенің көзің»
+   запасной NVH-FltA-r0: ok  «Сенің көзің»
+   запасной hyiGeMFnRjs: ok  «МузАрт - Сенің көзің»
+2000-е | Районы-кварталы — Звери, 2004
+   start 0 с, dur 12 с; играет: 1EozE3URh-8 (основной)
+   основной 1EozE3URh-8: ok  «Районы-кварталы»
+   запасной 2C-XqZL63_w: ok  «Звери - Районы, кварталы»
+   запасной is5iND3XNH0: ok  «Районы-кварталы»
+2000-е | Dragostea din tei — O-Zone, 2003
+   start 0 с, dur 12 с; играет: uukQ7hGygRc (основной)
+   основной uukQ7hGygRc: ok  «Dragostea din tei»
+   запасной hciq7Wp0SqE: ok  «O-Zone - Dragostea Din Tei [Audio HQ]»
+   запасной YnopHCL1Jk8: ok  «O-Zone - Dragostea Din Tei [Official Video]»
+2000-е | Улетаю — A'Studio, ≈2008 (запасная)
+   start 0 с, dur 12 с; играет: Q2RY38t9Dmc (основной)
+   основной Q2RY38t9Dmc: ok  «A`Studio — Улетаю»
+   запасной tX9FFOOFx_Y: ok  «Улетаю»
+   запасной Q3ZvmOfC3do: ok  «A'Studio – «Улетаю»»
+2010-е | Байдың қызын аламын — Алмат Асыланбек, 2018
+   start 0 с, dur 12 с; играет: Y2YDCCnIwU0 (основной)
+   основной Y2YDCCnIwU0: ok  «Байдың қызын аламын»
+   запасной u9F70muMF_k: ok  «Алмат Асыланбек-“Байдың қызын аламын”»
+   запасной InNp_3iWZjU: ok  «Алмат Асыланбек-Байдың қызын аламын #АлматАсыланбек #тыгыдыктыгыдык #байден»
+2010-е | Gangnam Style — PSY, 2012
+   start 0 с, dur 12 с; играет: CVxMTl6cUSE (основной)
+   основной CVxMTl6cUSE: ok  «Gangnam Style (강남스타일)»
+   запасной 9bZkp7q19f0: ok  «PSY - GANGNAM STYLE(강남스타일) M/V»
+   запасной 4pJx72N-x6k: ok  «PSY - GANGNAM STYLE (Audio)»
+2010-е | Despacito — Luis Fonsi feat. Daddy Yankee, 2017
+   start 0 с, dur 12 с; играет: 2bHBUs-k3ac (основной)
+   основной 2bHBUs-k3ac: ok  «Luis Fonsi Despacito ft. Daddy Yankee (audio)»
+   запасной t3IyUATcAbE: ok  «Despacito»
+   запасной kJQP7kiw5Fk: ok  «Luis Fonsi - Despacito ft. Daddy Yankee»
+2010-е | Любовь уставших лебедей — Димаш Кудайберген, 2018 (запасная)
+   start 0 с, dur 12 с; играет: QjQ7ZHn9qeQ (основной)
+   основной QjQ7ZHn9qeQ: ok  «Любовь уставших лебедей»
+   запасной 92r47QSRYBI: ok  «Dimash Qudaibergen - The Love of Tired Swans (Official Music Video)»
+   запасной _tipajFlJIk: ok  «Димаш Кудайберген - Любовь уставших лебедей»
+2020-е | Дарите женщинам цветы — Jazzdauren, 2024
+   start 0 с, dur 12 с; играет: u45EgHyKq_U (основной)
+   основной u45EgHyKq_U: ok  «Jazzdauren - Дарите женщинам цветы [Official Music Audio]»
+   запасной Y5E-xyTLhMg: ok  «Jazzdauren Дарите женщинам цветы»
+   запасной viQ8Tdg8eEw: ok  «🎧🦎🎼Jazzdauren - Дарите женщинам цветы✨🔥💫»
+2020-е | Зымыран — Мирас Жугунусов, 2022
+   start 0 с, dur 12 с; играет: -lUQDUOTJ2A (основной)
+   основной -lUQDUOTJ2A: ok  «Мирас Жугунусов - Зымыран (Lyrics video)»
+   запасной DdO7km4KC_Q: ok  «Мирас Жугунусов - Зымыран (Mood video)»
+   запасной kBz12X7pAHQ: ok  «Мирас Жугунусов-Зымыран (Премьера 2021)»
+2020-е | APT. — ROSÉ & Bruno Mars, 2024
+   start 0 с, dur 12 с; играет: ekr2nIex040 (основной)
+   основной ekr2nIex040: ok  «ROSÉ & Bruno Mars - APT. (Official Music Video)»
+   запасной 8Ebqe2Dbzls: ok  «ROSÉ & Bruno Mars - APT. (Official Lyric Video)»
+   запасной wFeEbjLJDmI: ok  «ROSÉ & Bruno Mars - APT.»
+2020-е | Тойға шашу — Меховая 8/1, 2021 (запасная)
+   start 0 с, dur 12 с; играет: T3DfuAzmCk0 (основной)
+   основной T3DfuAzmCk0: ok  «Тойға шашу»
+   запасной 15HqjBJ4-oY: ok  «Меховая 8/1 Тойға шашу (аудио)»
+   запасной OoBtSU71rks: ok  «Ақ көйлек киген көк көйлек киген / Меховая 8/1 - ТОЙҒА ШАШУ (kabdol) #ақкөйлеккигенкөккөйлеккиген»
+Детское | Улыбка — м/ф «Крошка Енот», 1974
+   start 0 с, dur 12 с; играет: WlmxKR8NIcc (основной)
+   основной WlmxKR8NIcc: ok  «Улыбка (Из м/ф "Крошка Енот")»
+   запасной eyvZvXC0bDM: ok  «Улыбка (Из м/ф "Крошка енот")»
+   запасной JaOwsWtKMoo: ok  «Улыбка (Из м/ф "Крошка енот")»
+Детское | Отпусти и забудь — Анна Бутурлина («Холодное сердце»), 2013
+   start 0 с, dur 12 с; играет: TByZMs6rBwU (основной)
+   основной TByZMs6rBwU: ok  «Otpusti I zabud»
+   запасной Hu1Ynl2rRos: ok  «Анна Бутурлина - Отпусти и забудь (OST "Холодное Сердце")»
+   запасной oTK9fLz2lpU: ok  «Anna Buturlina | Анна Бутурлина - Отпусти и забудь (Let It Go) | Холодное Сердце / Frozen | 2020»
+Детское | Golden — HUNTR/X, 2025
+   start 0 с, dur 12 с; играет: yebNIHKAC4A (основной)
+   основной yebNIHKAC4A: ok  «“Golden” Official Lyric Video | KPop Demon Hunters | Sony Animation»
+   запасной OwpgvSo_G0g: ok  «‘Golden’ Lyric Video | KPop Demon Hunters | Netflix Family»
+   запасной Dxole3ByejI: ok  «Golden - HUNTR/X, EJAE, AUDREY NUNA, REI AMI, KPop Demon Hunters Cast»
+Детское | Кабы не было зимы — м/ф «Зима в Простоквашино», 1984 (запасная)
+   start 0 с, dur 12 с; играет: IBCpjABO-L8 (основной)
+   основной IBCpjABO-L8: ok  «"If there were no winter" ("Кабы не было зимы") from cartoon "Winter in Prostokvashino"|»
+   запасной RF-WRB2vhQ0: ok  «5 день (16.12.24) - Зима в Простоквашино (1984) - Кабы не было зимы»
+   запасной CTAG6d8M2t4: ok  «Кабы не было зимы»
+quiz.json q6
+   start 5 с, dur 11.5 с; играет: USxdXJ-Ftc0 (основной)
+   основной USxdXJ-Ftc0: ok  «В лесу родилась ёлочка»
+   запасной D0lcD94QkTw: ok  «В ЛЕСУ РОДИЛАСЬ ЁЛОЧКА 🎧 МОИ ЛЮБИМЫЕ ПЕСНИ 🎧 АНСАМБЛЬ ДЕТСКИЕ ПЕСНИ»
+   запасной A8e2KoCBHUY: ok  «Ансамбль "Детские песни" - В лесу родилась ёлочка | Песенки для малышей 0+»
+quiz.json q10
+   start 2 с, dur 21 с; играет: CoA8ghmbgVU (основной)
+   основной CoA8ghmbgVU: ok  «Мне нравится, что вы больны не мной»
+   запасной vZzE_R0g2v0: ok  «Мне нравится»
+   запасной KDkM2CJxBNM: ok  «Ирония судьбы, или С легким паром   Мне нравится»

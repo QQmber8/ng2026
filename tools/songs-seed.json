@@ -1,0 +1,474 @@
+{
+  "_note": "Input for tools/find-yt.mjs -> content/songs.json. Optional per song: q (search query), match (extra title spellings), artistMatch (extra artist spellings), start, yt/alts (pins), avoid (ids never to use), yearApprox (year not confirmed by a source).",
+  "sections": [
+    {
+      "title": "70-е",
+      "songs": [
+        {
+          "title": "Атамекен",
+          "artist": "Ескендир Хасангалиев",
+          "year": 1970,
+          "yearApprox": true,
+          "lang": "kz",
+          "artistMatch": [
+            "хасангалиев",
+            "khasangaliev",
+            "hasangaliev",
+            "хасанғалиев"
+          ],
+          "match": [
+            "atameken"
+          ]
+        },
+        {
+          "title": "Арлекино",
+          "artist": "Алла Пугачёва",
+          "year": 1975,
+          "lang": "ru",
+          "artistMatch": [
+            "пугачева",
+            "pugacheva"
+          ],
+          "match": [
+            "arlekino"
+          ]
+        },
+        {
+          "title": "Daddy Cool",
+          "artist": "Boney M.",
+          "year": 1976,
+          "lang": "en",
+          "artistMatch": [
+            "boney m"
+          ],
+          "yt": "PhSp_-dyjCg",
+          "alts": [
+            "-vW8x9H7Xe8",
+            "IYhz-aiaC9U"
+          ]
+        },
+        {
+          "title": "Dancing Queen",
+          "artist": "ABBA",
+          "year": 1976,
+          "lang": "en",
+          "spare": true
+        }
+      ]
+    },
+    {
+      "title": "80-е",
+      "songs": [
+        {
+          "title": "Джулия",
+          "artist": "A'Studio",
+          "year": 1989,
+          "lang": "ru",
+          "artistMatch": [
+            "a studio",
+            "a'studio",
+            "астудио",
+            "а студио"
+          ],
+          "match": [
+            "julia",
+            "dzhuliya",
+            "джулия"
+          ]
+        },
+        {
+          "title": "Миллион алых роз",
+          "artist": "Алла Пугачёва",
+          "year": 1982,
+          "lang": "ru",
+          "artistMatch": [
+            "пугачева",
+            "pugacheva"
+          ],
+          "match": [
+            "million alykh roz",
+            "million alyh roz",
+            "миллион алых роз"
+          ]
+        },
+        {
+          "title": "Last Christmas",
+          "artist": "Wham!",
+          "year": 1984,
+          "lang": "en",
+          "artistMatch": [
+            "wham"
+          ]
+        },
+        {
+          "title": "You're My Heart, You're My Soul",
+          "artist": "Modern Talking",
+          "year": 1984,
+          "lang": "en",
+          "spare": true,
+          "match": [
+            "you re my heart you re my soul",
+            "youre my heart youre my soul"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "90-е",
+      "songs": [
+        {
+          "title": "Мальчик хочет в Тамбов",
+          "artist": "Мурат Насыров",
+          "year": 1997,
+          "lang": "ru",
+          "artistMatch": [
+            "насыров",
+            "nasyrov"
+          ],
+          "match": [
+            "тамбов",
+            "tambov"
+          ]
+        },
+        {
+          "title": "Тучи",
+          "artist": "Иванушки International",
+          "year": 1996,
+          "lang": "ru",
+          "artistMatch": [
+            "иванушки",
+            "ivanushki"
+          ],
+          "match": [
+            "tuchi"
+          ],
+          "alts": [
+            "X5Z9-4JV99c",
+            "rzou-7MOoSs"
+          ],
+          "avoid": [
+            "uNPi7oKRB8w"
+          ],
+          "yt": "ftYsbkpwZDI"
+        },
+        {
+          "title": "Blue (Da Ba Dee)",
+          "artist": "Eiffel 65",
+          "year": 1998,
+          "lang": "en",
+          "match": [
+            "blue da ba dee",
+            "blue"
+          ],
+          "yt": "kyzIQKuSqBs",
+          "alts": [
+            "68ugkg9RePc"
+          ],
+          "allow": [
+            "mix",
+            "edit"
+          ]
+        },
+        {
+          "title": "All I Want for Christmas Is You",
+          "artist": "Mariah Carey",
+          "year": 1994,
+          "lang": "en",
+          "spare": true
+        }
+      ]
+    },
+    {
+      "title": "2000-е",
+      "songs": [
+        {
+          "title": "Сенің көзің",
+          "artist": "МузАРТ",
+          "year": 2001,
+          "yearApprox": true,
+          "lang": "kz",
+          "artistMatch": [
+            "музарт",
+            "muzart"
+          ],
+          "match": [
+            "сенің көзің",
+            "сенин козин",
+            "senin kozin",
+            "senіn kozіn"
+          ]
+        },
+        {
+          "title": "Районы-кварталы",
+          "artist": "Звери",
+          "year": 2004,
+          "lang": "ru",
+          "artistMatch": [
+            "звери",
+            "zveri"
+          ],
+          "match": [
+            "районы кварталы",
+            "rayony kvartaly",
+            "raiony kvartaly"
+          ]
+        },
+        {
+          "title": "Dragostea din tei",
+          "artist": "O-Zone",
+          "year": 2003,
+          "lang": "ro",
+          "artistMatch": [
+            "o zone",
+            "ozone"
+          ]
+        },
+        {
+          "title": "Улетаю",
+          "artist": "A'Studio",
+          "year": 2008,
+          "yearApprox": true,
+          "lang": "ru",
+          "spare": true,
+          "artistMatch": [
+            "a studio",
+            "a'studio"
+          ],
+          "match": [
+            "uletayu",
+            "uletaju",
+            "улетаю"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "2010-е",
+      "songs": [
+        {
+          "title": "Байдың қызын аламын",
+          "artist": "Алмат Асыланбек",
+          "year": 2018,
+          "lang": "kz",
+          "artistMatch": [
+            "асыланбек",
+            "asylanbek"
+          ],
+          "match": [
+            "байдың қызын",
+            "байдын кызын",
+            "baidyn kyzyn",
+            "bajdyn kyzyn"
+          ],
+          "yt": "Y2YDCCnIwU0",
+          "alts": [
+            "u9F70muMF_k",
+            "InNp_3iWZjU"
+          ],
+          "avoid": [
+            "pH09_3ySpb4"
+          ]
+        },
+        {
+          "title": "Gangnam Style",
+          "artist": "PSY",
+          "year": 2012,
+          "lang": "ko",
+          "match": [
+            "gangnam style",
+            "강남스타일"
+          ],
+          "yt": "CVxMTl6cUSE",
+          "alts": [
+            "9bZkp7q19f0"
+          ]
+        },
+        {
+          "title": "Despacito",
+          "artist": "Luis Fonsi feat. Daddy Yankee",
+          "year": 2017,
+          "lang": "es",
+          "artistMatch": [
+            "luis fonsi"
+          ],
+          "yt": "2bHBUs-k3ac",
+          "alts": [
+            "t3IyUATcAbE",
+            "kJQP7kiw5Fk"
+          ],
+          "avoid": [
+            "72UO0v5ESUo"
+          ]
+        },
+        {
+          "title": "Любовь уставших лебедей",
+          "artist": "Димаш Кудайберген",
+          "year": 2018,
+          "lang": "ru",
+          "spare": true,
+          "artistMatch": [
+            "dimash",
+            "димаш",
+            "кудайберген",
+            "qudaibergen"
+          ],
+          "match": [
+            "любовь уставших лебедей",
+            "lyubov ustavshikh lebedey",
+            "love of tired swans"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "2020-е",
+      "songs": [
+        {
+          "title": "Дарите женщинам цветы",
+          "artist": "Jazzdauren",
+          "year": 2024,
+          "lang": "ru",
+          "artistMatch": [
+            "jazzdauren"
+          ],
+          "match": [
+            "дарите женщинам цветы",
+            "darite zhenshchinam tsvety"
+          ]
+        },
+        {
+          "title": "Зымыран",
+          "artist": "Мирас Жугунусов",
+          "year": 2022,
+          "lang": "kz",
+          "artistMatch": [
+            "жугунусов",
+            "zhugunusov",
+            "miras"
+          ],
+          "match": [
+            "зымыран",
+            "zymyran"
+          ]
+        },
+        {
+          "title": "APT.",
+          "artist": "ROSÉ & Bruno Mars",
+          "year": 2024,
+          "lang": "en",
+          "artistMatch": [
+            "rose",
+            "bruno mars"
+          ],
+          "match": [
+            "apt"
+          ],
+          "yt": "ekr2nIex040",
+          "alts": [
+            "8Ebqe2Dbzls"
+          ],
+          "avoid": [
+            "qzDJnlrqNyo"
+          ]
+        },
+        {
+          "title": "Тойға шашу",
+          "artist": "Меховая 8/1",
+          "year": 2021,
+          "lang": "kz",
+          "spare": true,
+          "artistMatch": [
+            "меховая",
+            "mehovaya",
+            "mekhovaya"
+          ],
+          "match": [
+            "тойға шашу",
+            "тойга шашу",
+            "toyga shashu",
+            "toiga shashu"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Детское",
+      "songs": [
+        {
+          "title": "Улыбка",
+          "artist": "м/ф «Крошка Енот»",
+          "year": 1974,
+          "lang": "ru",
+          "q": "Улыбка Крошка Енот песня",
+          "artistMatch": [
+            "крошка енот"
+          ],
+          "match": [
+            "улыбка",
+            "ulybka"
+          ]
+        },
+        {
+          "title": "Отпусти и забудь",
+          "artist": "Анна Бутурлина («Холодное сердце»)",
+          "year": 2013,
+          "lang": "ru",
+          "q": "Отпусти и забудь Холодное сердце Анна Бутурлина",
+          "artistMatch": [
+            "бутурлина",
+            "buturlina"
+          ],
+          "match": [
+            "отпусти и забудь",
+            "otpusti i zabud"
+          ]
+        },
+        {
+          "title": "Golden",
+          "artist": "HUNTR/X",
+          "year": 2025,
+          "lang": "en",
+          "q": "HUNTR/X EJAE Audrey Nuna REI AMI Golden",
+          "artistMatch": [
+            "huntr x",
+            "huntrx",
+            "kpop demon hunters"
+          ],
+          "yt": "yebNIHKAC4A",
+          "alts": [
+            "OwpgvSo_G0g"
+          ],
+          "avoid": [
+            "bAYfwpU6guo",
+            "81_5M8YRsRc"
+          ]
+        },
+        {
+          "title": "Кабы не было зимы",
+          "artist": "м/ф «Зима в Простоквашино»",
+          "year": 1984,
+          "lang": "ru",
+          "q": "Кабы не было зимы Зима в Простоквашино",
+          "artistMatch": [
+            "простоквашино"
+          ],
+          "match": [
+            "кабы не было зимы",
+            "kaby ne bylo zimy"
+          ],
+          "spare": true,
+          "yt": "IBCpjABO-L8",
+          "alts": [
+            "RF-WRB2vhQ0"
+          ],
+          "avoid": [
+            "knigyNnVwC4",
+            "YLSUyUBQ6wg",
+            "AFJc1ohb8_0",
+            "52cCLLQfotU"
+          ]
+        }
+      ]
+    }
+  ]
+}

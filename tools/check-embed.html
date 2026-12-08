@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>ng2026 — проверка встраивания YouTube</title>
+<style>
+  body { font: 16px/1.4 system-ui, sans-serif; background: #111; color: #eee; margin: 20px; }
+  table { border-collapse: collapse; } td, th { padding: 3px 8px; border-bottom: 1px solid #333; text-align: left; }
+  .ok { color: #5c5; } .bad { color: #f66; } .run { color: #fd5; }
+</style>
+</head>
+<body>
+<h1>Проверка встраивания YouTube</h1>
+<p>Каждый id (основной и запасные) запускается без звука; «ok» — видео пошло. Если основной не играет, ещё раз проверяется весь фрагмент — работает ли автоматический переход на запасное.
+Параметры: <code>?ids=0</code> — только фрагмент целиком; <code>?only=quiz</code> — только вопросы со звуком.</p>
+<p id="status">загрузка…</p>
+<table><thead><tr><th>раздел</th><th>песня</th><th>основной</th><th>запасные</th><th>играет</th></tr></thead><tbody id="rows"></tbody></table>
+<div id="player"></div>
+<script type="module">
+import { createMusic, checkClip } from '../js/host/music.js';
+
+const params = new URLSearchParams(location.search);
+const perId = params.get('ids') !== '0';
+const only = params.get('only');
+const state = (window.__state = { done: false, startedAt: new Date().toISOString(), total: 0, n: 0, apiReady: null, results: [] });
+// ASCII-safe JSON for reading through a terminal
+window.__json = () => JSON.stringify(state).replace(/[\u0080-￿]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+
+const music = createMusic($('player'));
+const songs = await (await fetch('../content/songs.json', { cache: 'no-store' })).json();
+let quiz = null;
+try { const r = await fetch('../content/quiz.json', { cache: 'no-store' }); if (r.ok) quiz = await r.json(); } catch { /* no quiz yet */ }
+
+const items = [];
+const adhoc = params.get('yt'); // ?yt=ID1,ID2 — check these ids only
+if (adhoc) for (const id of adhoc.split(',')) items.push({ section: 'adhoc', title: id, clip: { yt: id, start: 0, dur: 12, alts: [] } });
+else if (only !== 'quiz') for (const s of songs.sections) for (const x of s.songs) items.push({ section: s.title, title: x.title, clip: x });
+if (quiz && !adhoc) for (const q of quiz.questions || []) if (q.clip && q.clip.yt) items.push({ section: 'quiz', title: q.id, clip: q.clip });
+state.total = items.length;
+
+state.apiReady = await music.ready;
+$('status').textContent = state.apiReady ? 'YouTube API готов, проверяю…' : 'YouTube IFrame API не загрузился';
+
+for (const it of items) {
+  const c = it.clip;
+  const ids = [c.yt, ...(c.alts || [])];
+  const res = { section: it.section, title: it.title, yt: c.yt, alts: c.alts || [], start: c.start, dur: c.dur, ids: {}, clip: null };
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td>${esc(it.section)}</td><td>${esc(it.title)}</td><td class="run">…</td><td></td><td></td>`;
+  $('rows').appendChild(tr);
+  if (perId) {
+    for (const id of ids) {
+      const r = await checkClip(music, { yt: id, start: c.start, dur: c.dur, alts: [] });
+      res.ids[id] = { ok: r.ok, error: r.error, videoTitle: r.title || '' };
+    }
+  }
+  if (!perId || !res.ids[c.yt]?.ok) {
+    const r = await checkClip(music, c);
+    res.clip = { ok: r.ok, usedId: r.usedId, error: r.error };
+  } else {
+    res.clip = { ok: true, usedId: c.yt, error: null };
+  }
+  const cell = (id) => { const x = res.ids[id]; return x ? `<span class="${x.ok ? 'ok' : 'bad'}">${id} ${x.ok ? 'ok' : 'err ' + x.error}</span>` : id; };
+  tr.children[2].innerHTML = cell(c.yt);
+  tr.children[3].innerHTML = (c.alts || []).map(cell).join('<br>');
+  tr.children[4].innerHTML = res.clip.ok ? `<span class="ok">${res.clip.usedId}</span>` : `<span class="bad">НЕТ (${res.clip.error})</span>`;
+  state.results.push(res);
+  state.n++;
+  $('status').textContent = `${state.n} / ${state.total}`;
+}
+state.done = true;
+state.finishedAt = new Date().toISOString();
+const bad = state.results.filter((r) => !r.clip.ok).length;
+$('status').textContent = `готово: ${state.n} / ${state.total}, не играют: ${bad}`;
+</script>
+</body>
+</html>

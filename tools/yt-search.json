@@ -1,0 +1,3110 @@
+{
+  "70-е|Атамекен": {
+    "query": "Ескендир Хасангалиев Атамекен",
+    "chosen": [
+      "woZM1Sq0tEQ",
+      "b_jiIt45uf0",
+      "dwlW30-Bw1s"
+    ],
+    "primaryIsTopic": true,
+    "top": [
+      {
+        "id": "woZM1Sq0tEQ",
+        "score": 180,
+        "channel": "Ескендір Хасанғалиев - Topic",
+        "title": "Атамекен",
+        "length": "3:09",
+        "views": "280,408 views",
+        "reasons": "topic,artist-channel,exact",
+        "oembed": 200
+      },
+      {
+        "id": "b_jiIt45uf0",
+        "score": 50,
+        "channel": "Alashuly - Topic",
+        "title": "Atameken",
+        "length": "3:35",
+        "views": "9,239 views",
+        "reasons": "topic-other-artist,exact",
+        "oembed": 200
+      },
+      {
+        "id": "dwlW30-Bw1s",
+        "score": 25,
+        "channel": "AGUGAI",
+        "title": "Ескендір Хасанғалиев & Ернар Айдар - Атамекен (аудио)",
+        "length": "3:31",
+        "views": "32,340 views",
+        "reasons": "verified,audio",
+        "oembed": 200
+      },
+      {
+        "id": "YDk6dorNeWg",
+        "score": 15,
+        "channel": "Таңшолпан бағдарламасы",
+        "title": "Ескендір Хасанғалиев - Атамекен",
+        "length": "2:58",
+        "views": "290,754 views",
+        "reasons": "verified",
+        "oembed": null
+      },
+      {
+        "id": "fWsFPHT8Pmw",
+        "score": 15,
+        "channel": "Khabar TV ",
+        "title": "«Жігіттер» тобы - «Атамекен» (Е. Хасанғалиев / Қ. Мырза-Әлі)",
+        "length": "3:29",
+        "views": "91,185 views",
+        "reasons": "verified",
+        "oembed": null
+      },
+      {
+        "id": "cwBQS79xp9M",
+        "score": 10,
+        "channel": "Qazaqstan TV / Қазақстан Ұлттық Арнасы",
+        "title": "Республика күніне орай «Атамекен» әніне бейнебаян түсірілді",
+        "length": "4:07",
+        "views": "297,573 views",
+        "reasons": "verified",
+        "oembed": null
+      },
+      {
+        "id": "SfhNqdNu_GY",
+        "score": 10,
+        "channel": "Таңшолпан бағдарламасы",
+        "title": "«Айдарай» тобы - «Атамекен»",
+        "length": "3:02",
+        "views": "897 views",
+        "reasons": "verified",
+        "oembed": null
+      },
+      {
+        "id": "jYp0Oi6EBYc",
+        "score": 5,
+        "channel": "IMPRESARIO",
+        "title": "Ескендір Хасанғалиев - Атамекен (\"JYL ÁNI\" 2019)",
+        "length": "3:23",
+        "views": "1,571,077 views",
+        "reasons": "",
+        "oembed": null
+      },
+      {
+        "id": "sV-46D6W7IM",
+        "score": 5,
+        "channel": "Arman A",
+        "title": "Ескендір Хасанғалиев - Атамекен",
+        "length": "3:01",
+        "views": "2,018,159 views",
+        "reasons": "",
+        "oembed": null
+      },
+      {
+        "id": "REI47rTgr6w",
+        "score": 5,
+        "channel": "Music life",
+        "title": "🔥🔥🔥 Ескендір Хасанғалиев - Атамекен",
+        "length": "3:07",
+        "views": "9,133 views",
+        "reasons": "",
+        "oembed": null
+      }
+    ]
+  },
+  "70-е|Арлекино": {
+    "query": "Алла Пугачёва Арлекино",
+    "chosen": [
+      "yxR0XBdkBX4",
+      "ADcO6lW4Gc8",
+      "6pZv1yfUGFU"
+    ],
+    "primaryIsTopic": false,
+    "top": [
+      {
+        "id": "yxR0XBdkBX4",
+        "score": 115,
+        "channel": "Alla Pugacheva",
+        "title": "Алла Пугачёва - Арлекино (2026 Remaster) [Official Audio]",
+        "length": "4:32",
+        "views": "28,827 views",
+        "reasons": "artist-channel,exact,artist-badge,audio",
+        "oembed": 200
+      },
+      {
+        "id": "ADcO6lW4Gc8",
+        "score": 105,
+        "channel": "Alla Pugacheva",
+        "title": "Арлекино",
+        "length": "4:33",
+        "views": "290,152 views",
+        "reasons": "artist-channel,exact,artist-badge",
+        "oembed": 200
+      },
+      {
+        "id": "6pZv1yfUGFU",
+        "score": 105,
+        "channel": "Alla Pugacheva",
+        "title": "Арлекино (2026 Remaster)",
+        "length": "4:35",
+        "views": "3,798 views",
+        "reasons": "artist-channel,exact,artist-badge",
+        "oembed": 200
+      },
+      {
+        "id": "kxLcXIOjHRs",
+        "score": 105,
+        "channel": "Alla Pugacheva",
+        "title": "Арлекино",
+        "length": "4:32",
+        "views": "211,938 views",
+        "reasons": "artist-channel,exact,artist-badge",
+        "oembed": null
+      },
+      {
+        "id": "AIdYddosy8s",
+        "score": 105,
+        "channel": "Alla Pugacheva",
+        "title": "Арлекино",
+        "length": "4:41",
+        "views": "37,905 views",
+        "reasons": "artist-channel,exact,artist-badge",
+        "oembed": null
+      },
+      {
+        "id": "itzde0VrzFU",
+        "score": 90,
+        "channel": "Alla Pugacheva",
+        "title": "Алла Пугачёва - Арлекино (Official HD Video)",
+        "length": "4:41",
+        "views": "2,338,589 views",
+        "reasons": "artist-channel,exact,artist-badge,music-video",
+        "oembed": null
+      },
+      {
+        "id": "xQQ1_BwvQBg",
+        "score": 80,
+        "channel": "Alla Pugacheva | Archive",
+        "title": "Алла Пугачёва - Арлекино",
+        "length": "4:34",
+        "views": "762 views",
+        "reasons": "artist-channel,exact",
+        "oembed": null
+      },
+      {
+        "id": "wUGJHsh7AWU",
+        "score": 65,
+        "channel": "Alla Pugacheva",
+        "title": "Harlekino",
+        "length": "4:28",
+        "views": "18,304 views",
+        "reasons": "artist-channel,artist-badge",
+        "oembed": null
+      },
+      {
+        "id": "tMqbiofmebk",
+        "score": 55,
+        "channel": "Музыка на советском телевидении",
+        "title": "Алла Пугачева \"Арлекино\" (1976)",
+        "length": "4:19",
+        "views": "1,239,984 views",
+        "reasons": "exact,verified",
+        "oembed": null
+      },
+      {
+        "id": "JXBf-3J6iFI",
+        "score": 55,
+        "channel": "Советское телевидение. ГОСТЕЛЕРАДИОФОНД",
+        "title": "Алла Пугачева \"Арлекино\" (1976)",
+        "length": "7:49",
+        "views": "85,107 views",
+        "reasons": "exact,verified",
+        "oembed": null
+      }
+    ]
+  },
+  "70-е|Daddy Cool": {
+    "query": "Boney M. Daddy Cool",
+    "chosen": [
+      "PhSp_-dyjCg",
+      "-vW8x9H7Xe8",
+      "IYhz-aiaC9U"
+    ],
+    "primaryIsTopic": false,
+    "top": [
+      {
+        "id": "IYhz-aiaC9U",
+        "score": 105,
+        "channel": "Boney M.",
+        "title": "Daddy Cool",
+        "length": "3:52",
+        "views": "430,690 views",
+        "reasons": "artist-channel,exact,artist-badge",
+        "oembed": 200
+      },
+      {
+        "id": "PhSp_-dyjCg",
+        "score": 105,
+        "channel": "Boney M.",
+        "title": "Daddy Cool",
+        "length": "3:30",
+        "views": "444,550 views",
+        "reasons": "artist-channel,exact,artist-badge",
+        "oembed": 200
+      },
+      {
+        "id": "8ZnHqQT1foU",
+        "score": 105,
+        "channel": "Boney M.",
+        "title": "Daddy Cool",
+        "length": "3:24",
+        "views": "9,808 views",
+        "reasons": "artist-channel,exact,artist-badge",
+        "oembed": null
+      },
+      {
+        "id": "-VVAaNBdp0w",
+        "score": 105,
+        "channel": "Boney M.",
+        "title": "Daddy Cool",
+        "length": "3:32",
+        "views": "6,669 views",
+        "reasons": "artist-channel,exact,artist-badge",
+        "oembed": null
+      },
+      {
+        "id": "-vW8x9H7Xe8",
+        "score": 105,
+        "channel": "Boney M.",
+        "title": "Daddy Cool",
+        "length": "3:32",
+        "views": "23,644 views",
+        "reasons": "artist-channel,exact,artist-badge",
+        "oembed": 200
+      },
+      {
+        "id": "rYoALQp7BfY",
+        "score": 65,
+        "channel": "Boney M.",
+        "title": "Boney M. - Daddy Cool (Die aktuelle Schaubude 30.10.1976)",
+        "length": "2:45",
+        "views": "19,923,288 views",
+        "reasons": "artist-channel,artist-badge",
+        "oembed": null
+      },
+      {
+        "id": "doL-_eWN7W4",
+        "score": 65,
+        "channel": "Boney M.",
+        "title": "Boney M. - Daddy Cool (ZDF Pariser Charme und viel Musik 26.12.1976)",
+        "length": "3:48",
+        "views": "44,506,710 views",
+        "reasons": "artist-channel,artist-badge",
+        "oembed": null
+      },
+      {
+        "id": "XcQeW5x07Qg",
+        "score": 65,
+        "channel": "Boney M.",
+        "title": "Boney M. - Daddy Cool (Ein Kessel Buntes, 26.12.1976)",
+        "length": "3:32",
+        "views": "171,672 views",
+        "reasons": "artist-channel,artist-badge",
+        "oembed": null
+      },
+      {
+        "id": "6odMZh_2JaE",
+        "score": 65,
+        "channel": "Boney M.",
+        "title": "Boney M. - Daddy Cool (Musikladen 1976)",
+        "length": "3:30",
+        "views": "4,109,098 views",
+        "reasons": "artist-channel,artist-badge",
+        "oembed": null
+      },
+      {
+        "id": "bHyiT6fA7C4",
+        "score": 65,
+        "channel": "Boney M.",
+        "title": "Daddy Cool '99 (Radio Edit)",
+        "length": "3:52",
+        "views": "1,968,518 views",
+        "reasons": "artist-channel,artist-badge",
+        "oembed": null
+      }
+    ]
+  },
+  "70-е|Dancing Queen": {
+    "query": "ABBA Dancing Queen",
+    "chosen": [
+      "xFrGuyw1V8s",
+      "-sVB91NTa4A",
+      "7IqIXajrVHY"
+    ],
+    "primaryIsTopic": false,
+    "top": [
+      {
+        "id": "xFrGuyw1V8s",
+        "score": 90,
+        "channel": "ABBA",
+        "title": "ABBA - Dancing Queen (Official Music Video)",
+        "length": "3:53",
+        "views": "1,169,487,677 views",
+        "reasons": "artist-channel,exact,artist-badge,music-video",
+        "oembed": 200
+      },
+      {
+        "id": "-sVB91NTa4A",
+        "score": 80,
+        "channel": "ABBA",
+        "title": "ABBA - Dancing Queen (Official Lyric Video)",
+        "length": "3:54",
+        "views": "36,685,976 views",
+        "reasons": "artist-channel,exact,artist-badge,lyrics,music-video",
+        "oembed": 200
+      },
+      {
+        "id": "7IqIXajrVHY",
+        "score": 65,
+        "channel": "ABBA",
+        "title": "ABBA - Dancing Queen (From 'Det låg ett skimmer över Gustavs dagar')",
+        "length": "3:36",
+        "views": "1,600,477 views",
+        "reasons": "artist-channel,artist-badge",
+        "oembed": 200
+      },
+      {
+        "id": "P5AqvKYYQEE",
+        "score": 65,
+        "channel": "Vevo Music Group",
+        "title": "ABBA - Dancing Queen (Remastered)",
+        "length": "3:51",
+        "views": "530,873 views",
+        "reasons": "exact,vevo",
+        "oembed": null
+      },
+      {
+        "id": "WSAZPe3uYoE",
+        "score": 65,
+        "channel": "A*Teens Official",
+        "title": "Dancing Queen",
+        "length": "3:49",
+        "views": "671,516 views",
+        "reasons": "exact,artist-badge",
+        "oembed": null
+      },
+      {
+        "id": "n1eSiygZR4Q",
+        "score": 55,
+        "channel": "#DKM21#",
+        "title": "ABBA - Dancing Queen (Audio)",
+        "length": "3:51",
+        "views": "4,669 views",
+        "reasons": "exact,audio",
+        "oembed": null
+      },
+      {
+        "id": "fDx0vSStEmE",
+        "score": 50,
+        "channel": "Colin Firth - Topic",
+        "title": "Dancing Queen",
+        "length": "3:42",
+        "views": "19,614,871 views",
+        "reasons": "topic-other-artist,exact",
+        "oembed": null
+      },
+      {
+        "id": "XN9lgrT8eVc",
+        "score": 45,
+        "channel": "RealMusic Thessaloniki",
+        "title": "Abba - Dancing Queen 1976",
+        "length": "3:46",
+        "views": "4,212,464 views",
+        "reasons": "exact",
+        "oembed": null
+      },
+      {
+        "id": "2ZUX3j6WLiQ",
+        "score": 45,
+        "channel": "Craig Gagné",
+        "title": "ABBA Dancing Queen",
+        "length": "3:53",
+        "views": "18,884,079 views",
+        "reasons": "exact",
+        "oembed": null
+      },
+      {
+        "id": "Bla98LPpJT8",
+        "score": 45,
+        "channel": "Never Stop Dancing",
+        "title": "DANCING QUEEN (ABBA)",
+        "length": "3:59",
+        "views": "8,825,116 views",
+        "reasons": "exact",
+        "oembed": null
+      }
+    ]
+  },
+  "80-е|Джулия": {
+    "query": "A'Studio Джулия",
+    "chosen": [
+      "WbGmswCE0Hw",
+      "IcnOO2MKVds",
+      "_2UXM098YKc"
+    ],
+    "primaryIsTopic": false,
+    "top": [
+      {
+        "id": "WbGmswCE0Hw",
+        "score": 115,
+        "channel": "A'Studio Official",
+        "title": "01 A'Studio – Джулия (аудио)",
+        "length": "4:48",
+        "views": "100,704 views",
+        "reasons": "artist-channel,exact,artist-badge,audio",
+        "oembed": 200
+      },
+      {
+        "id": "IcnOO2MKVds",
+        "score": 115,
+        "channel": "A'Studio Official",
+        "title": "13 A'Studio – Джулия (аудио)",
+        "length": "4:56",
+        "views": "850 views",
+        "reasons": "artist-channel,exact,artist-badge,audio",
+        "oembed": 200
+      },
+      {
+        "id": "_2UXM098YKc",
+        "score": 115,
+        "channel": "A'Studio Official",
+        "title": "01 A'Studio – Джулия (аудио)",
+        "length": "4:48",
+        "views": "3,064 views",
+        "reasons": "artist-channel,exact,artist-badge,audio",
+        "oembed": 200
+      },
+      {
+        "id": "BY4X2JATThk",
+        "score": 105,
+        "channel": "A'Studio Official",
+        "title": "A'Studio – «Джулия»",
+        "length": "4:45",
+        "views": "7,579,456 views",
+        "reasons": "artist-channel,exact,artist-badge",
+        "oembed": null
+      },
+      {
+        "id": "boPY1ujsMrM",
+        "score": 105,
+        "channel": "A'Studio Official",
+        "title": "A'Studio — Джулия",
+        "length": "3:52",
+        "views": "18,626 views",
+        "reasons": "artist-channel,exact,artist-badge",
+        "oembed": null
+      },
+      {
+        "id": "q2Xz585AGyc",
+        "score": 105,
+        "channel": "A'Studio Official",
+        "title": "Джулия",
+        "length": "3:22",
+        "views": "4,677 views",
+        "reasons": "artist-channel,exact,artist-badge",
+        "oembed": null
+      },
+      {
+        "id": "KmNR6cjbv-A",
+        "score": 65,
+        "channel": "A'Studio Official",
+        "title": "A`Studio и Батырхан Шукенов — Джулия",
+        "length": "6:10",
+        "views": "480,472 views",
+        "reasons": "artist-channel,artist-badge",
+        "oembed": null
+      },
+      {
+        "id": "wm7xssJjYFc",
+        "score": 55,
+        "channel": "Музыка на советском телевидении",
+        "title": "А-Студио \"Джулия\" (1990)",
+        "length": "5:01",
+        "views": "557,289 views",
+        "reasons": "exact,verified",
+        "oembed": null
+      },
+      {
+        "id": "tud870l90i8",
+        "score": 5,
+        "channel": "Dichok83",
+        "title": "А-студио. \"Джулия\". Первое исполнение песни. 1989 год",
+        "length": "5:15",
+        "views": "279,285 views",
+        "reasons": "",
+        "oembed": null
+      },
+      {
+        "id": "0h4WRPY-eLA",
+        "score": 5,
+        "channel": "Официальный Канал ОРГАНИЧЕСКОЙ ЛЕДИ",
+        "title": "Батыр Шукенов А Студио - Джулия (Санкт Петербург,1993 год)",
+        "length": "5:45",
+        "views": "793,232 views",
+        "reasons": "",
+        "oembed": null
+      }
+    ]
+  },
+  "80-е|Миллион алых роз": {
+    "query": "Алла Пугачёва Миллион алых роз",
+    "chosen": [
+      "At3Qo9n4_Uc",
+      "kA4S0RvMMGs",
+      "kbqwD7A2rUQ"
+    ],
+    "primaryIsTopic": false,
+    "top": [
+      {
+        "id": "At3Qo9n4_Uc",
+        "score": 105,
+        "channel": "Alla Pugacheva",
+        "title": "Миллион алых роз",
+        "length": "5:54",
+        "views": "5,719,983 views",
+        "reasons": "artist-channel,exact,artist-badge",
+        "oembed": 200
+      },
+      {
+        "id": "kA4S0RvMMGs",
+        "score": 105,
+        "channel": "Alla Pugacheva",
+        "title": "Миллион алых роз",
+        "length": "5:54",
+        "views": "391,805 views",
+        "reasons": "artist-channel,exact,artist-badge",
+        "oembed": 200
+      },
+      {
+        "id": "kbqwD7A2rUQ",
+        "score": 105,
+        "channel": "Alla Pugacheva",
+        "title": "Миллион алых роз",
+        "length": "5:54",
+        "views": "25,817 views",
+        "reasons": "artist-channel,exact,artist-badge",
+        "oembed": 200
+      },
+      {
+        "id": "yFd4cx3cyoA",
+        "score": 55,
+        "channel": "Музыка на советском телевидении",
+        "title": "Алла Пугачева \"Миллион алых роз\" (1983)",
+        "length": "5:53",
+        "views": "26,407,657 views",
+        "reasons": "exact,verified",
+        "oembed": null
+      },
+      {
+        "id": "wEJusXRLk_w",
+        "score": 50,
+        "channel": "Alla Pugacheva",
+        "title": "Алла Пугачёва - Миллион алых роз (Official HD Video) [«Новогодний аттракцион»]",
+        "length": "5:48",
+        "views": "711,346 views",
+        "reasons": "artist-channel,artist-badge,music-video",
+        "oembed": null
+      },
+      {
+        "id": "pMztApBKYmI",
+        "score": 50,
+        "channel": "Alla Pugacheva",
+        "title": "Алла Пугачёва - Миллион алых роз (Official HD Video) [Финляндия 1984]",
+        "length": "5:31",
+        "views": "476,982 views",
+        "reasons": "artist-channel,artist-badge,music-video",
+        "oembed": null
+      },
+      {
+        "id": "_EFbExzTkuI",
+        "score": 45,
+        "channel": "ТёмаProd.",
+        "title": "Алла Пугачёва - Миллион алых роз",
+        "length": "5:56",
+        "views": "109,521 views",
+        "reasons": "exact",
+        "oembed": null
+      },
+      {
+        "id": "rWtX6VED2bk",
+        "score": 45,
+        "channel": "MTHRBORD",
+        "title": "Алла Пугачева - Миллион алых роз (1983)",
+        "length": "6:31",
+        "views": "2,446,187 views",
+        "reasons": "exact",
+        "oembed": null
+      },
+      {
+        "id": "8KSHFzIok-Q",
+        "score": 25,
+        "channel": "NeuroMix",
+        "title": "Миллион алых роз. Спустя целую жизнь — продолжение истории",
+        "length": "5:58",
+        "views": "2,512,406 views",
+        "reasons": "artist-badge",
+        "oembed": null
+      },
+      {
+        "id": "tXfQxidhVEg",
+        "score": 5,
+        "channel": "TDiana1",
+        "title": "Алла Пугачева - Миллион Алых Роз_ Million of Scarlet Roses",
+        "length": "6:00",
+        "views": "37,613,295 views",
+        "reasons": "",
+        "oembed": null
+      }
+    ]
+  },
+  "80-е|Last Christmas": {
+    "query": "Wham! Last Christmas",
+    "chosen": [
+      "T0T9GyM28tg",
+      "IPtNMeBPStc",
+      "E8gmARGvPlI"
+    ],
+    "primaryIsTopic": false,
+    "top": [
+      {
+        "id": "T0T9GyM28tg",
+        "score": 105,
+        "channel": "WHAM!",
+        "title": "Last Christmas (Remastered)",
+        "length": "4:28",
+        "views": "30,559,314 views",
+        "reasons": "artist-channel,exact,artist-badge",
+        "oembed": 200
+      },
+      {
+        "id": "IPtNMeBPStc",
+        "score": 105,
+        "channel": "WHAM!",
+        "title": "Last Christmas",
+        "length": "4:45",
+        "views": "708,951 views",
+        "reasons": "artist-channel,exact,artist-badge",
+        "oembed": 200
+      },
+      {
+        "id": "E8gmARGvPlI",
+        "score": 90,
+        "channel": "WHAM!",
+        "title": "Wham! - Last Christmas (Official Video)",
+        "length": "4:39",
+        "views": "1,167,711,730 views",
+        "reasons": "artist-channel,exact,artist-badge,music-video",
+        "oembed": 200
+      },
+      {
+        "id": "-YUH8Xfz-jg",
+        "score": 80,
+        "channel": "WHAM!",
+        "title": "Wham! - Last Christmas (Official Lyric Video)",
+        "length": "4:24",
+        "views": "17,682,528 views",
+        "reasons": "artist-channel,exact,artist-badge,lyrics,music-video",
+        "oembed": null
+      },
+      {
+        "id": "pPv3cU61_-M",
+        "score": 55,
+        "channel": "WHAM!",
+        "title": "Wham! - Last Christmas (Lyrics in Polish and English)",
+        "length": "4:39",
+        "views": "22,696,269 views",
+        "reasons": "artist-channel,artist-badge,lyrics",
+        "oembed": null
+      },
+      {
+        "id": "ELG1faxK2D0",
+        "score": 55,
+        "channel": "Party Music",
+        "title": "Wham! - Last Christmas (Audio)",
+        "length": "4:28",
+        "views": "71,584 views",
+        "reasons": "exact,audio",
+        "oembed": null
+      },
+      {
+        "id": "W3E3qGf_9ZM",
+        "score": 55,
+        "channel": "GoldenMusic",
+        "title": "Wham! - Last Christmas (Remastered) [Audio HQ]",
+        "length": "4:28",
+        "views": "18,604 views",
+        "reasons": "exact,audio",
+        "oembed": null
+      },
+      {
+        "id": "B07WoCmRngk",
+        "score": 50,
+        "channel": "WHAM!",
+        "title": "Wham! - Last Christmas (British Sign Language - Official Video)",
+        "length": "4:39",
+        "views": "668,642 views",
+        "reasons": "artist-channel,artist-badge,music-video",
+        "oembed": null
+      },
+      {
+        "id": "KhqNTjbQ71A",
+        "score": 45,
+        "channel": "7clouds",
+        "title": "Wham! - Last Christmas (Lyrics)",
+        "length": "4:24",
+        "views": "115,872,265 views",
+        "reasons": "exact,verified,lyrics",
+        "oembed": null
+      },
+      {
+        "id": "zRwbMRN6Wf0",
+        "score": 45,
+        "channel": "Lyrics4U",
+        "title": "Wham! - Last Christmas (Lyrics)",
+        "length": "6:39",
+        "views": "3,058,973 views",
+        "reasons": "exact,verified,lyrics",
+        "oembed": null
+      }
+    ]
+  },
+  "80-е|You're My Heart, You're My Soul": {
+    "query": "Modern Talking You're My Heart, You're My Soul",
+    "chosen": [
+      "_VIUybw5bB4",
+      "crEwTBHDElc",
+      "wSiNav4cyDo"
+    ],
+    "primaryIsTopic": false,
+    "top": [
+      {
+        "id": "_VIUybw5bB4",
+        "score": 105,
+        "channel": "Modern Talking Offiziell",
+        "title": "You're My Heart, You're My Soul (Remastered)",
+        "length": "3:20",
+        "views": "2,486,234 views",
+        "reasons": "artist-channel,exact,artist-badge",
+        "oembed": 200
+      },
+      {
+        "id": "crEwTBHDElc",
+        "score": 105,
+        "channel": "Modern Talking Offiziell",
+        "title": "You're My Heart, You're My Soul",
+        "length": "3:48",
+        "views": "7,860,178 views",
+        "reasons": "artist-channel,exact,artist-badge",
+        "oembed": 200
+      },
+      {
+        "id": "wSiNav4cyDo",
+        "score": 105,
+        "channel": "Modern Talking Offiziell",
+        "title": "You're My Heart, You're My Soul",
+        "length": "3:50",
+        "views": "17,990,488 views",
+        "reasons": "artist-channel,exact,artist-badge",
+        "oembed": 200
+      },
+      {
+        "id": "I5rsuaLOPkM",
+        "score": 105,
+        "channel": "Modern Talking Offiziell",
+        "title": "You're My Heart, You're My Soul '98 (Remastered)",
+        "length": "3:49",
+        "views": "1,776,472 views",
+        "reasons": "artist-channel,exact,artist-badge",
+        "oembed": null
+      },
+      {
+        "id": "4kHl4FoK1Ys",
+        "score": 90,
+        "channel": "Modern Talking Offiziell",
+        "title": "Modern Talking - You're My Heart, You're My Soul (Official Video)",
+        "length": "3:15",
+        "views": "892,298,737 views",
+        "reasons": "artist-channel,exact,artist-badge,music-video",
+        "oembed": null
+      },
+      {
+        "id": "tBB6HzDpTHg",
+        "score": 65,
+        "channel": "Modern Talking Offiziell",
+        "title": "Modern Talking - You're My Heart, You're My Soul / Cheri Cheri Lady (ZDF Menschen 04.01.1986)",
+        "length": "4:01",
+        "views": "22,575,925 views",
+        "reasons": "artist-channel,artist-badge",
+        "oembed": null
+      },
+      {
+        "id": "tab8PKrWFvQ",
+        "score": 65,
+        "channel": "Thomas Anders TV",
+        "title": "You're My Heart, You're My Soul (Remastered 2023)",
+        "length": "4:25",
+        "views": "79,503 views",
+        "reasons": "exact,artist-badge",
+        "oembed": null
+      },
+      {
+        "id": "eQzZpLL6vgs",
+        "score": 55,
+        "channel": "Reynaldo Escalera Garcia ᴴᴰ",
+        "title": "MODERN TALKING - You're My Heart, You're My Soul (Remastered audio HQ) 4K",
+        "length": "3:16",
+        "views": "19,280 views",
+        "reasons": "exact,audio",
+        "oembed": null
+      },
+      {
+        "id": "y0P_gB5t2Eo",
+        "score": 45,
+        "channel": "Timeless Tracks",
+        "title": "Modern Talking - You're My Heart, You're My Soul (Lyrics)",
+        "length": "3:13",
+        "views": "4,510,332 views",
+        "reasons": "exact,verified,lyrics",
+        "oembed": null
+      },
+      {
+        "id": "Agiasy89pLo",
+        "score": 45,
+        "channel": "Angel Arturo",
+        "title": "Modern Talking - You're My Heart, You're My Soul 98'",
+        "length": "3:57",
+        "views": "655,231 views",
+        "reasons": "exact",
+        "oembed": null
+      }
+    ]
+  },
+  "90-е|Мальчик хочет в Тамбов": {
+    "query": "Мурат Насыров Мальчик хочет в Тамбов",
+    "chosen": [
+      "MkSeISwUbV4",
+      "lvZxukEVSYE",
+      "mWBsYBXYJC4"
+    ],
+    "primaryIsTopic": true,
+    "top": [
+      {
+        "id": "MkSeISwUbV4",
+        "score": 180,
+        "channel": "Мурат Насыров - Topic",
+        "title": "Мальчик хочет в Тамбов",
+        "length": "3:36",
+        "views": "585,704 views",
+        "reasons": "topic,artist-channel,exact",
+        "oembed": 200
+      },
+      {
+        "id": "lvZxukEVSYE",
+        "score": 180,
+        "channel": "Мурат Насыров - Topic",
+        "title": "Мальчик хочет в Тамбов",
+        "length": "3:36",
+        "views": "654 views",
+        "reasons": "topic,artist-channel,exact",
+        "oembed": 200
+      },
+      {
+        "id": "mWBsYBXYJC4",
+        "score": 180,
+        "channel": "Мурат Насыров - Topic",
+        "title": "Мальчик хочет в Тамбов",
+        "length": "3:36",
+        "views": "24,061 views",
+        "reasons": "topic,artist-channel,exact",
+        "oembed": 200
+      },
+      {
+        "id": "5c9oWvoLIZ8",
+        "score": 180,
+        "channel": "Мурат Насыров - Topic",
+        "title": "Мальчик хочет в Тамбов",
+        "length": "3:36",
+        "views": "2,237 views",
+        "reasons": "topic,artist-channel,exact",
+        "oembed": null
+      },
+      {
+        "id": "GWiw4Maioo8",
+        "score": 180,
+        "channel": "Мурат Насыров - Topic",
+        "title": "Мальчик хочет в Тамбов",
+        "length": "3:36",
+        "views": "1,093 views",
+        "reasons": "topic,artist-channel,exact",
+        "oembed": null
+      },
+      {
+        "id": "NOaKPbkJg-I",
+        "score": 45,
+        "channel": "Balasaguni888",
+        "title": "Мурат Насыров - Мальчик хочет в Тамбов",
+        "length": "3:13",
+        "views": "27,843,494 views",
+        "reasons": "exact",
+        "oembed": null
+      },
+      {
+        "id": "Yo3cK-GwoIU",
+        "score": 45,
+        "channel": "Ретро ТВ",
+        "title": "Мурат Насыров - Мальчик хочет в Тамбов",
+        "length": "3:15",
+        "views": "9,550 views",
+        "reasons": "exact",
+        "oembed": null
+      },
+      {
+        "id": "lX843w3mtIo",
+        "score": 45,
+        "channel": "Андрей Лукашевич",
+        "title": "Мурат Насыров - Мальчик хочет в Тамбов",
+        "length": "3:13",
+        "views": "125,909 views",
+        "reasons": "exact",
+        "oembed": null
+      },
+      {
+        "id": "c0V09ggbygM",
+        "score": 45,
+        "channel": "USTAS-Music collection",
+        "title": "Мурат Насыров - Мальчик хочет в Тамбов",
+        "length": "3:29",
+        "views": "603 views",
+        "reasons": "exact",
+        "oembed": null
+      },
+      {
+        "id": "yTG4oH5qm4U",
+        "score": 45,
+        "channel": "Alan Wake",
+        "title": "Мурат Насыров   Мальчик хочет в Тамбов 1997",
+        "length": "3:19",
+        "views": "1,397,894 views",
+        "reasons": "exact",
+        "oembed": null
+      }
+    ]
+  },
+  "90-е|Тучи": {
+    "query": "Иванушки International Тучи",
+    "chosen": [
+      "ftYsbkpwZDI",
+      "X5Z9-4JV99c",
+      "rzou-7MOoSs"
+    ],
+    "primaryIsTopic": false,
+    "top": [
+      {
+        "id": "ftYsbkpwZDI",
+        "score": 105,
+        "channel": "Иванушки International",
+        "title": "Тучи",
+        "length": "4:29",
+        "views": "758 views",
+        "reasons": "artist-channel,exact,artist-badge",
+        "oembed": 200
+      },
+      {
+        "id": "X5Z9-4JV99c",
+        "score": 65,
+        "channel": "Иванушки International",
+        "title": "ИВАНУШКИ Int. - Тучи",
+        "length": "4:16",
+        "views": "5,478,191 views",
+        "reasons": "artist-channel,artist-badge",
+        "oembed": 200
+      },
+      {
+        "id": "rzou-7MOoSs",
+        "score": 45,
+        "channel": "USTAS-Music collection",
+        "title": "Иванушки International - Тучи",
+        "length": "4:17",
+        "views": "85,032 views",
+        "reasons": "exact",
+        "oembed": 200
+      },
+      {
+        "id": "m3i1zv5SafI",
+        "score": 45,
+        "channel": "НаРепите",
+        "title": "Иванушки International - Тучи (Remastered 2024)",
+        "length": "4:05",
+        "views": "24,648 views",
+        "reasons": "exact",
+        "oembed": null
+      },
+      {
+        "id": "jE1ynO9LxJ4",
+        "score": 15,
+        "channel": "Matvey Music",
+        "title": "Иванушки Int. - Тучи",
+        "length": "4:16",
+        "views": "18,477,314 views",
+        "reasons": "verified",
+        "oembed": null
+      },
+      {
+        "id": "7B99meKQa0s",
+        "score": 15,
+        "channel": "ХАБИБ",
+        "title": "ХАБИБ, Иванушки International - Тучи Круче (Премьера Клипа 2022)",
+        "length": "2:35",
+        "views": "10,557,002 views",
+        "reasons": "artist-badge,music-video",
+        "oembed": null
+      },
+      {
+        "id": "hfbU7A0vIx4",
+        "score": 5,
+        "channel": "ИГОРЬ СОРИН Приглашение к жизни",
+        "title": "Иванушки International - Тучи (Евпатория, 1997)",
+        "length": "4:17",
+        "views": "41,997 views",
+        "reasons": "",
+        "oembed": null
+      },
+      {
+        "id": "CFEh6cVQKGo",
+        "score": 5,
+        "channel": "Разговоры обо всём",
+        "title": "\"Иванушки International\" исполнили \"Тучи\" вместе с Е.Власовой, К.Кросс, В.Карнавал и А.Лаврентьевым.",
+        "length": "3:29",
+        "views": "1,226 views",
+        "reasons": "",
+        "oembed": null
+      },
+      {
+        "id": "WuNhK36l3Jc",
+        "score": 0,
+        "channel": "Людмила Дынкина",
+        "title": "Тучи как люди",
+        "length": "4:09",
+        "views": "290,168 views",
+        "reasons": "",
+        "oembed": null
+      },
+      {
+        "id": "lvCErYl62Zs",
+        "score": -485,
+        "channel": "Matvey Music",
+        "title": "Ivanushki International - Topoliniy puh (Poplar fluff)",
+        "length": "3:53",
+        "views": "71,350,134 views",
+        "reasons": "title-miss,verified",
+        "oembed": null
+      }
+    ]
+  },
+  "90-е|Blue (Da Ba Dee)": {
+    "query": "Eiffel 65 Blue (Da Ba Dee)",
+    "chosen": [
+      "kyzIQKuSqBs",
+      "68ugkg9RePc",
+      "2fGMXleB_zQ"
+    ],
+    "primaryIsTopic": false,
+    "top": [
+      {
+        "id": "2fGMXleB_zQ",
+        "score": 55,
+        "channel": "DJ DeeN",
+        "title": "Eiffel 65 - Blue (Da Ba Dee)  **HQ Audio**",
+        "length": "4:43",
+        "views": "329,092 views",
+        "reasons": "exact,audio",
+        "oembed": 200
+      },
+      {
+        "id": "lNxCsW72RQA",
+        "score": 50,
+        "channel": "DJ Europ - Topic",
+        "title": "Blue (Da Ba Dee)",
+        "length": "4:01",
+        "views": "679,477 views",
+        "reasons": "topic-other-artist,exact",
+        "oembed": null
+      },
+      {
+        "id": "6Jyc8I1BZ6w",
+        "score": 50,
+        "channel": "Hit Crew Masters - Topic",
+        "title": "Blue (Da Ba Dee)",
+        "length": "3:31",
+        "views": "173,712 views",
+        "reasons": "topic-other-artist,exact",
+        "oembed": null
+      },
+      {
+        "id": "zA52uNzx7Y4",
+        "score": 45,
+        "channel": "malawolf85",
+        "title": "Eiffel 65 - Blue (Da Ba Dee)",
+        "length": "4:46",
+        "views": "368,820,711 views",
+        "reasons": "exact",
+        "oembed": null
+      },
+      {
+        "id": "JhSVQDaUNg4",
+        "score": 45,
+        "channel": "Loku",
+        "title": "Eiffel 65 - Blue (Da Ba Dee) (Lyrics)",
+        "length": "5:16",
+        "views": "5,295,250 views",
+        "reasons": "exact,verified,lyrics",
+        "oembed": null
+      },
+      {
+        "id": "6DBA5Wx9T7U",
+        "score": 35,
+        "channel": "Audioandlyrics",
+        "title": "Eiffel 65 - Blue (Da Ba Dee) (Lyrics)",
+        "length": "4:43",
+        "views": "41,901,227 views",
+        "reasons": "exact,lyrics",
+        "oembed": null
+      },
+      {
+        "id": "4iwHb189X84",
+        "score": 30,
+        "channel": "80's 90's Music Video's Remastered @Videos80s",
+        "title": "Eiffel 65 - Blue (Da Ba Dee) 1998 Official Music Video (Remastered) HD",
+        "length": "3:57",
+        "views": "3,819,273 views",
+        "reasons": "exact,music-video",
+        "oembed": null
+      },
+      {
+        "id": "_Nx8Wzi3h5s",
+        "score": 25,
+        "channel": "eiffel65",
+        "title": "Blue (Da Ba Dee) (DJ Ponte Ice Pop Mix)",
+        "length": "6:27",
+        "views": "4,720,122 views",
+        "reasons": "artist-badge",
+        "oembed": null
+      },
+      {
+        "id": "OUNoyzQQ4Hk",
+        "score": 25,
+        "channel": "eiffel65",
+        "title": "Blue (Da Ba Dee) (Glamour Jump Cut)",
+        "length": "5:17",
+        "views": "219,622 views",
+        "reasons": "artist-badge",
+        "oembed": null
+      },
+      {
+        "id": "Q6ImGNRg_kw",
+        "score": 25,
+        "channel": "Ejaje",
+        "title": "Zespół Ejaje - Luz Blues (Blue -Da Ba Dee)",
+        "length": "3:21",
+        "views": "2,461,091 views",
+        "reasons": "artist-badge",
+        "oembed": null
+      }
+    ]
+  },
+  "90-е|All I Want for Christmas Is You": {
+    "query": "Mariah Carey All I Want for Christmas Is You",
+    "chosen": [
+      "bXlk2q_kt3I",
+      "ueLKoC0wFJo",
+      "yXQViqx6GMY"
+    ],
+    "primaryIsTopic": false,
+    "top": [
+      {
+        "id": "bXlk2q_kt3I",
+        "score": 115,
+        "channel": "Mariah Carey",
+        "title": "Mariah Carey - All I Want For Christmas Is You (Official Audio)",
+        "length": "4:32",
+        "views": "1,337,814 views",
+        "reasons": "artist-channel,exact,artist-badge,audio",
+        "oembed": 200
+      },
+      {
+        "id": "ueLKoC0wFJo",
+        "score": 105,
+        "channel": "Mariah Carey",
+        "title": "All I Want For Christmas Is You",
+        "length": "4:00",
+        "views": "138,448 views",
+        "reasons": "artist-channel,exact,artist-badge",
+        "oembed": 200
+      },
+      {
+        "id": "yXQViqx6GMY",
+        "score": 90,
+        "channel": "Mariah Carey",
+        "title": "Mariah Carey - All I Want For Christmas Is You (Official Video)",
+        "length": "3:55",
+        "views": "851,729,915 views",
+        "reasons": "artist-channel,exact,artist-badge,music-video",
+        "oembed": 200
+      },
+      {
+        "id": "NrGGIoDL6U4",
+        "score": 80,
+        "channel": "Mariah Carey",
+        "title": "Mariah Carey - All I Want for Christmas Is You (Official Lyric Video)",
+        "length": "4:01",
+        "views": "1,376,478 views",
+        "reasons": "artist-channel,exact,artist-badge,lyrics,music-video",
+        "oembed": null
+      },
+      {
+        "id": "j-ShrHapbYw",
+        "score": 55,
+        "channel": "GoldenMusic",
+        "title": "Mariah Carey - All I Want For Christmas Is You (Remastered) [Audio HQ]",
+        "length": "4:02",
+        "views": "21,818 views",
+        "reasons": "exact,audio",
+        "oembed": null
+      },
+      {
+        "id": "T_aiaYkcSDo",
+        "score": 50,
+        "channel": "Mariah Carey",
+        "title": "Mariah Carey - All I Want for Christmas Is You (Official Unreleased Video Footage)",
+        "length": "4:01",
+        "views": "30,144,257 views",
+        "reasons": "artist-channel,artist-badge,music-video",
+        "oembed": null
+      },
+      {
+        "id": "rNp4aBz9Jww",
+        "score": 50,
+        "channel": "Mariah Carey",
+        "title": "Mariah Carey - All I Want For Christmas Is You (Black & White - Official HD Video)",
+        "length": "3:58",
+        "views": "5,115,663 views",
+        "reasons": "artist-channel,artist-badge,music-video",
+        "oembed": null
+      },
+      {
+        "id": "RmUWWVZw28E",
+        "score": 45,
+        "channel": "7clouds",
+        "title": "Mariah Carey - All I Want For Christmas Is You (Lyrics)",
+        "length": "4:02",
+        "views": "65,301,271 views",
+        "reasons": "exact,verified,lyrics",
+        "oembed": null
+      },
+      {
+        "id": "Ronofs_4XjE",
+        "score": 45,
+        "channel": "Great Music Hits",
+        "title": "Mariah Carey - All I Want For Christmas Is You",
+        "length": "3:56",
+        "views": "2,185,779 views",
+        "reasons": "exact",
+        "oembed": null
+      },
+      {
+        "id": "__8OY9bK7ns",
+        "score": 45,
+        "channel": "LatinHype",
+        "title": "Mariah Carey - All I Want For Christmas Is You",
+        "length": "4:04",
+        "views": "7,361,607 views",
+        "reasons": "exact",
+        "oembed": null
+      }
+    ]
+  },
+  "2000-е|Сенің көзің": {
+    "query": "МузАРТ Сенің көзің",
+    "chosen": [
+      "h-jNbFkbQac",
+      "NVH-FltA-r0",
+      "hyiGeMFnRjs"
+    ],
+    "primaryIsTopic": true,
+    "top": [
+      {
+        "id": "h-jNbFkbQac",
+        "score": 180,
+        "channel": "МузАрт - Topic",
+        "title": "Сенің көзің",
+        "length": "4:26",
+        "views": "121,033 views",
+        "reasons": "topic,artist-channel,exact",
+        "oembed": 200
+      },
+      {
+        "id": "NVH-FltA-r0",
+        "score": 180,
+        "channel": "Muzart - Topic",
+        "title": "Сенің көзің",
+        "length": "4:14",
+        "views": "3,825 views",
+        "reasons": "topic,artist-channel,exact",
+        "oembed": 200
+      },
+      {
+        "id": "hyiGeMFnRjs",
+        "score": 45,
+        "channel": "Qazaqsha ander",
+        "title": "МузАрт - Сенің көзің",
+        "length": "4:06",
+        "views": "3,065 views",
+        "reasons": "exact",
+        "oembed": 200
+      },
+      {
+        "id": "w2SaXA8E364",
+        "score": 40,
+        "channel": "МузАРТ",
+        "title": "Музарт тобы Сенің көзің #Музарт #сеніңкөзің ",
+        "length": "4:10",
+        "views": "103 views",
+        "reasons": "artist-channel",
+        "oembed": null
+      },
+      {
+        "id": "dlSXKTnmjIE",
+        "score": 35,
+        "channel": "Ali Studio and DJ ALI",
+        "title": "Сенің көзің-Ali Studio [Official Audio]",
+        "length": "3:17",
+        "views": "4,021,815 views",
+        "reasons": "artist-badge,audio",
+        "oembed": null
+      },
+      {
+        "id": "3jJsYR1h8jQ",
+        "score": 25,
+        "channel": "AB production",
+        "title": "Alem Band - Сенің көзің",
+        "length": "3:02",
+        "views": "485,351 views",
+        "reasons": "artist-badge",
+        "oembed": null
+      },
+      {
+        "id": "jpWFlmD5m3I",
+        "score": 15,
+        "channel": "Khabar TV ",
+        "title": "«МузАрт» тобы – «Сенің көзің» (Әні: Қ. Ибрагимов, сөзі: М. Мақатаев)",
+        "length": "4:05",
+        "views": "721,863 views",
+        "reasons": "verified",
+        "oembed": null
+      },
+      {
+        "id": "BJRkGQOeTUU",
+        "score": 15,
+        "channel": "Khabar TV ",
+        "title": "«МузАрт» «Сенің көзің» (Қ.Ибрагимов, М.Мақатаев)",
+        "length": "4:06",
+        "views": "14,466 views",
+        "reasons": "verified",
+        "oembed": null
+      },
+      {
+        "id": "_Y5MN-W-uT8",
+        "score": 15,
+        "channel": "Khabar TV ",
+        "title": "«МузАРТ» тобы - «Сенің көзің» (әні: Қ. Ибрагимов, сөзі: М.Мақатаев)",
+        "length": "4:00",
+        "views": "29,004 views",
+        "reasons": "verified",
+        "oembed": null
+      },
+      {
+        "id": "etZ9nwY2f8I",
+        "score": 5,
+        "channel": "KhabarTV_MUSIC",
+        "title": "МузАрт — «Сенің көзің» (Әні: Қ.Ибрагимов Сөзі: М.Мақатаев)",
+        "length": "4:40",
+        "views": "1,254 views",
+        "reasons": "",
+        "oembed": null
+      }
+    ]
+  },
+  "2000-е|Районы-кварталы": {
+    "query": "Звери Районы-кварталы",
+    "chosen": [
+      "1EozE3URh-8",
+      "2C-XqZL63_w",
+      "is5iND3XNH0"
+    ],
+    "primaryIsTopic": false,
+    "top": [
+      {
+        "id": "1EozE3URh-8",
+        "score": 105,
+        "channel": "Группа Звери",
+        "title": "Районы-кварталы",
+        "length": "3:25",
+        "views": "32,111,396 views",
+        "reasons": "artist-channel,exact,artist-badge",
+        "oembed": 200
+      },
+      {
+        "id": "2C-XqZL63_w",
+        "score": 105,
+        "channel": "Группа Звери",
+        "title": "Звери - Районы, кварталы",
+        "length": "4:35",
+        "views": "5,112,027 views",
+        "reasons": "artist-channel,exact,artist-badge",
+        "oembed": 200
+      },
+      {
+        "id": "is5iND3XNH0",
+        "score": 105,
+        "channel": "Группа Звери",
+        "title": "Районы-кварталы",
+        "length": "3:19",
+        "views": "1,374,515 views",
+        "reasons": "artist-channel,exact,artist-badge",
+        "oembed": 200
+      },
+      {
+        "id": "lXX9ZggkcWg",
+        "score": 105,
+        "channel": "Группа Звери",
+        "title": "Районы-кварталы",
+        "length": "3:19",
+        "views": "15,612 views",
+        "reasons": "artist-channel,exact,artist-badge",
+        "oembed": null
+      },
+      {
+        "id": "Ezfv3J0jsnY",
+        "score": 45,
+        "channel": "gio makharashvili",
+        "title": "Звери - Районы-кварталы",
+        "length": "3:30",
+        "views": "18,404,207 views",
+        "reasons": "exact",
+        "oembed": null
+      },
+      {
+        "id": "pzoYHyD3Wds",
+        "score": 45,
+        "channel": "gangstanom11222",
+        "title": "Звери - Районы кварталы",
+        "length": "3:25",
+        "views": "4,639,715 views",
+        "reasons": "exact",
+        "oembed": null
+      },
+      {
+        "id": "tnxvW2uIr80",
+        "score": 35,
+        "channel": "DoneDone",
+        "title": "Звери - Районы кварталы (Lyrics)",
+        "length": "3:25",
+        "views": "135,864 views",
+        "reasons": "exact,lyrics",
+        "oembed": null
+      },
+      {
+        "id": "5H0darfT3uE",
+        "score": 5,
+        "channel": "NoNameFilms [RE:MASTER]",
+        "title": "Звери - Районы, кварталы [4К Remastered 60fps]",
+        "length": "3:23",
+        "views": "3,525 views",
+        "reasons": "",
+        "oembed": null
+      },
+      {
+        "id": "1oERe-zGiuA",
+        "score": 5,
+        "channel": "lvenokzve",
+        "title": "Звери - Районы-кварталы (Олимпийский, 11.12.2004)",
+        "length": "4:54",
+        "views": "417,090 views",
+        "reasons": "",
+        "oembed": null
+      },
+      {
+        "id": "3jJCQxbR_TE",
+        "score": 5,
+        "channel": "Андрей Кораблёв",
+        "title": "Звери - Районы-кварталы (Санкт-Петербург, 2006)",
+        "length": "7:00",
+        "views": "245,705 views",
+        "reasons": "",
+        "oembed": null
+      }
+    ]
+  },
+  "2000-е|Dragostea din tei": {
+    "query": "O-Zone Dragostea din tei",
+    "chosen": [
+      "uukQ7hGygRc",
+      "hciq7Wp0SqE",
+      "YnopHCL1Jk8"
+    ],
+    "primaryIsTopic": false,
+    "top": [
+      {
+        "id": "uukQ7hGygRc",
+        "score": 105,
+        "channel": "Ozonetvuk",
+        "title": "Dragostea din tei",
+        "length": "3:36",
+        "views": "2,851,442 views",
+        "reasons": "artist-channel,exact,artist-badge",
+        "oembed": 200
+      },
+      {
+        "id": "hciq7Wp0SqE",
+        "score": 55,
+        "channel": "GoldenMusic",
+        "title": "O-Zone - Dragostea Din Tei [Audio HQ]",
+        "length": "3:37",
+        "views": "40,254 views",
+        "reasons": "exact,audio",
+        "oembed": 200
+      },
+      {
+        "id": "YnopHCL1Jk8",
+        "score": 40,
+        "channel": "Time Records",
+        "title": "O-Zone - Dragostea Din Tei [Official Video]",
+        "length": "4:46",
+        "views": "307,185,559 views",
+        "reasons": "exact,verified,music-video",
+        "oembed": 200
+      },
+      {
+        "id": "3xx0s147Xj4",
+        "score": 35,
+        "channel": "Lyrixa",
+        "title": "O-Zone - Dragostea Din Tei (lyrics)",
+        "length": "3:44",
+        "views": "4,429,364 views",
+        "reasons": "exact,lyrics",
+        "oembed": null
+      },
+      {
+        "id": "PSg7Zs5vlBQ",
+        "score": 35,
+        "channel": "Audioandlyrics",
+        "title": "O-Zone - Dragostea Din Tei (Lyrics)",
+        "length": "3:39",
+        "views": "14,786,036 views",
+        "reasons": "exact,lyrics",
+        "oembed": null
+      },
+      {
+        "id": "08avCcjjWR0",
+        "score": 30,
+        "channel": "MASTER RJ",
+        "title": "O-Zone - Dragostea Din Tei (Official Video) [4K Remastered]",
+        "length": "4:47",
+        "views": "406,848 views",
+        "reasons": "exact,music-video",
+        "oembed": null
+      },
+      {
+        "id": "E7D8zU-xFOc",
+        "score": 30,
+        "channel": "AFRO JJJ",
+        "title": "O-Zone — Dragostea Din Tei | Music Video",
+        "length": "8:15",
+        "views": "60,091 views",
+        "reasons": "exact,music-video",
+        "oembed": null
+      },
+      {
+        "id": "gE-h0xsRY4M",
+        "score": 15,
+        "channel": "TopMusicNumberOne",
+        "title": "Dragostea Din Tei / O-ZONE (@TopMusicNumberOne ) (Audio)",
+        "length": "3:35",
+        "views": "562,836 views",
+        "reasons": "audio",
+        "oembed": null
+      },
+      {
+        "id": "3FFC6tDSdmY",
+        "score": 5,
+        "channel": "kiimisia86",
+        "title": "O-Zone - Dragostea Din Tei (ZDF 2004)",
+        "length": "3:34",
+        "views": "61,893,611 views",
+        "reasons": "",
+        "oembed": null
+      },
+      {
+        "id": "dSZMaOQYB0E",
+        "score": 5,
+        "channel": "Vip_Smart_",
+        "title": "Забытый хит  O Zone -  Dragostea din tei",
+        "length": "3:58",
+        "views": "918,534 views",
+        "reasons": "",
+        "oembed": null
+      }
+    ]
+  },
+  "2000-е|Улетаю": {
+    "query": "A'Studio Улетаю",
+    "chosen": [
+      "Q2RY38t9Dmc",
+      "tX9FFOOFx_Y",
+      "Q3ZvmOfC3do"
+    ],
+    "primaryIsTopic": false,
+    "top": [
+      {
+        "id": "Q2RY38t9Dmc",
+        "score": 105,
+        "channel": "A'Studio Official",
+        "title": "A`Studio — Улетаю",
+        "length": "3:23",
+        "views": "27,947,182 views",
+        "reasons": "artist-channel,exact,artist-badge",
+        "oembed": 200
+      },
+      {
+        "id": "tX9FFOOFx_Y",
+        "score": 105,
+        "channel": "A'Studio Official",
+        "title": "Улетаю",
+        "length": "3:21",
+        "views": "464,945 views",
+        "reasons": "artist-channel,exact,artist-badge",
+        "oembed": 200
+      },
+      {
+        "id": "Q3ZvmOfC3do",
+        "score": 105,
+        "channel": "A'Studio Official",
+        "title": "A'Studio – «Улетаю»",
+        "length": "3:16",
+        "views": "9,231 views",
+        "reasons": "artist-channel,exact,artist-badge",
+        "oembed": 200
+      },
+      {
+        "id": "qiZBxcSOZM0",
+        "score": 105,
+        "channel": "A'Studio Official",
+        "title": "A`Studio - Улетаю",
+        "length": "3:28",
+        "views": "80,090 views",
+        "reasons": "artist-channel,exact,artist-badge",
+        "oembed": null
+      },
+      {
+        "id": "XNusXXr3aeU",
+        "score": 105,
+        "channel": "A'Studio Official",
+        "title": "Улетаю",
+        "length": "3:25",
+        "views": "7,739 views",
+        "reasons": "artist-channel,exact,artist-badge",
+        "oembed": null
+      },
+      {
+        "id": "g-4GLQHH7zo",
+        "score": 65,
+        "channel": "A'Studio Official",
+        "title": "A'Studio – «Улетаю» (Россия, HD)",
+        "length": "3:19",
+        "views": "10,824,390 views",
+        "reasons": "artist-channel,artist-badge",
+        "oembed": null
+      },
+      {
+        "id": "KH-TOCIsHdg",
+        "score": 65,
+        "channel": "A'Studio Official",
+        "title": "A'Studio – «Улетаю» (Двадцатка лучших песен, Россия 1, 2010)",
+        "length": "3:20",
+        "views": "49,241 views",
+        "reasons": "artist-channel,artist-badge",
+        "oembed": null
+      },
+      {
+        "id": "wqatQD-0g00",
+        "score": 65,
+        "channel": "A'Studio Official",
+        "title": "A'Studio – «Улетаю» (Симфони'А, НТВ, 11 июня 2016)",
+        "length": "3:36",
+        "views": "118,814 views",
+        "reasons": "artist-channel,artist-badge",
+        "oembed": null
+      },
+      {
+        "id": "QrvhfYiqi_Y",
+        "score": 45,
+        "channel": "ugnius",
+        "title": "A-STUDIO ULETAJU",
+        "length": "3:20",
+        "views": "170,079 views",
+        "reasons": "exact",
+        "oembed": null
+      },
+      {
+        "id": "QUg2kLaV44c",
+        "score": 45,
+        "channel": "Nostalgia Stealth Music",
+        "title": "A`Studio  - Улетаю",
+        "length": "3:24",
+        "views": "1,269 views",
+        "reasons": "exact",
+        "oembed": null
+      }
+    ]
+  },
+  "2010-е|Байдың қызын аламын": {
+    "query": "Алмат Асыланбек Байдың қызын аламын",
+    "chosen": [
+      "Y2YDCCnIwU0",
+      "u9F70muMF_k",
+      "InNp_3iWZjU"
+    ],
+    "primaryIsTopic": true,
+    "top": [
+      {
+        "id": "Y2YDCCnIwU0",
+        "score": 180,
+        "channel": "Алмат Асыланбек - Topic",
+        "title": "Байдың қызын аламын",
+        "length": "3:31",
+        "views": "3,647,827 views",
+        "reasons": "topic,artist-channel,exact",
+        "oembed": 200
+      },
+      {
+        "id": "u9F70muMF_k",
+        "score": 80,
+        "channel": "Алмат Асыланбек",
+        "title": "Алмат Асыланбек-“Байдың қызын аламын”",
+        "length": "3:25",
+        "views": "27,464 views",
+        "reasons": "artist-channel,exact",
+        "oembed": 200
+      },
+      {
+        "id": "8D8QEveYKHM",
+        "score": 45,
+        "channel": "Damian Krol",
+        "title": "Алмат Асыланбек – Байдың қызын аламын",
+        "length": "3:31",
+        "views": "1,239 views",
+        "reasons": "exact",
+        "oembed": null
+      },
+      {
+        "id": "h4JKWekl4Tk",
+        "score": 45,
+        "channel": "ELEKTRик",
+        "title": "Алмат Асыланбек-Байдың қызын аламын",
+        "length": "3:34",
+        "views": "4,107 views",
+        "reasons": "exact",
+        "oembed": null
+      },
+      {
+        "id": "pE65FFLXMW0",
+        "score": 45,
+        "channel": "ULANALU",
+        "title": "Алмат Асыланбек-Байдың қызын аламын",
+        "length": "3:32",
+        "views": "680 views",
+        "reasons": "exact",
+        "oembed": null
+      },
+      {
+        "id": "InNp_3iWZjU",
+        "score": 40,
+        "channel": "Алмат Асыланбек",
+        "title": "Алмат Асыланбек-Байдың қызын аламын #АлматАсыланбек #тыгыдыктыгыдык #байден",
+        "length": "3:07",
+        "views": "876,385 views",
+        "reasons": "artist-channel",
+        "oembed": 200
+      },
+      {
+        "id": "vAGvqpfVd1M",
+        "score": 40,
+        "channel": "Алмат Асыланбек",
+        "title": "Алмат Асыланбек-Байдың қызын аламын #АлматАсыланбек #тыгыдыктыгыдык #байден",
+        "length": "3:24",
+        "views": "23,251 views",
+        "reasons": "artist-channel",
+        "oembed": null
+      },
+      {
+        "id": "O4cfWevgv-s",
+        "score": 5,
+        "channel": "PR'art",
+        "title": "Байдың Қызын Аламын Алмат Асыланбек 💥 жақсы сапада",
+        "length": "3:25",
+        "views": "450 views",
+        "reasons": "",
+        "oembed": null
+      },
+      {
+        "id": "fHhEiGr5A2I",
+        "score": 5,
+        "channel": "Dj Fabianoo",
+        "title": "💥Алмат Асыланбек💥 — 💥Байдың Қызын Аламын💥 - BassBosted by 💥Dj Fabianoo💥 RMX 2021",
+        "length": "3:31",
+        "views": "77,430 views",
+        "reasons": "",
+        "oembed": null
+      },
+      {
+        "id": "YMOrvSZ6pxk",
+        "score": 0,
+        "channel": "Nurtas Sisenov",
+        "title": "Сапог Байдын кызын аламын",
+        "length": "1:48",
+        "views": "331,047 views",
+        "reasons": "",
+        "oembed": null
+      }
+    ]
+  },
+  "2010-е|Gangnam Style": {
+    "query": "PSY Gangnam Style",
+    "chosen": [
+      "CVxMTl6cUSE",
+      "9bZkp7q19f0",
+      "4pJx72N-x6k"
+    ],
+    "primaryIsTopic": false,
+    "top": [
+      {
+        "id": "4pJx72N-x6k",
+        "score": 90,
+        "channel": "PSY",
+        "title": "PSY - GANGNAM STYLE (Audio)",
+        "length": "4:13",
+        "views": "574,731 views",
+        "reasons": "artist-channel,exact,audio",
+        "oembed": 200
+      },
+      {
+        "id": "CVxMTl6cUSE",
+        "score": 65,
+        "channel": "officialpsy",
+        "title": "Gangnam Style (강남스타일)",
+        "length": "3:40",
+        "views": "55,342,764 views",
+        "reasons": "artist-channel,artist-badge",
+        "oembed": 200
+      },
+      {
+        "id": "3MaQ2qgzmzM",
+        "score": 65,
+        "channel": "officialpsy",
+        "title": "PSY_0715_SBS Inkigayo_GANGNAM STYLE (강남스타일)",
+        "length": "5:03",
+        "views": "81,657,466 views",
+        "reasons": "artist-channel,artist-badge",
+        "oembed": null
+      },
+      {
+        "id": "k3kIKlt4OkY",
+        "score": 55,
+        "channel": "Music Audio",
+        "title": "Gangnam Style - PSY (Audio)",
+        "length": "3:40",
+        "views": "5,028,991 views",
+        "reasons": "exact,audio",
+        "oembed": null
+      },
+      {
+        "id": "9bZkp7q19f0",
+        "score": 50,
+        "channel": "officialpsy",
+        "title": "PSY - GANGNAM STYLE(강남스타일) M/V",
+        "length": "4:13",
+        "views": "6,158,581,767 views",
+        "reasons": "artist-channel,artist-badge,music-video",
+        "oembed": 200
+      },
+      {
+        "id": "uUwGOiQ5Etc",
+        "score": 50,
+        "channel": "Gangnam Style - Topic",
+        "title": "Gangnam Style",
+        "length": "3:59",
+        "views": "49,094 views",
+        "reasons": "topic-other-artist,exact",
+        "oembed": null
+      },
+      {
+        "id": "Fx9GJeKzyy0",
+        "score": 45,
+        "channel": "Timeless Music",
+        "title": "PSY – Gangnam Style (Lyrics)",
+        "length": "3:36",
+        "views": "170,865 views",
+        "reasons": "exact,verified,lyrics",
+        "oembed": null
+      },
+      {
+        "id": "Uapo--46GzA",
+        "score": 40,
+        "channel": "XANIYA",
+        "title": "PSY - GANGNAM STYLE M/V",
+        "length": "4:22",
+        "views": "12,853 views",
+        "reasons": "exact,verified,music-video",
+        "oembed": null
+      },
+      {
+        "id": "rsdRekJzcMg",
+        "score": 35,
+        "channel": "CLOUD MUSIC",
+        "title": "PSY - GANGNAM STYLE (Lyrics)",
+        "length": "3:47",
+        "views": "7,293,177 views",
+        "reasons": "exact,lyrics",
+        "oembed": null
+      },
+      {
+        "id": "ZnekkJCECy4",
+        "score": 35,
+        "channel": "LyricLandia",
+        "title": "PSY - Gangnam Style (Lyrics)",
+        "length": "3:36",
+        "views": "838 views",
+        "reasons": "exact,lyrics",
+        "oembed": null
+      }
+    ]
+  },
+  "2010-е|Despacito": {
+    "query": "Luis Fonsi feat. Daddy Yankee Despacito",
+    "chosen": [
+      "2bHBUs-k3ac",
+      "t3IyUATcAbE",
+      "kJQP7kiw5Fk"
+    ],
+    "primaryIsTopic": false,
+    "top": [
+      {
+        "id": "t3IyUATcAbE",
+        "score": 105,
+        "channel": "Luis Fonsi",
+        "title": "Despacito",
+        "length": "3:49",
+        "views": "11,837,765 views",
+        "reasons": "artist-channel,exact,artist-badge",
+        "oembed": 200
+      },
+      {
+        "id": "2bHBUs-k3ac",
+        "score": 75,
+        "channel": "Luis Fonsi",
+        "title": "Luis Fonsi Despacito ft. Daddy Yankee (audio)",
+        "length": "3:49",
+        "views": "2,679,472 views",
+        "reasons": "artist-channel,artist-badge,audio",
+        "oembed": 200
+      },
+      {
+        "id": "kJQP7kiw5Fk",
+        "score": 65,
+        "channel": "Luis Fonsi",
+        "title": "Luis Fonsi - Despacito ft. Daddy Yankee",
+        "length": "4:42",
+        "views": "9,196,919,094 views",
+        "reasons": "artist-channel,artist-badge",
+        "oembed": 200
+      },
+      {
+        "id": "zrJtFy51fRo",
+        "score": 55,
+        "channel": "The Tonight Show Starring Jimmy Fallon",
+        "title": "Luis Fonsi: Despacito",
+        "length": "4:07",
+        "views": "20,114,996 views",
+        "reasons": "exact,verified",
+        "oembed": null
+      },
+      {
+        "id": "TCUiG464gXM",
+        "score": 15,
+        "channel": "Mnet TV",
+        "title": "🔗포레스텔라 - Despacito (원곡: Luis Fonsi)ㅣ허용별 ➡ 포레스텔라ㅣ#라이브와이어 9화 | Mnet 250815 방송",
+        "length": "4:36",
+        "views": "9,992,312 views",
+        "reasons": "verified",
+        "oembed": null
+      },
+      {
+        "id": "VMiLUt3tfuQ",
+        "score": 15,
+        "channel": "Genius",
+        "title": "Making Of Luis Fonsi & Daddy Yankee's \"Despacito\" Feat. Bieber With Andrés Torres & Mauricio Rengifo",
+        "length": "8:30",
+        "views": "873,755 views",
+        "reasons": "verified",
+        "oembed": null
+      },
+      {
+        "id": "XN-7NHVkrCQ",
+        "score": 15,
+        "channel": "Yuetzy",
+        "title": "Despacito (best edited) - Luis Fonsi, Daddy Yankee [Edit Audio]",
+        "length": "1:50",
+        "views": "1,847,756 views",
+        "reasons": "audio",
+        "oembed": null
+      },
+      {
+        "id": "TfkP5ubz1z4",
+        "score": 5,
+        "channel": "7clouds",
+        "title": "Justin Bieber - Despacito (Lyrics / Letra) ft. Luis Fonsi & Daddy Yankee",
+        "length": "3:51",
+        "views": "118,801,712 views",
+        "reasons": "verified,lyrics",
+        "oembed": null
+      },
+      {
+        "id": "dr_GAJZviR0",
+        "score": 5,
+        "channel": "MasterDumb (Gaston Petiquay)",
+        "title": "Luis Fonsi, Daddy Yankee - Despacito ft. Justin Bieber",
+        "length": "4:11",
+        "views": "45,777,797 views",
+        "reasons": "",
+        "oembed": null
+      },
+      {
+        "id": "8cPHcSC4jFE",
+        "score": 5,
+        "channel": "Ebeichu Newme ",
+        "title": "Luis Fonsi - Despacito ft. Daddy Yankee",
+        "length": "4:42",
+        "views": "418 views",
+        "reasons": "",
+        "oembed": null
+      }
+    ]
+  },
+  "2010-е|Любовь уставших лебедей": {
+    "query": "Димаш Кудайберген Любовь уставших лебедей",
+    "chosen": [
+      "QjQ7ZHn9qeQ",
+      "92r47QSRYBI",
+      "_tipajFlJIk"
+    ],
+    "primaryIsTopic": false,
+    "top": [
+      {
+        "id": "QjQ7ZHn9qeQ",
+        "score": 105,
+        "channel": "Dimash Qudaibergen",
+        "title": "Любовь уставших лебедей",
+        "length": "4:55",
+        "views": "1,287,537 views",
+        "reasons": "artist-channel,exact,artist-badge",
+        "oembed": 200
+      },
+      {
+        "id": "92r47QSRYBI",
+        "score": 90,
+        "channel": "Dimash Qudaibergen",
+        "title": "Dimash Qudaibergen - Любовь уставших лебедей (Official Music Video)",
+        "length": "5:38",
+        "views": "10,891,880 views",
+        "reasons": "artist-channel,exact,artist-badge,music-video",
+        "oembed": 200
+      },
+      {
+        "id": "_tipajFlJIk",
+        "score": 70,
+        "channel": "Игорь Крутой",
+        "title": "Димаш Кудайберген - Любовь уставших лебедей",
+        "length": "6:51",
+        "views": "3,320,141 views",
+        "reasons": "exact,artist-badge",
+        "oembed": 200
+      },
+      {
+        "id": "Zwi-R7tGEL4",
+        "score": 65,
+        "channel": "Dimash Qudaibergen",
+        "title": "Димаш Кудайберген | Dimash Qudaibergen - Любовь уставших лебедей | ARNAU tour 11.03.2020",
+        "length": "6:37",
+        "views": "932,846 views",
+        "reasons": "artist-channel,artist-badge",
+        "oembed": null
+      },
+      {
+        "id": "jQBWCW5N1TE",
+        "score": 5,
+        "channel": "Music Rus",
+        "title": "ЭТОТ ПАРЕНЬ ШОКИРОВАЛ ВСЕХ! Димаш  - Любовь уставших лебедей",
+        "length": "5:53",
+        "views": "26,695,499 views",
+        "reasons": "",
+        "oembed": null
+      },
+      {
+        "id": "2bq5TTDrMTU",
+        "score": 5,
+        "channel": "Kevin Kenyo Huali Ramos",
+        "title": "Dimash Kudaibergen- El amor de los cisnes cansados-The Love Of Tired Swans- Любовь уставших лебедей",
+        "length": "4:54",
+        "views": "22,130,588 views",
+        "reasons": "",
+        "oembed": null
+      },
+      {
+        "id": "EkQPTx_2wro",
+        "score": 5,
+        "channel": "SvettRim",
+        "title": "Димаш Кудайбергенов и Игорь Крутой – \"Любовь уставших лебедей\"",
+        "length": "5:53",
+        "views": "23,830,894 views",
+        "reasons": "",
+        "oembed": null
+      },
+      {
+        "id": "eoUsXKmiMqY",
+        "score": 5,
+        "channel": "ReAct Reaction",
+        "title": "Dimash   The Love of Tired Swans.  Reactions. Димаш \"Любовь уставших лебедей\".  Реакции.",
+        "length": "5:09",
+        "views": "7,580 views",
+        "reasons": "",
+        "oembed": null
+      },
+      {
+        "id": "FTTJfiOujEM",
+        "score": -10,
+        "channel": "GUTSERIEV MEDIA",
+        "title": "Димаш Кудайберген — Любовь уставших лебедей | Dimash Kudaibergen — Love Of Tired Swans (Lyric Video)",
+        "length": "5:03",
+        "views": "1,984,015 views",
+        "reasons": "verified,lyrics,music-video",
+        "oembed": null
+      },
+      {
+        "id": "iyqh8ADnoX4",
+        "score": -470,
+        "channel": "Игорь Крутой",
+        "title": "Димаш Кудайберген - Знай",
+        "length": "6:07",
+        "views": "9,920,158 views",
+        "reasons": "title-miss,artist-badge",
+        "oembed": null
+      }
+    ]
+  },
+  "2020-е|Дарите женщинам цветы": {
+    "query": "Jazzdauren Дарите женщинам цветы",
+    "chosen": [
+      "u45EgHyKq_U",
+      "Y5E-xyTLhMg",
+      "viQ8Tdg8eEw"
+    ],
+    "primaryIsTopic": false,
+    "top": [
+      {
+        "id": "u45EgHyKq_U",
+        "score": 65,
+        "channel": "DD RECORDS",
+        "title": "Jazzdauren - Дарите женщинам цветы [Official Music Audio]",
+        "length": "2:58",
+        "views": "187,931,877 views",
+        "reasons": "exact,verified,audio",
+        "oembed": 200
+      },
+      {
+        "id": "Y5E-xyTLhMg",
+        "score": 45,
+        "channel": "MEDIA ALA",
+        "title": "Jazzdauren Дарите женщинам цветы",
+        "length": "3:03",
+        "views": "3,812,614 views",
+        "reasons": "exact",
+        "oembed": 200
+      },
+      {
+        "id": "viQ8Tdg8eEw",
+        "score": 45,
+        "channel": "Exciting Songs",
+        "title": "🎧🦎🎼Jazzdauren - Дарите женщинам цветы✨🔥💫",
+        "length": "3:01",
+        "views": "606,271 views",
+        "reasons": "exact",
+        "oembed": 200
+      },
+      {
+        "id": "Qnxboyg-Zxo",
+        "score": 45,
+        "channel": "MeduzaMusic",
+        "title": "| JAZZDAUREN - ДАРИТЕ ЖЕНЩИНАМ ЦВЕТЫ |",
+        "length": "2:58",
+        "views": "3,837,142 views",
+        "reasons": "exact",
+        "oembed": null
+      },
+      {
+        "id": "rWNa5XfZrn4",
+        "score": 45,
+        "channel": "Music stories ",
+        "title": "Jazzdauren - ДАРИТЕ ЖЕНЩИНАМ ЦВЕТЫ.",
+        "length": "2:58",
+        "views": "411,724 views",
+        "reasons": "exact",
+        "oembed": null
+      },
+      {
+        "id": "sjcF-19G6uU",
+        "score": 45,
+        "channel": "Music🎼",
+        "title": "Jazzdauren - « Дарите женщинам цветы»",
+        "length": "3:08",
+        "views": "25,503 views",
+        "reasons": "exact",
+        "oembed": null
+      },
+      {
+        "id": "bdGOGqkN6Po",
+        "score": 40,
+        "channel": "DD RECORDS",
+        "title": "Jazzdauren - Дарите женщинам цветы [official music video]",
+        "length": "3:10",
+        "views": "198,387,182 views",
+        "reasons": "exact,verified,music-video",
+        "oembed": null
+      },
+      {
+        "id": "xTUJAVOOzaM",
+        "score": 5,
+        "channel": "Jan Music",
+        "title": "Jazzdauren - Я подарю вам ландыши (Дарите Женщинам Цветы)",
+        "length": "2:59",
+        "views": "4,378,015 views",
+        "reasons": "",
+        "oembed": null
+      },
+      {
+        "id": "EWioMkTDD1A",
+        "score": 5,
+        "channel": "ClipVVS",
+        "title": "Jazzdauren - Я подарю вам ландыши (Дарите Женщинам Цветы)",
+        "length": "2:59",
+        "views": "7,642,225 views",
+        "reasons": "",
+        "oembed": null
+      },
+      {
+        "id": "3bFMXARlYvc",
+        "score": 5,
+        "channel": "Six Music",
+        "title": "Jazzdauren - Дарите женщинам цветы (ПРЕМЬЕРА ТРЕКА, 2024)",
+        "length": "2:58",
+        "views": "1,686,577 views",
+        "reasons": "",
+        "oembed": null
+      }
+    ]
+  },
+  "2020-е|Зымыран": {
+    "query": "Мирас Жугунусов Зымыран",
+    "chosen": [
+      "-lUQDUOTJ2A",
+      "DdO7km4KC_Q",
+      "kBz12X7pAHQ"
+    ],
+    "primaryIsTopic": false,
+    "top": [
+      {
+        "id": "-lUQDUOTJ2A",
+        "score": 80,
+        "channel": "Miras Zhugunussov",
+        "title": "Мирас Жугунусов - Зымыран (Lyrics video)",
+        "length": "3:33",
+        "views": "6,112,041 views",
+        "reasons": "artist-channel,exact,artist-badge,lyrics,music-video",
+        "oembed": 200
+      },
+      {
+        "id": "DdO7km4KC_Q",
+        "score": 50,
+        "channel": "Miras Zhugunussov",
+        "title": "Мирас Жугунусов - Зымыран (Mood video)",
+        "length": "3:29",
+        "views": "64,621,787 views",
+        "reasons": "artist-channel,artist-badge,music-video",
+        "oembed": 200
+      },
+      {
+        "id": "kBz12X7pAHQ",
+        "score": 45,
+        "channel": "time SA music",
+        "title": "Мирас Жугунусов-Зымыран (Премьера 2021)",
+        "length": "3:29",
+        "views": "327 views",
+        "reasons": "exact",
+        "oembed": 200
+      },
+      {
+        "id": "osPdyyb6o3M",
+        "score": 10,
+        "channel": "Jibek Joly TV",
+        "title": "Мирас Жүгінісов - Зымыран | Jibek Joly music",
+        "length": "3:56",
+        "views": "3,283 views",
+        "reasons": "verified",
+        "oembed": null
+      },
+      {
+        "id": "9FFpAjW9N9Q",
+        "score": 5,
+        "channel": "MrSerikhm",
+        "title": "Мирас Жугунусов - Зымыран (Love story)",
+        "length": "3:32",
+        "views": "5,360 views",
+        "reasons": "",
+        "oembed": null
+      },
+      {
+        "id": "QWHI02wUpHo",
+        "score": -435,
+        "channel": "Miras Zhugunussov",
+        "title": "Мирас Жугунусов - Саяхат [OST фильма «Бәрі өз қолыңда!»]",
+        "length": "3:10",
+        "views": "8,042,129 views",
+        "reasons": "title-miss,artist-channel,artist-badge",
+        "oembed": null
+      },
+      {
+        "id": "zkAGOfHJeRM",
+        "score": -435,
+        "channel": "Miras Zhugunussov",
+        "title": "Мирас Жугунусов & Kazybek Kuraiysh - Ғашықпын",
+        "length": "2:54",
+        "views": "7,277,371 views",
+        "reasons": "title-miss,artist-channel,artist-badge",
+        "oembed": null
+      },
+      {
+        "id": "Xuv6hVYrt-Y",
+        "score": -450,
+        "channel": "Miras Zhugunussov",
+        "title": "Мирас Жугунусов - Bari uaqytsha | Official MV",
+        "length": "3:01",
+        "views": "124,242 views",
+        "reasons": "title-miss,artist-channel,artist-badge,music-video",
+        "oembed": null
+      },
+      {
+        "id": "WhOWNqUyK4Y",
+        "score": -450,
+        "channel": "Miras Zhugunussov",
+        "title": "Мирас Жугунусов - Jai gana (Жай ғана) | Official Music Video",
+        "length": "3:32",
+        "views": "1,736,951 views",
+        "reasons": "title-miss,artist-channel,artist-badge,music-video",
+        "oembed": null
+      },
+      {
+        "id": "qHhXGXLqyLQ",
+        "score": -450,
+        "channel": "Miras Zhugunussov",
+        "title": "Мирас Жугунусов - Шыда (клип премьерасы)",
+        "length": "2:56",
+        "views": "25,494,978 views",
+        "reasons": "title-miss,artist-channel,artist-badge,music-video",
+        "oembed": null
+      }
+    ]
+  },
+  "2020-е|APT.": {
+    "query": "ROSÉ & Bruno Mars APT.",
+    "chosen": [
+      "ekr2nIex040",
+      "8Ebqe2Dbzls",
+      "wFeEbjLJDmI"
+    ],
+    "primaryIsTopic": false,
+    "top": [
+      {
+        "id": "ekr2nIex040",
+        "score": 90,
+        "channel": "ROSÉ and Bruno Mars",
+        "title": "ROSÉ & Bruno Mars - APT. (Official Music Video)",
+        "length": "2:54",
+        "views": "2,793,657,744 views",
+        "reasons": "artist-channel,exact,artist-badge,music-video",
+        "oembed": 200
+      },
+      {
+        "id": "8Ebqe2Dbzls",
+        "score": 80,
+        "channel": "Bruno Mars",
+        "title": "ROSÉ & Bruno Mars - APT. (Official Lyric Video)",
+        "length": "2:50",
+        "views": "67,776,746 views",
+        "reasons": "artist-channel,exact,artist-badge,lyrics,music-video",
+        "oembed": 200
+      },
+      {
+        "id": "wFeEbjLJDmI",
+        "score": 55,
+        "channel": "Minimal Sounds",
+        "title": "ROSÉ & Bruno Mars - APT.",
+        "length": "2:50",
+        "views": "1,085,692 views",
+        "reasons": "exact,verified",
+        "oembed": 200
+      },
+      {
+        "id": "JIddQ2m4oXw",
+        "score": 45,
+        "channel": "LatinHype",
+        "title": "ROSÉ & Bruno Mars - APT.",
+        "length": "2:50",
+        "views": "44,986,748 views",
+        "reasons": "exact",
+        "oembed": null
+      },
+      {
+        "id": "i_SsnRdgitA",
+        "score": 45,
+        "channel": "Vibe Music",
+        "title": "ROSÉ & Bruno Mars - APT. (Lyrics)",
+        "length": "2:51",
+        "views": "95,311,399 views",
+        "reasons": "exact,verified,lyrics",
+        "oembed": null
+      },
+      {
+        "id": "u0arIdOVL4k",
+        "score": 45,
+        "channel": "Pizza Music",
+        "title": "ROSÉ & Bruno Mars - APT. (Lyrics)",
+        "length": "2:51",
+        "views": "41,394,671 views",
+        "reasons": "exact,verified,lyrics",
+        "oembed": null
+      },
+      {
+        "id": "EBV3NsQOuLE",
+        "score": 35,
+        "channel": "Sunset Sounds",
+        "title": "Bruno Mars, ROSÉ - APT. | Lyrics",
+        "length": "2:50",
+        "views": "27,672 views",
+        "reasons": "exact,lyrics",
+        "oembed": null
+      },
+      {
+        "id": "LANHhczbZqE",
+        "score": 35,
+        "channel": "endless sounds",
+        "title": "ROSE, Bruno Mars // APT. (lyrics)",
+        "length": "2:50",
+        "views": "547,693 views",
+        "reasons": "exact,lyrics",
+        "oembed": null
+      },
+      {
+        "id": "busVdpaoygw",
+        "score": 30,
+        "channel": "VELORA",
+        "title": "ROSÉ & Bruno Mars - APT. (Official Music Video)",
+        "length": "4:03",
+        "views": "283,972 views",
+        "reasons": "exact,music-video",
+        "oembed": null
+      },
+      {
+        "id": "vE9EpWUGTlY",
+        "score": 30,
+        "channel": "VELLOIRE",
+        "title": "ROSÉ & Bruno Mars - APT. (Official Video)",
+        "length": "3:45",
+        "views": "127,727 views",
+        "reasons": "exact,music-video",
+        "oembed": null
+      }
+    ]
+  },
+  "2020-е|Тойға шашу": {
+    "query": "Меховая 8/1 Тойға шашу",
+    "chosen": [
+      "T3DfuAzmCk0",
+      "15HqjBJ4-oY",
+      "OoBtSU71rks"
+    ],
+    "primaryIsTopic": true,
+    "top": [
+      {
+        "id": "T3DfuAzmCk0",
+        "score": 180,
+        "channel": "Меховая 8/1 - Topic",
+        "title": "Тойға шашу",
+        "length": "2:11",
+        "views": "808,425 views",
+        "reasons": "topic,artist-channel,exact",
+        "oembed": 200
+      },
+      {
+        "id": "15HqjBJ4-oY",
+        "score": 55,
+        "channel": "Magnitafon-_*KZ",
+        "title": "Меховая 8/1 Тойға шашу (аудио)",
+        "length": "2:03",
+        "views": "29,430 views",
+        "reasons": "exact,audio",
+        "oembed": 200
+      },
+      {
+        "id": "OoBtSU71rks",
+        "score": 50,
+        "channel": "МЕХОВАЯ 8/1",
+        "title": "Ақ көйлек киген көк көйлек киген / Меховая 8/1 - ТОЙҒА ШАШУ (kabdol) #ақкөйлеккигенкөккөйлеккиген",
+        "length": "2:03",
+        "views": "50,463,064 views",
+        "reasons": "artist-channel,verified",
+        "oembed": 200
+      },
+      {
+        "id": "7vLWPnrPb74",
+        "score": 45,
+        "channel": "KazMusic",
+        "title": "Меховая 8/1 - ТОЙҒА ШАШУ",
+        "length": "2:04",
+        "views": "74,334 views",
+        "reasons": "exact",
+        "oembed": null
+      },
+      {
+        "id": "-8YIDTBnQtw",
+        "score": 45,
+        "channel": "Bass Music",
+        "title": "Меховая 8/1-Тойға шашу",
+        "length": "2:04",
+        "views": "52,385 views",
+        "reasons": "exact",
+        "oembed": null
+      },
+      {
+        "id": "cuNjzAs9BgM",
+        "score": 45,
+        "channel": "эргешов",
+        "title": "Тойга шашу меховая 8/1",
+        "length": "2:07",
+        "views": "177 views",
+        "reasons": "exact",
+        "oembed": null
+      },
+      {
+        "id": "aSs8Ha-_upQ",
+        "score": 15,
+        "channel": "ТОЙ ДУМАН",
+        "title": "Меховая 8/1 - Ақ көйлек киген, көк көйлек киген / ТОЙҒА ШАШУ",
+        "length": "2:30",
+        "views": "31,741,760 views",
+        "reasons": "verified",
+        "oembed": null
+      },
+      {
+        "id": "Gp7lf9SGK6E",
+        "score": 15,
+        "channel": "Jibek Joly TV",
+        "title": "Меховая 8/1 – Тойға шашу | Жақсы адамдарым",
+        "length": "2:04",
+        "views": "79,321 views",
+        "reasons": "verified",
+        "oembed": null
+      },
+      {
+        "id": "buhmSCeACVY",
+        "score": -5,
+        "channel": "Talgat Films TY",
+        "title": "Меховая 8/1 - Тойға шашу | Ақ көйлек киген көк көйлек киген | Текст",
+        "length": "2:05",
+        "views": "12,364 views",
+        "reasons": "lyrics",
+        "oembed": null
+      },
+      {
+        "id": "iau0vc0_zuQ",
+        "score": -360,
+        "channel": "Меховая 8/1 - Topic",
+        "title": "Дәкәнцә",
+        "length": "2:37",
+        "views": "24,552 views",
+        "reasons": "title-miss,topic,artist-channel",
+        "oembed": null
+      }
+    ]
+  },
+  "Детское|Кабы не было зимы": {
+    "query": "Кабы не было зимы Зима в Простоквашино",
+    "chosen": [
+      "IBCpjABO-L8",
+      "RF-WRB2vhQ0",
+      "CTAG6d8M2t4"
+    ],
+    "primaryIsTopic": false,
+    "top": [
+      {
+        "id": "CTAG6d8M2t4",
+        "score": 50,
+        "channel": "Четыре голоса - Topic",
+        "title": "Кабы не было зимы",
+        "length": "3:10",
+        "views": "28,041 views",
+        "reasons": "topic-other-artist,exact",
+        "oembed": 200
+      },
+      {
+        "id": "IBCpjABO-L8",
+        "score": 45,
+        "channel": "Revvoyensovet",
+        "title": "\"Кабы не было зимы\" из м/ф \"Зима в Простоквашино\"",
+        "length": "1:36",
+        "views": "167,694 views",
+        "reasons": "exact",
+        "oembed": 200
+      },
+      {
+        "id": "YKojolO-ckU",
+        "score": 40,
+        "channel": "Alexsey Akulov",
+        "title": "Кабы не было зимы",
+        "length": "2:24",
+        "views": "67,045 views",
+        "reasons": "exact",
+        "oembed": null
+      },
+      {
+        "id": "u3OzsuPmdGw",
+        "score": 40,
+        "channel": "Песенки для Детей Трали - Вали",
+        "title": "Кабы не было зимы.",
+        "length": "1:56",
+        "views": "1,581,002 views",
+        "reasons": "exact",
+        "oembed": null
+      },
+      {
+        "id": "IVqrordWQSY",
+        "score": 5,
+        "channel": "Year Round Круглый Год  Канал Для Всей Семьи",
+        "title": "КАБЫ НЕ БЫЛО ЗИМЫ  Песня  Из Мультфильма Зима в Простоквашино",
+        "length": "1:46",
+        "views": "27,125 views",
+        "reasons": "",
+        "oembed": null
+      },
+      {
+        "id": "5nvL69vaBks",
+        "score": 0,
+        "channel": "The Lobster Channel",
+        "title": "Кабы не было зимы / If there was no winter",
+        "length": "1:47",
+        "views": "33,697 views",
+        "reasons": "",
+        "oembed": null
+      },
+      {
+        "id": "SSDbxTteIVw",
+        "score": 0,
+        "channel": "Валентина Толкунова: творчество и судьба",
+        "title": "Валентина Толкунова Кабы не было зимы",
+        "length": "2:01",
+        "views": "1,627,562 views",
+        "reasons": "",
+        "oembed": null
+      },
+      {
+        "id": "3o5MpxBCW08",
+        "score": 0,
+        "channel": "Twiligh30",
+        "title": "Валентина Толкунова Кабы не было зимы",
+        "length": "2:05",
+        "views": "2,399,946 views",
+        "reasons": "",
+        "oembed": null
+      },
+      {
+        "id": "kJ1Wl7uJce0",
+        "score": -20,
+        "channel": "MIA BOYKA CLUB",
+        "title": "MIA BOYKA - Кабы не было зимы «Из к/ф Простоквашино» (Lyric video)",
+        "length": "2:01",
+        "views": "79,173 views",
+        "reasons": "lyrics,music-video",
+        "oembed": null
+      },
+      {
+        "id": "CUUhvgxxtow",
+        "score": -485,
+        "channel": "Союзмультфильм",
+        "title": "Новое ПРОСТОКВАШИНО 2018 ☃️ Новогодняя 10 серия 🎄 Как бы не было зимы ❄️ Союзмультфильм 2018",
+        "length": "7:00",
+        "views": "26,134,473 views",
+        "reasons": "title-miss,verified",
+        "oembed": null
+      }
+    ]
+  },
+  "Детское|Отпусти и забудь": {
+    "query": "Отпусти и забудь Холодное сердце Анна Бутурлина",
+    "chosen": [
+      "TByZMs6rBwU",
+      "Hu1Ynl2rRos",
+      "oTK9fLz2lpU"
+    ],
+    "primaryIsTopic": false,
+    "top": [
+      {
+        "id": "TByZMs6rBwU",
+        "score": 105,
+        "channel": "Анна Бутурлина",
+        "title": "Otpusti I zabud",
+        "length": "3:43",
+        "views": "758,184 views",
+        "reasons": "artist-channel,exact,artist-badge",
+        "oembed": 200
+      },
+      {
+        "id": "Hu1Ynl2rRos",
+        "score": 65,
+        "channel": "Анна Бутурлина",
+        "title": "Анна Бутурлина - Отпусти и забудь (OST \"Холодное Сердце\")",
+        "length": "3:42",
+        "views": "33,375,985 views",
+        "reasons": "artist-channel,artist-badge",
+        "oembed": 200
+      },
+      {
+        "id": "oTK9fLz2lpU",
+        "score": 65,
+        "channel": "Анна Бутурлина",
+        "title": "Anna Buturlina | Анна Бутурлина - Отпусти и забудь (Let It Go) | Холодное Сердце / Frozen | 2020",
+        "length": "4:14",
+        "views": "243,335 views",
+        "reasons": "artist-channel,artist-badge",
+        "oembed": 200
+      },
+      {
+        "id": "CRF16_WGnr4",
+        "score": 65,
+        "channel": "Анна Бутурлина",
+        "title": "Анна Бутурлина - Отпусти и забудь (OST «Холодное сердце») | Музыка мировой анимации, 2018",
+        "length": "4:46",
+        "views": "355,536 views",
+        "reasons": "artist-channel,artist-badge",
+        "oembed": null
+      },
+      {
+        "id": "Ex9C8F9PcFA",
+        "score": 65,
+        "channel": "Анна Бутурлина",
+        "title": "Отпусти и забудь • Анна Бутурлина || Романтика романса. \"Я ДАРЮ ВАМ СОЛНЦЕ!\", 2025",
+        "length": "4:17",
+        "views": "4,595 views",
+        "reasons": "artist-channel,artist-badge",
+        "oembed": null
+      },
+      {
+        "id": "B6xyC1LbxnI",
+        "score": 10,
+        "channel": "Julia Dovganishina - Topic",
+        "title": "Otpusti I zabud (Repriza)",
+        "length": "3:44",
+        "views": "139,995 views",
+        "reasons": "topic-other-artist",
+        "oembed": null
+      },
+      {
+        "id": "SgMARO5elkI",
+        "score": 10,
+        "channel": "ʀᴏᴍᴀsʜᴋᴀ",
+        "title": "Отпусти и забудь (\"Холодное Сердце\"/Russian 5.1 Audio)",
+        "length": "3:39",
+        "views": "149 views",
+        "reasons": "audio",
+        "oembed": null
+      },
+      {
+        "id": "XF1u_Pm9hvw",
+        "score": 5,
+        "channel": "Andrew Vasikowsky",
+        "title": "«Холодное сердце» – песня «Отпусти и забудь», исполняет Анна Бутурлина (Живой звук)",
+        "length": "3:43",
+        "views": "68,862 views",
+        "reasons": "",
+        "oembed": null
+      },
+      {
+        "id": "nXGsrDM4rHo",
+        "score": 5,
+        "channel": "David Saipoff",
+        "title": "Анна Бутурлина Отпусти И Забудь",
+        "length": "3:41",
+        "views": "60,346 views",
+        "reasons": "",
+        "oembed": null
+      },
+      {
+        "id": "BSStwvkNQMA",
+        "score": 5,
+        "channel": "Andrey De-Yukio",
+        "title": "Loza - Анна Бутурлина «Отпусти и забудь» /Холодное сердце - FAP 2021",
+        "length": "3:43",
+        "views": "114 views",
+        "reasons": "",
+        "oembed": null
+      }
+    ]
+  },
+  "Детское|Golden": {
+    "query": "HUNTR/X EJAE Audrey Nuna REI AMI Golden",
+    "chosen": [
+      "yebNIHKAC4A",
+      "OwpgvSo_G0g",
+      "Dxole3ByejI"
+    ],
+    "primaryIsTopic": false,
+    "top": [
+      {
+        "id": "Dxole3ByejI",
+        "score": 15,
+        "channel": "PHONK 47",
+        "title": "Golden - HUNTR/X, EJAE, AUDREY NUNA, REI AMI, KPop Demon Hunters Cast",
+        "length": "3:15",
+        "views": "710,330 views",
+        "reasons": "verified",
+        "oembed": 200
+      },
+      {
+        "id": "aDkTdnOomcs",
+        "score": 5,
+        "channel": "Vibe Music",
+        "title": "HUNTR/X - Golden (Lyrics) ft. EJAE · AUDREY NUNA · REI AMI",
+        "length": "3:15",
+        "views": "1,303,768 views",
+        "reasons": "verified,lyrics",
+        "oembed": null
+      },
+      {
+        "id": "htk6MRjmcnQ",
+        "score": 5,
+        "channel": "7clouds",
+        "title": "Huntrix - Golden (Lyrics) KPop Demon Hunters",
+        "length": "3:13",
+        "views": "183,345,767 views",
+        "reasons": "verified,lyrics",
+        "oembed": null
+      },
+      {
+        "id": "elSWBh3VSUI",
+        "score": 5,
+        "channel": "Lost Panda",
+        "title": "HUNTR/X - Golden (Lyrics) Feat. Ejae, Audrey Nuna, REI AMI",
+        "length": "3:15",
+        "views": "117,304 views",
+        "reasons": "verified,lyrics",
+        "oembed": null
+      },
+      {
+        "id": "BZGuQCvUXIA",
+        "score": 5,
+        "channel": "Dan Music",
+        "title": "Golden - KPop Demon Hunters (Lyrics) HUNTR/X, EJAE, AUDREY NUNA, REI AMI",
+        "length": "3:15",
+        "views": "25,056,800 views",
+        "reasons": "verified,lyrics",
+        "oembed": null
+      },
+      {
+        "id": "ZedyYemvZ8c",
+        "score": 0,
+        "channel": "LatinHype",
+        "title": "Huntrix - Golden ft. EJAE, AUDREY NUNA, REI AMI",
+        "length": "3:15",
+        "views": "1,364,644 views",
+        "reasons": "",
+        "oembed": null
+      },
+      {
+        "id": "YorTqQojQ9I",
+        "score": -5,
+        "channel": "Aura Serenity",
+        "title": "Huntrix - Golden (Lyrics) KPop Demon Hunters ft. EJAE, AUDREY NUNA, REI AMI",
+        "length": "3:15",
+        "views": "2,842,047 views",
+        "reasons": "lyrics",
+        "oembed": null
+      },
+      {
+        "id": "6iLZSv8GN84",
+        "score": -5,
+        "channel": "7clouds Sweden",
+        "title": "HUNTR/X, Ejae, AUDREY NUNA, REI AMI  - Golden (Lyrics) KPop Demon Hunters Cast",
+        "length": "3:15",
+        "views": "78,602 views",
+        "reasons": "lyrics",
+        "oembed": null
+      },
+      {
+        "id": "cAq0VkGjda4",
+        "score": -5,
+        "channel": "Darkskymusic",
+        "title": "HUNTR/X - Golden (Lyrics) | KPop Demon Hunters Soundtrack (EJAE, Audrey Nuna, REI AMI)",
+        "length": "3:04",
+        "views": "87 views",
+        "reasons": "lyrics",
+        "oembed": null
+      },
+      {
+        "id": "LJNqbCFROP4",
+        "score": -5,
+        "channel": "Orbital Music",
+        "title": "Huntrix - Golden (Lyrics) KPop Demon Hunters ft. EJAE, AUDREY NUNA, REI AMI",
+        "length": "3:15",
+        "views": "4,227,273 views",
+        "reasons": "lyrics",
+        "oembed": null
+      }
+    ]
+  },
+  "Детское|Улыбка": {
+    "query": "Улыбка Крошка Енот песня",
+    "chosen": [
+      "WlmxKR8NIcc",
+      "eyvZvXC0bDM",
+      "JaOwsWtKMoo"
+    ],
+    "primaryIsTopic": true,
+    "top": [
+      {
+        "id": "WlmxKR8NIcc",
+        "score": 55,
+        "channel": "Клара Румянова - Topic",
+        "title": "Улыбка (Из м/ф \"Крошка Енот\")",
+        "length": "2:21",
+        "views": "219,357 views",
+        "reasons": "topic-other-artist,exact",
+        "oembed": 200
+      },
+      {
+        "id": "eyvZvXC0bDM",
+        "score": 55,
+        "channel": "Клара Румянова - Topic",
+        "title": "Улыбка (Из м/ф \"Крошка енот\")",
+        "length": "2:21",
+        "views": "46,386 views",
+        "reasons": "topic-other-artist,exact",
+        "oembed": 200
+      },
+      {
+        "id": "JaOwsWtKMoo",
+        "score": 55,
+        "channel": "Клара Румянова - Topic",
+        "title": "Улыбка (Из м/ф \"Крошка енот\")",
+        "length": "2:21",
+        "views": "167,764 views",
+        "reasons": "topic-other-artist,exact",
+        "oembed": 200
+      },
+      {
+        "id": "MyqiZ6CtPH8",
+        "score": 50,
+        "channel": "Клара Румянова - Topic",
+        "title": "Улыбка",
+        "length": "2:17",
+        "views": "9,534 views",
+        "reasons": "topic-other-artist,exact",
+        "oembed": null
+      },
+      {
+        "id": "vHdJOhfFpoo",
+        "score": 50,
+        "channel": "Клара Румянова - Topic",
+        "title": "Улыбка",
+        "length": "2:21",
+        "views": "55,417 views",
+        "reasons": "topic-other-artist,exact",
+        "oembed": null
+      },
+      {
+        "id": "Qtv5worqJcQ",
+        "score": 15,
+        "channel": "Музыка на советском телевидении",
+        "title": "Крошка Енот \"Улыбка\" (От улыбки хмурый день светлей...) (1974)",
+        "length": "1:33",
+        "views": "8,379,724 views",
+        "reasons": "verified",
+        "oembed": null
+      },
+      {
+        "id": "6ClclFFCeWg",
+        "score": 15,
+        "channel": "Музыка на советском телевидении",
+        "title": "Большой детский хор ЦТ и ВР - песня \"Улыбка\" из мультфильма \"Крошка Енот\" (1975)",
+        "length": "2:41",
+        "views": "53,429 views",
+        "reasons": "verified",
+        "oembed": null
+      },
+      {
+        "id": "O_LNE_LJNiY",
+        "score": 15,
+        "channel": "Советский юмор",
+        "title": "Крошка Енот \"Улыбка\" (От улыбки хмурый день светлей) (1974)",
+        "length": "1:33",
+        "views": "177,867 views",
+        "reasons": "verified",
+        "oembed": null
+      },
+      {
+        "id": "OH1d8RR4wlA",
+        "score": 15,
+        "channel": "Советское телевидение. ГОСТЕЛЕРАДИОФОНД",
+        "title": "Песня \"Улыбка\" из мультфильма \"Крошка Енот\". Композитор Владимир Шаинский (1975)",
+        "length": "2:41",
+        "views": "129,745 views",
+        "reasons": "verified",
+        "oembed": null
+      },
+      {
+        "id": "JUY9VsrW_18",
+        "score": 5,
+        "channel": "Анюта-Манюта",
+        "title": "Песенка «Улыбка» От улыбки станет всем светлей ☀️ | для детей из мультфильма «Крошка Енот» ",
+        "length": "2:04",
+        "views": "28,246 views",
+        "reasons": "",
+        "oembed": null
+      }
+    ]
+  }
+}
