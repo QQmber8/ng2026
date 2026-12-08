@@ -8,6 +8,7 @@ import { randomId, roomCode } from '../core/ids.js';
 import { ROUND_MAP, ROUND_ERRORS } from '../rounds/index.js';
 import { stopBed } from '../rounds/bed.js';
 import * as screens from './screens.js';
+import { createPauseMusic } from './pause-music.js';
 
 // ---------- optional modules (a broken file must not stop the game) ----------
 async function optional(path) {
@@ -132,13 +133,13 @@ function dispatch(action) {
   try { next = reduce(state, action, ctx()); } catch (e) { reportError('ход игры', e); return false; }
   if (next === state) return false;
   const moved = roundMoved(state, next);
-  if (moved) pausedByHost = false; // the round drives the player again: a phase / step change or a new music command (P must not resume over it); other round actions (e.g. a point) keep the host's pause
+  if (moved) pm.roundDrives(); // the round drives the player again: a phase / step change or a new music command (P must not resume over it); other round actions (e.g. a point) keep the host's pause
   const from = state.screen;
   const prev = state;
   state = next;
   if (!!next.paused !== !!prev.paused) onPauseChange(!!next.paused, moved);
-  if (next.screen !== from) musicOnScreen(from, next.screen);
-  else if (from === 'round' && next.roundId !== prev.roundId) musicOnScreen('round', 'lobby'); // chain r2 -> r5: stop r2's clip
+  if (next.screen !== from) pm.screenChange(from, next.screen, !!next.paused);
+  else if (from === 'round' && next.roundId !== prev.roundId) pm.screenChange('round', 'lobby', !!next.paused); // chain r2 -> r5: stop r2's clip
   if (action.type === 'phone/in' && next.teams !== prev.teams) renamedToast(prev, next);
   persist();
   publish();
@@ -154,19 +155,9 @@ function renamedToast(prev, next) {
   });
 }
 
-// Leaving the round: the scoreboard pauses the clip (and resumes it on the way back), any
-// other screen (lobby, setup, teams, music check) stops it.
-let boardPaused = false;
-// P paused the clip itself: only P resumes it. A round command (keyboard or host remote, not a tick /
-// phone / player report) clears it, so P never un-pauses a pause the round made (ЗНАЕМ! → answer).
-let pausedByHost = false;
-const AUTO_VERBS = new Set(['tick', 'clock', 'phone', 'failed', 'stopped']);
-function isRoundCmd(a, s) {
-  let t = a.type;
-  if (t === 'phone/in' && a.msg && a.msg.kind === 'host' && a.msg.payload && a.msg.payload.action) t = String(a.msg.payload.action.type || '');
-  const i = t.indexOf('/');
-  return !!(s && s.roundId) && i > 0 && t.slice(0, i) === s.roundId && !AUTO_VERBS.has(t.slice(i + 1));
-}
+// Leaving the round: the scoreboard pauses the clip (and resumes it on the way back), any other screen stops it;
+// P pauses the clip itself and only P resumes it — js/host/pause-music.js (review-fix2: testable in Node).
+const pm = createPauseMusic(() => music, { stopBed, onError: (e) => reportError('музыка', e) });
 // a phase change or a new music command of the round on screen (also from a phone or a timer)
 function roundMoved(a, b) {
   const id = a.roundId;
@@ -183,38 +174,8 @@ function hostPause(src) {
   dispatch({ type: 'game/pause', on: !state.paused });
 }
 function onPauseChange(on, moved) {
-  try {
-    if (on) {
-      pausedByHost = false;
-      if (state.screen === 'round' && music.isPlaying()) { music.pause(); pausedByHost = true; }
-      toast('⏸ Пауза · P — продолжить');
-      return;
-    }
-    let st = null;
-    try { st = typeof music.status === 'function' ? music.status().state : null; } catch { /* ignore */ }
-    // resume only our own pause, and not when the round just issued its own music command
-    if (pausedByHost && !moved && st === 'paused' && state.screen === 'round') music.resume();
-    pausedByHost = false;
-    toast('▶ Игра продолжается');
-  } catch (e) { reportError('музыка', e); }
-}
-function musicOnScreen(from, to) {
-  try {
-    if (from === 'round' && to === 'scores') {
-      boardPaused = !!music.isPlaying();
-      music.pause();
-      stopBed(); // background bed (r2 / r5): belt and braces next to its own watchdog
-    } else if (from === 'scores' && to === 'round') {
-      if (boardPaused && !state.paused) music.resume(); // P pressed meanwhile: the music waits for P
-      else if (boardPaused) pausedByHost = true;         // … and P resumes it
-      boardPaused = false;
-    } else if (from === 'round' || from === 'scores') {
-      boardPaused = false;
-      pausedByHost = false;
-      music.stop();
-      stopBed();
-    }
-  } catch (e) { reportError('музыка', e); }
+  pm.pauseChange(on, moved, state.screen);
+  toast(on ? '⏸ Пауза · P — продолжить' : '▶ Игра продолжается');
 }
 
 // ---------- network ----------
@@ -295,6 +256,10 @@ function begin(s) {
     state = reduce(state, { type: 'screen/go', screen: state.teams.length ? 'lobby' : 'setup' }, ctx());
   }
   if (state.screen === 'round' && !(state.roundId && ROUND_MAP[state.roundId] && state.rounds[state.roundId] !== undefined)) {
+    state = reduce(state, { type: 'screen/go', screen: 'lobby' }, ctx());
+  }
+  // a game saved on a round that is hidden from the lobby now (screens.HIDDEN_ROUNDS, review-fix2 1) opens in the lobby
+  if (screens.HIDDEN_ROUNDS.has(state.roundId) && (state.screen === 'round' || state.screen === 'scores')) {
     state = reduce(state, { type: 'screen/go', screen: 'lobby' }, ctx());
   }
   persist();
@@ -464,7 +429,7 @@ function isTyping(t) {
   return !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 }
 function musicCall(fn, label) {
-  if (fn === 'replay') pausedByHost = false;
+  if (fn === 'replay') pm.roundDrives();
   try { if (typeof music[fn] === 'function') music[fn](); toast(label); } catch (e) { reportError('музыка', e); }
 }
 function teamKey(e) {

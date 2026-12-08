@@ -551,16 +551,17 @@ test('through the real host reducer: buzz and bid arrive as answer / bet kinds (
   assert.equal(rs.i, 0);
 });
 
-test('real content/music2.json: 4 blocks, joker on a chorus, the whole round runs to the end', () => {
+test('real content/music2.json: blocks in order (4, + «Напой» when it has hum songs), joker on a chorus, the whole round runs to the end', () => {
   const content = JSON.parse(readFileSync(new URL('../content/music2.json', import.meta.url), 'utf8'));
   let rs = R.init(content);
   assert.equal(rs.bad, 0);
-  assert.deepEqual(rs.blocks.map((b) => b.mode), ['chorus', 'line', 'auction', 'singalong']);
+  const want = ['chorus', 'line', 'auction', ...(content.items.some((x) => x && x.mode === 'hum' && !x.spare) ? ['hum'] : []), 'singalong'];
+  assert.deepEqual(rs.blocks.map((b) => b.mode), want);
   assert.equal(rs.items[rs.joker].mode, 'chorus');
   let t = 0;
   for (let k = 0; k < 200 && rs.phase !== 'end'; k++) {
     t += 3000;
-    const a = rs.phase === 'buzz' || rs.phase === 'lbuzz' ? { type: 'r1/right' } : rs.phase === 'auAnswer' ? { type: 'r1/wrong' } : { type: 'r1/next' };
+    const a = rs.phase === 'buzz' || rs.phase === 'lbuzz' || rs.phase === 'humGo' ? { type: 'r1/right' } : rs.phase === 'auAnswer' ? { type: 'r1/wrong' } : { type: 'r1/next' };
     rs = R.reduce(rs, a, ctx(t)).rs;
     rs = R.reduce(rs, { type: 'r1/tick' }, ctx(t + 10)).rs;
   }

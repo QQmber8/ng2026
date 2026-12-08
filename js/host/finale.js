@@ -23,6 +23,14 @@ export function standings(teams, scores) {
   return rows.map((r) => ({ team: r.team, score: r.score, place: 1 + rows.filter((x) => x.score > r.score).length }));
 }
 const rowsOf = (rs, ctx) => rs.rows || standings(ctx.teams, ctx.scores);
+// Teams that share a place open together (review-fix2 8): how many rows the next Space reveals — every hidden row
+// with the place of the next one from the bottom (rows are sorted, so equal places are neighbours).
+function groupSize(rows, shown) {
+  const n = rows.length;
+  if (shown >= n) return 0;
+  const p = rows[n - 1 - shown].place;
+  return rows.slice(0, n - shown).filter((r) => r.place === p).length;
+}
 
 export function reduce(rs, action, ctx = {}) {
   const same = { rs, score: [] };
@@ -31,7 +39,7 @@ export function reduce(rs, action, ctx = {}) {
   if (rs.at != null && now - rs.at >= 0 && now - rs.at < STEP_GUARD_MS) return same;
   if (rs.phase === 'done') return same; // the shell: Space on a finished round -> lobby
   const rows = rs.rows || standings(ctx.teams, ctx.scores);
-  const shown = Math.min(rows.length, rs.shown + 1);
+  const shown = Math.min(rows.length, rs.shown + Math.max(1, groupSize(rows, rs.shown)));
   return { rs: { ...rs, rows, shown, phase: shown >= rows.length ? 'done' : 'reveal', at: now }, score: [] };
 }
 
@@ -58,6 +66,7 @@ export function publicHost(rs, ctx = {}) {
   const n = rows.length;
   const shownRows = rows.slice(n - rs.shown).map((r) => ({ team: r.team, place: r.place, score: r.score }));
   const nextPlace = rs.shown < n ? rows[n - 1 - rs.shown].place : null;
+  const tied = groupSize(rows, rs.shown) > 1; // the next Space opens several teams on one place
   let now; let say;
   if (rs.phase === 'done') {
     const w = winners(rows, ctx);
@@ -67,27 +76,29 @@ export function publicHost(rs, ctx = {}) {
     now = 'Итоги игры: места скрыты';
     say = 'Итоги игры! Открываем места — с последнего до первого. Барабанная дробь…';
   } else {
-    now = `Открыто мест: ${rs.shown} из ${n}`;
-    say = nextPlace === 1 ? 'А теперь — победитель! На первом месте…' : `На ${nextPlace}-м месте… Барабанная дробь!`;
+    now = `Открыто команд: ${rs.shown} из ${n}`;
+    if (nextPlace === 1) say = tied ? 'А теперь — победители! На первом месте сразу несколько команд…' : 'А теперь — победитель! На первом месте…';
+    else say = tied ? `На ${nextPlace}-м месте — сразу несколько команд… Барабанная дробь!` : `На ${nextPlace}-м месте… Барабанная дробь!`;
   }
-  return { view: 'finale', phase: rs.phase, shown: rs.shown, total: n, rows: shownRows, nextPlace, now, say };
+  return { view: 'finale', phase: rs.phase, shown: rs.shown, total: n, rows: shownRows, nextPlace, tied, now, say };
 }
 
 export function keyHints(rs) {
   if (!rs) return [];
   if (rs.phase === 'done') return ['Пробел — в лобби'];
-  return [`Пробел — ${rs.shown === 0 ? 'последнее место' : 'следующее место'}`];
+  return [`Пробел — ${rs.shown === 0 ? 'последнее место' : 'следующее место'}`]; // a shared place opens as one step
 }
 
 // ---------------------------------------------------------------- DOM (ui-b's .rb styles: the same look as r2 / r5)
 function rowsHtml(rs, ctx, celebrate) {
   const rows = rowsOf(rs, ctx);
   const n = rows.length;
+  const lastPlace = rs.shown > 0 ? rows[n - rs.shown].place : null; // the group the last Space opened
   return rows.map((r, j) => {
     const t = teamOf(ctx, r.team);
     const fromBottom = n - 1 - j;
     if (fromBottom >= rs.shown) return `<div class="rb-row is-hidden"><span class="rb-place">${r.place}</span><span>?</span><span class="rb-score">?</span></div>`;
-    const cls = `${fromBottom === rs.shown - 1 ? ' is-new' : ''}${celebrate && r.place === 1 ? ' is-winner' : ''}`;
+    const cls = `${r.place === lastPlace ? ' is-new' : ''}${celebrate && r.place === 1 ? ' is-winner' : ''}`;
     return `<div class="rb-row${cls}" style="--tc:${safeColor(t.color)}"><span class="rb-place">${r.place === 1 && celebrate ? '<span class="rb-crown">🏆</span>' : r.place}</span><span>${esc(t.name)}</span><span class="rb-score">${fmt(r.score)}</span></div>`;
   }).join('');
 }

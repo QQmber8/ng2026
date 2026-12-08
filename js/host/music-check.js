@@ -23,8 +23,8 @@ const STEPS = [-1, -0.5, 0.5, 1];
 const DUR_STEP = 1;
 const DUR_MIN = 3;
 const DUR_MAX = 40;
-const LISTEN = { chorus: 10, auction: OPEN_SECS, singalong: 15 }; // seconds ▶ plays (line: start → stopAt)
-const MODE = { chorus: 'Первые ноты', line: 'Строчка', auction: 'Аукцион', singalong: 'Поём' };
+const LISTEN = { chorus: 10, auction: OPEN_SECS, hum: 12, singalong: 15 }; // seconds ▶ plays (line: start → stopAt)
+const MODE = { chorus: 'Первые ноты', line: 'Строчка', auction: 'Аукцион', hum: 'Напой (ответ)', singalong: 'Поём' };
 export const m2Key = (id) => `m2:${id}`;
 const r2 = (v) => Math.round(v * 100) / 100;
 

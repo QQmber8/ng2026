@@ -75,7 +75,7 @@ async function check(page) {
     for (const it of [...rs.items, ...rs.spares]) {
       if (only.length && !only.includes(it.id)) continue;
       const ids = [it.yt, ...it.alts];
-      const dur = it.mode === 'chorus' ? R.CHORUS_MAX_MS / 1000 + 1 : it.mode === 'line' ? it.stopAt - it.start : it.mode === 'auction' ? R.OPEN_SECS : it.dur;
+      const dur = it.mode === 'chorus' ? R.CHORUS_MAX_MS / 1000 + 1 : it.mode === 'line' ? it.stopAt - it.start : it.mode === 'auction' ? R.OPEN_SECS : it.mode === 'hum' ? it.after : it.dur;   // hum: the reveal clip
       ids.forEach((id, k) => {
         if (k > 0 && !(id in it.altStarts)) return;          // alts without a measured offset are not checked
         const raw0 = raw.items.find((x) => x.id === it.id) || {};

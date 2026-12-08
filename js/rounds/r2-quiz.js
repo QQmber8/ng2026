@@ -544,6 +544,8 @@ function syncAudio(el, rs, api) {
   const want = on ? audioTok(rs) : null;
   if (want) {
     if (el.__r2audio === want) return;
+    // held (P / scoreboard, also a page reload under the pause): no new clip — it starts on the render after the release
+    if (rs.hold) return;
     const prev = el.__r2audio;
     el.__r2audio = want;
     // answer screen: play only for R pressed there, not after a page reload
@@ -683,6 +685,7 @@ export function render(el, rs, ctx = {}, api = {}) {
   const wantBgm = bgmOk && open && !isBedMuted() ? bk : null;
   if (el.__r2bgm && el.__r2bgm !== wantBgm) stopBgm(el, music);
   syncAudio(el, rs, api);
-  if (wantBgm && el.__r2bgm !== wantBgm) playBgm(el, rs, wantBgm, api);
+  // held: a background song that plays stays (the shell pauses it); a new one waits for the release (review-fix2 4)
+  if (wantBgm && el.__r2bgm !== wantBgm && !rs.hold) playBgm(el, rs, wantBgm, api);
   if (qroot) { startTicker(qroot, api); watchAudio(qroot, el, api, now); fitQuestion(qroot); }
 }

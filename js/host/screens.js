@@ -380,6 +380,12 @@ function roundStatus(S, id) {
 
 // r2 «Битва поколений» and its chained round r5 (ROUND_CHAIN) are one card for the host: «· ставки» (flow-A).
 export const SHOW_CROC = false; // flow-A 08.12: r3c «Крокодил» hidden from the lobby (code kept); true = back
+// review-fix2 08.12: r3t «Живая картина», r3k «Кино и мемы», r3w «Длина волны» hidden from the lobby (code and tests
+// kept): they ignore the game pause (P / scoreboard), and round 3 will be a new game; true = the three cards are back.
+export const SHOW_R3_OLD = false;
+// Rounds the lobby neither shows nor starts. The lobby card is the only way a round starts (the remote cannot send
+// round/start, ROUND_CHAIN has no round 3, a saved game on a hidden round opens in the lobby — app.js begin).
+export const HIDDEN_ROUNDS = new Set([...(SHOW_CROC ? [] : ['r3c']), ...(SHOW_R3_OLD ? [] : ['r3t', 'r3k', 'r3w'])]);
 const PAIR = Object.entries(ROUND_CHAIN).filter(([from]) => from !== 'r0'); // [['r2', 'r5']]: one lobby card; r0 -> r1 is only «Space goes on», both keep their cards
 const chainedIds = new Set(PAIR.map(([, to]) => to));
 function pairOf(S, id) {
@@ -442,6 +448,7 @@ export const lobby = {
         let id = card.dataset.round;
         const to = card.classList.contains('rcard') ? pairOf(S, id) : null;
         if (to) id = pairTarget(S, id, to);
+        if (HIDDEN_ROUNDS.has(id)) return;
         if (!S.rounds[id]) { S.toast('Этот раунд не загрузился', true); return; }
         if (!S.state.teams.length) { S.toast('Сначала команды', true); return; }
         S.dispatch({ type: 'round/start', id });
@@ -490,8 +497,9 @@ export const lobby = {
     // round 3 has candidates (owner picks one or none): «Раунд 3 А / Б / В». r5 is not a card of its own:
     // it is the second half of r2 (ROUND_CHAIN), started from there; «ва-банк отдельно» is the way in for recovery.
     // flow-A 08.12: «Крокодил» (r3c) hidden — owner: «слишком банальная»; SHOW_CROC = true brings the card back.
+    // review-fix2 08.12: the other three round-3 candidates hidden too (SHOW_R3_OLD) — no round 3 card for now.
     // «Итоги» (fin, js/host/finale.js): the final standings from the last place up — after whatever was played.
-    const ids = ['r0', 'r1', 'r2', ...(SHOW_CROC ? ['r3c'] : []), 'r3t', 'r3k', 'r3w', 'r4', 'r5', 'fin'].filter((id) => !(chainedIds.has(id) && PAIR.some(([from, to]) => to === id && pairOf(S, from) === id)) && (id !== 'fin' || S.rounds.fin));
+    const ids = ['r0', 'r1', 'r2', 'r3c', 'r3t', 'r3k', 'r3w', 'r4', 'r5', 'fin'].filter((id) => !HIDDEN_ROUNDS.has(id) && !(chainedIds.has(id) && PAIR.some(([from, to]) => to === id && pairOf(S, from) === id)) && (id !== 'fin' || S.rounds.fin));
     const LABEL = { r0: 'Перед игрой', r1: 'Раунд 1', r2: 'Раунд 2', r3c: 'Раунд 3 А', r3t: 'Раунд 3 Б', r3k: 'Раунд 3 В', r3w: 'Раунд 3 Г', r4: 'Раунд 4', r5: 'Раунд 5', fin: 'Финал' };
     const sigR = JSON.stringify([ids.map((id) => roundStatus(S, id)), ids.map((id) => pairOf(S, id) && roundStatus(S, pairOf(S, id))), st.roundId]);
     if (sigR !== m.sigR) {

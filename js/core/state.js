@@ -26,12 +26,12 @@ export function cleanTeamName(raw) {
 }
 
 // Round chain (shell level): «next» on a finished round opens the chained round, so r2 «Битва
-// поколений» and r5 «ва-банк» play as one round for the host. If the chained round is already
+// поколений» and r5 «Битва поколений · ставки» play as one round for the host. If the chained round is already
 // finished, «next» returns to the lobby. Rounds themselves know nothing about it.
 export const ROUND_CHAIN = { r0: 'r1', r2: 'r5' };
 const CHAIN_GUARD_MS = 1000; // a double Space on the last reveal must not skip the round summary
 // … nor the chained round's first screen: for this long after a chain step (state.chainAt) every
-// keyboard / remote action of the new round is ignored (r1 intro, r5 «Ва-банк» rules stay on screen).
+// keyboard / remote action of the new round is ignored (r1 intro, r5 rules screen stay on screen).
 export const CHAIN_START_GUARD_MS = 1000;
 
 function finalRevealPending(state) {
@@ -213,7 +213,8 @@ function applyPhoneIn(state, msg, ctx, seq) {
     const r = remoteActionLive(state, inner.type) ? step(state, inner, ctx, seq) : null;
     // A fresh press that changed nothing (round debounce, wrong phase, round not on screen) is still
     // acknowledged: seq and ctlSeq go up, so the remote unlocks at once and a repeat of it is stale.
-    return { next: r ? r.next : { ...state }, control: true };
+    // `ignored`: reduce then keeps the game pause, like the same key on the keyboard (review-fix2 7).
+    return r ? { next: r.next, control: true } : { next: { ...state }, control: true, ignored: true };
   }
 
   // Captain renames the team: only from a phone registered (hello/ping) as a captain of that team.
@@ -348,7 +349,8 @@ function step(state, action, ctx, seq) {
     case 'score/add':
       if (hasTeam(state, action.team) && Number.isFinite(action.pts) && action.pts !== 0) {
         const entry = { team: action.team, pts: action.pts, src: 'host', note: action.note == null ? '' : String(action.note), seq };
-        if (state.roundId && (state.screen === 'round' || state.screen === 'scores')) entry.rid = state.roundId;
+        // only over the round: the scoreboard opened from the lobby belongs to no round (review-fix2 3)
+        if (state.roundId && (state.screen === 'round' || (state.screen === 'scores' && state.back === 'round'))) entry.rid = state.roundId;
         next = { ...state, scoreLog: state.scoreLog.concat([entry]) };
       }
       break;
@@ -399,7 +401,8 @@ export function reduce(state, action, ctx) {
   const base = state.paused && isRoundCommand(state, action) ? syncHold({ ...state, paused: false }, c, seq) : state;
   const r = step(base, action, c, seq);
   if (!r) return state;
-  let next = r.next;
+  // a remote round press the round ignored: acknowledged (seq / ctlSeq), but the pause and the hold stay (review-fix2 7)
+  let next = r.ignored && base !== state ? { ...state } : r.next;
   // the pause ends when the round leaves the TV for anything but the scoreboard (lobby, setup…)
   if (next.paused && !(next.screen === 'round' || next.screen === 'scores')) next = { ...next, paused: false };
   next = syncHold(next, c, seq);
@@ -407,7 +410,8 @@ export function reduce(state, action, ctx) {
   return { ...next, seq, ctlSeq: bump ? seq : state.ctlSeq || 0 };
 }
 
-// keyboard / remote action of the round on screen (not a tick, phone input, player report or the shell's hold)
+// keyboard / remote action of the round on screen (not a tick, phone input, player report or the shell's hold;
+// not B '<rid>/bed' either: the background music toggle is no game step, review-fix2 6)
 function isRoundCommand(state, action) {
   let t = action.type;
   if (t === 'phone/in') {
@@ -415,7 +419,7 @@ function isRoundCommand(state, action) {
     if (!m || m.kind !== 'host' || !m.payload || !m.payload.action || typeof m.payload.action.type !== 'string') return false;
     t = m.payload.action.type;
   }
-  return state.screen === 'round' && !!state.roundId && roundIdOf(t) === state.roundId && !isAuto(t) && !t.endsWith('/hold');
+  return state.screen === 'round' && !!state.roundId && roundIdOf(t) === state.roundId && !isAuto(t) && !t.endsWith('/hold') && !t.endsWith('/bed');
 }
 
 export function scores(state) {

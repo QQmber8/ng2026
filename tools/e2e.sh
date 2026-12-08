@@ -83,7 +83,7 @@ wait_js "__ng.state.teams.length === 3 && __ng.state.people.length === 12" 5 && 
 shot teams-names
 "$B" click '[data-act="lobby"]' >/dev/null 2>&1
 wait_js "__ng.state.screen === 'lobby'" 5 || bad "lobby"
-[ "$(js "document.querySelectorAll('.rcard').length + '|' + document.querySelectorAll('.rcard[data-round=r5]').length + '|' + /ставки/.test(document.querySelector('.rcard[data-round=r2]').textContent) + '|' + !!document.querySelector('.rcard[data-round=r3c]') + '|' + !!document.querySelector('.rcard[data-round=fin]')")" = "8|0|true|false|true" ] && ok "lobby: r5 inside the r2 card («· ставки»), 8 cards (r0, r1, r2, 3 round-3 candidates without «Крокодил», r4, «Итоги»)" || bad "lobby cards: $(js "[...document.querySelectorAll('.rcard')].map(c => c.dataset.round).join(',')")"
+[ "$(js "document.querySelectorAll('.rcard').length + '|' + document.querySelectorAll('.rcard[data-round=r5]').length + '|' + /ставки/.test(document.querySelector('.rcard[data-round=r2]').textContent) + '|' + !!document.querySelector('.rcard[data-round^=r3]') + '|' + !!document.querySelector('.rcard[data-round=fin]')")" = "5|0|true|false|true" ] && ok "lobby: r5 inside the r2 card («· ставки»), 5 cards (r0, r1, r2, r4, «Итоги»; every round-3 candidate hidden)" || bad "lobby cards: $(js "[...document.querySelectorAll('.rcard')].map(c => c.dataset.round).join(',')")"
 # host remote QR overlay: opens big, Esc closes it and stays in the lobby
 "$B" click '[data-act="remote"]' >/dev/null 2>&1
 wait_js "!!document.querySelector('.rq-ovl svg')" 3 && ok "«Пульт ведущего» -> big QR overlay" || bad "remote overlay"
@@ -213,6 +213,21 @@ wait_js "__ng.state.paused === true && __ng.state.rounds.r1.away != null && docu
 shot r1-paused
 key p
 wait_js "!__ng.state.paused && __ng.state.rounds.r1.away == null" 3 && ok "P again -> resumed" || bad "P resume"
+# music-visual: one «Напой» turn — jump to the hum block's rules screen in the state (the turn itself needs no music)
+js "(() => { const r = __ng.state.rounds.r1, n = Date.now(), i = r.items.findIndex((x) => x.mode === 'hum'); Object.assign(r, { phase: 'card', i, b: r.blocks.findIndex((b) => i >= b.from && i <= b.to), at: n, phaseAt: n, cardUntil: 0, presses: [], locked: [], deadline: 0, verdict: null }); return i; })()" >/dev/null
+sleep 0.8; key Space
+if wait_js "__ng.state.rounds.r1.phase === 'hum'" 3; then
+  HT=$(js "__ng.view().hostRemote.humTeam")
+  HV=$(js "(() => { const r = __ng.state.rounds.r1, it = r.items[r.i], v = __ng.view(); return [!!'$HT',!JSON.stringify(v).includes(it.title), !document.getElementById('stage').innerText.includes(it.title), v.hostRemote.id === it.id, document.body.classList.contains('m2-vid')].join('|'); })()")
+  [ "$HV" = "true|true|true|true|false" ] && ok "hum turn ($HT): no song title on the TV or in any published state, remote gets the id, no video" || bad "hum turn [team, no title in state, no title on TV, remote id, no video] = $HV; remote: $(js "JSON.stringify(__ng.view().hostRemote)")"
+  sleep 0.8; key Space
+  wait_js "__ng.state.rounds.r1.phase === 'humGo' && __ng.view().hostRemote.msLeft > 20000" 3 && ok "Space -> 30 s for the humming team" || bad "humGo: $(js "__ng.state.rounds.r1.phase")"
+  shot r1-hum
+  HB=$(js "__ng.scores()['$HT'] || 0")
+  sleep 0.8; key Enter
+  wait_js "__ng.state.rounds.r1.phase === 'reveal'" 3
+  [ "$(js "(() => { const r = __ng.state.rounds.r1, it = r.items[r.i]; return [(__ng.scores()['$HT'] || 0) - $HB, document.getElementById('stage').innerText.includes(it.title)].join('|'); })()")" = "2|true" ] && ok "Enter -> +2 to $HT, the song on the TV" || bad "hum reveal: $(js "JSON.stringify([__ng.state.rounds.r1.phase, __ng.scores()])")"
+else bad "hum block not reached: $(js "__ng.state.rounds.r1.phase")"; fi
 key Escape
 wait_js "__ng.state.screen === 'lobby'" 3
 "$B" click '.rcard[data-round=fin]' >/dev/null 2>&1

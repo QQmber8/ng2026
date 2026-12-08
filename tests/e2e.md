@@ -14,6 +14,7 @@ Needs: `python` (static server), `node` with `npm install` done (`tools/sim-phon
 7. `S` → scoreboard numbers = state; Esc → back to the round; Esc → lobby.
 8. Round 5 to the end: bets on each topic (waits until all 3 teams bet), questions close when every team answered, final standings, `done`. Final top-bar numbers = state.
 9. `L` → live mode on (badge), `L` off; lobby marks round 5 as played; no console errors.
+9a. Round 1 (flow-A): rules screen waits for Space, ЗНАЕМ! practice, P pause/resume; then one «Напой» turn (music-visual 08.12; the script jumps to the hum block's rules screen in the state): no song title on the TV or anywhere in the published state, the remote gets only the item id, no video; Space → 30 s; Enter → +2 to the humming team and the song on the TV (`host-r1-hum`). Then «Итоги».
 10. Copies screenshots to `tests/shots/host-*.png`, stops its browser daemon, the phones and (if it started it) the server.
 
 ## Screenshots (tests/shots)

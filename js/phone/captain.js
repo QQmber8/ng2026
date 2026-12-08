@@ -255,6 +255,40 @@ export function createCaptain({ room, els, send, getState, info }) {
     return `<div class="buzz">${top}<div class="buzz-b is-off">ЗНАЕМ!</div><p class="wait-t">${esc(v.text || 'Смотрите на экран')}</p></div>`;
   }
 
+  // music-visual «Напой»: this team hums. The view has only the item id; the song is looked up in content/music2.json
+  // (like the host remote does), so no title travels in the state every phone receives.
+  const m2 = { state: 'idle', data: null, at: 0 };
+  function m2Song(v) {
+    if (m2.state === 'idle' || (m2.state === 'failed' && Date.now() - m2.at >= 7000)) {
+      m2.state = 'loading';
+      m2.at = Date.now();
+      fetch(new URL('../../content/music2.json', import.meta.url), { cache: 'no-store' })
+        .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+        .then((j) => { m2.state = 'done'; m2.data = j; render(); })
+        .catch(() => { m2.state = 'failed'; m2.at = Date.now(); render(); });
+    }
+    const items = m2.data && Array.isArray(m2.data.items) ? m2.data.items : [];
+    const byId = items.find((x) => x && x.id === v.id);
+    if (byId) return byId;
+    const byK = Number.isInteger(v.k) ? items[v.k] : null;
+    return byK && byK.mode === 'hum' && !items.some((x) => x && x.id === v.id) ? byK : null;
+  }
+  function humHtml(v) {
+    const it = m2Song(v);
+    const top = head(v.go ? 'Напой · время пошло!' : 'Напой · ваша очередь', !!v.go);
+    if (!it) {
+      const t = m2.state === 'failed' ? 'Песня не загрузилась — ведущий покажет её на пульте' : 'Загружаем песню…';
+      return `${top}<div class="wait">${m2.state === 'failed' ? '' : '<div class="spinner" aria-hidden="true"></div>'}<p class="wait-t">${esc(t)}</p></div>`;
+    }
+    return `${top}<div style="display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;padding:4px 0 8px">
+<p style="margin:0;padding:8px 16px;border-radius:14px;background:#C62828;color:#fff;font-weight:800;font-size:20px">🤫 Не показывайте другим!</p>
+<p class="mute" style="margin:0">Один игрок напевает эту песню — без слов</p>
+<h1 style="margin:6px 0 0;font-size:clamp(30px,10vw,46px);line-height:1.08;font-weight:900;overflow-wrap:anywhere;text-wrap:balance">${esc(it.title || '')}</h1>
+<p style="margin:0;font-size:clamp(20px,6vw,26px);font-weight:700;opacity:.9">${esc(it.artist || '')}</p>
+<p class="mute" style="margin:6px 0 0">Мычать и «на-на-на» — можно. Слова и жесты — нельзя</p>
+<p class="sent-t${v.go ? ' is-ok' : ''}" style="margin:6px 0 0">${v.go ? 'Напевайте! Своя команда угадывает — 30 секунд' : 'Готовы? Скажите ведущему — он запустит 30 секунд'}</p></div>`;
+  }
+
   // music-v2 auction: sealed bid in seconds (0 = pass)
   function bidHtml(v, st, pick) {
     const opts = Array.isArray(v.options) && v.options.length ? v.options : [1, 2, 3, 5];
@@ -361,6 +395,7 @@ export function createCaptain({ room, els, send, getState, info }) {
     if (!v || typeof v.view !== 'string') return waitHtml(s.live ? 'Живой режим — отвечайте вслух' : WAIT_TEXT[s.screen] || 'Ждём ведущего') + renameHtml(s);
     if (v.view === 'wait') return waitHtml(v.text || 'Ждём ведущего');
     if (v.view === 'result') return resultHtml(s, v);
+    if (v.view === 'hum') { cdKey = `hum:${v.qid}`; return humHtml(v); }
     if (!KIND[v.view]) return waitHtml('Смотрите на экран');
     const key = `${v.view}:${v.qid}`;
     cdKey = key;
@@ -491,7 +526,7 @@ export function createCaptain({ room, els, send, getState, info }) {
     if (!s || stamp === lastSeq) return;
     lastSeq = stamp;
     const v = viewOf(s, team);
-    const key = v && KIND[v.view] ? `${v.view}:${v.qid}` : null;
+    const key = v && (KIND[v.view] || v.view === 'hum') ? `${v.view}:${v.qid}` : null;   // hum: a countdown, no answer
     if (key !== prevKey) {
       if (key && left.has(key)) {
         dropPick(key);

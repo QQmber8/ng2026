@@ -163,7 +163,7 @@ export function createMusic(el, opts = {}) {
     c.lastT = c.start;
     c.resumeAt = 0;
     c.reloaded = false;
-    paused = false;
+    // `paused` is kept: P while loading also holds the next recording (play() / halt() clear it)
     clearFade();
     call('setVolume', 100);
     if (c.o.muted) call('mute'); else call('unMute');
@@ -215,7 +215,10 @@ export function createMusic(el, opts = {}) {
         c.started = true;
         c.lastT = t;
         if (typeof c.o.onStart === 'function') { try { c.o.onStart(c.usedId); } catch (e) { console.error(e); } }
-      } else if (!paused && Date.now() - c.loadedAt > START_TIMEOUT_MS) {
+        if (paused) call('pauseVideo');   // paused while it was loading: hold it the moment it plays
+      } else if (paused) {
+        if (st === PLAYING) call('pauseVideo');
+      } else if (Date.now() - c.loadedAt > START_TIMEOUT_MS) {
         nextOrFail(ERR_TIMEOUT);
       }
       return;
@@ -305,16 +308,20 @@ export function createMusic(el, opts = {}) {
     call('stopVideo');
   }
 
+  // Works in any state of a requested clip, also while it still loads (music-visual 08.12): the flag makes tick()
+  // pause the video as soon as it reaches PLAYING; cleared by resume(), stop(), play()/replay(), extend(), continueFor().
   function pause() {
-    if (!cur || !player) return;
+    if (!cur || cur.done && !cur.started) return;
     paused = true;
-    call('pauseVideo');
+    if (player) call('pauseVideo');
+    if (!cur.started) startTimer();   // tick() catches the moment it starts playing
   }
 
   function resume() {
     const c = cur;
     if (!c || !player) return;
     paused = false;
+    if (!c.started) c.loadedAt = Date.now();   // paused while loading: a fresh start timeout
     const t = Number(call('getCurrentTime')) || 0;
     if (c.started && t >= c.until - 0.4) return; // fragment is over: use replay() or extend()
     call('playVideo');
@@ -375,6 +382,9 @@ export function createMusic(el, opts = {}) {
     setVisible,
     status,
     isPlaying() { return call('getPlayerState') === PLAYING; },
+    // P / remote pause (music-visual): true while a clip is requested and not paused / over / failed — loading counts
+    canPause() { const c = cur; return !!c && !paused && !c.failed && (!c.started || call('getPlayerState') === PLAYING); },
+    isPaused() { return !!cur && paused; },
     currentTime() { return Number(call('getCurrentTime')) || 0; },
     clipTime() { return cur ? (Number(call('getCurrentTime')) || 0) - cur.start : 0; },
     videoTitle() { const d = call('getVideoData'); return d && d.title ? String(d.title) : ''; },

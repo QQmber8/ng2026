@@ -14,6 +14,11 @@
 // presses are ignored; on return the card / bid deadlines are moved by the time away. Reports ride on r1/tick so they
 // never count as a control step (state.js ctlSeq: a host-remote press is not made stale by them).
 // Buzz / bid codes carry `rs.nonce` (random per init): a press a phone kept from before «заново» never matches.
+// music-visual (08.12): (1) on the answer the song's own video fills the TV behind the answer card (`videoMode`,
+// render moves the existing #music player with CSS only — never re-created or re-parented); «Поём все» dims it
+// behind the lyrics. (2) Block «Напой» (mode 'hum', after «Аукцион»): one turn per team in team order; the song is
+// on that team's captain phone only (view 'hum' carries the item id, captain.js looks the title up in
+// content/music2.json — the same way the remote does), 30 s for the own team (+2), then the others shout (+1).
 import { musicTrouble, esc, safeColor, mount } from './ui-b.js';
 
 export const id = 'r1';
@@ -45,15 +50,21 @@ export const AU_PTS = 2;               // auction right with N ≥ 3 s
 export const STEAL_PTS = 1;
 export const LINE_PTS = 1;
 export const JOKER_MULT = 2;
+export const HUM_MS = 30000;           // «Напой»: the own team guesses within 30 s
+export const HUM_PTS = 2;              // own team guessed
+export const HUM_REVEAL_S = 12;        // the reveal plays the song from `start` this long (with the video)
 const AFTER_S = 12, RESUME_S = 8, SING_S = 55, LINE_DUR_S = 15, CHORUS_DUR_S = 10;
 
-const MODES = ['chorus', 'line', 'auction', 'singalong'];
+const MODES = ['chorus', 'line', 'auction', 'hum', 'singalong'];
 export const BLOCKS = [
   { mode: 'chorus', title: 'С первых нот', rule: 'Капитан жмёт «ЗНАЕМ!» — первые отвечают. Раньше — дороже: 3 → 2 → 1' },
   { mode: 'line', title: 'Продолжи строчку', rule: 'Музыка оборвётся — первый «ЗНАЕМ!» поёт, что дальше. Верно — +1' },
   { mode: 'auction', title: 'Аукцион', rule: 'Тайная ставка: с какой секунды угадаете? Меньше всех — слушает и отвечает' },
+  { mode: 'hum', title: 'Напой', rule: 'Один игрок напевает песню без слов — своя команда угадывает за 30 секунд' },
   { mode: 'singalong', title: 'Поём все', rule: 'Без очков — просто поём вместе!' },
 ];
+// accent colour per block (TV): header, rules title, equalizer, timers
+export const ACCENT = { chorus: '#F2C14E', line: '#2ED3C0', auction: '#FF5FA2', hum: '#A884FF', singalong: '#FF6B57' };
 // Rules screen of each block (flow-A 08.12: host-paced, Space goes on): what happens, how to answer, points.
 // [phones mode, live mode]; the host reads them aloud (the remote gets `say`).
 export const RULES = {
@@ -68,6 +79,10 @@ export const RULES = {
   auction: [
     ['Тайная ставка на телефоне: за сколько секунд узнаете песню — 1, 2, 3 или 5. Или «Пас»', 'Меньше всех — слушает столько секунд и отвечает вслух', 'Верно: за 1–2 с — 3 очка, за 3–5 с — 2. Неверно — другие кричат ответ за 1 очко'],
     ['Ставки вслух: за сколько секунд узнаете песню — 1, 2, 3 или 5', 'Меньше всех — слушает столько секунд и отвечает', 'Верно: за 1–2 с — 3 очка, за 3–5 с — 2. Неверно — другие кричат ответ за 1 очко'],
+  ],
+  hum: [
+    ['Один игрок вашей команды видит песню на телефоне капитана и напевает её БЕЗ СЛОВ: мычать, «на-на-на» — можно, слова и жесты — нельзя', 'Своя команда угадывает за 30 секунд — +2', 'Не угадали — другие команды могут крикнуть ответ: первый верный +1'],
+    ['Ведущий тихо покажет песню одному игроку команды — он напевает её БЕЗ СЛОВ: мычать, «на-на-на» — можно, слова и жесты — нельзя', 'Своя команда угадывает за 30 секунд — +2', 'Не угадали — другие команды могут крикнуть ответ: первый верный +1'],
   ],
   singalong: [
     ['Последняя песня — без очков', 'Слова на экране — поём все вместе!', 'Песня начнётся, когда ведущий нажмёт «Дальше»'],
@@ -109,6 +124,7 @@ export function cleanItem(x, k) {
     it.stopAt = stop > start ? stop : start + LINE_DUR_S;
     it.prevLine = str(x.prevLine); it.answerLine = str(x.answerLine); it.resume = posNum(x.resume, RESUME_S);
   } else if (x.mode === 'auction') it.after = posNum(x.after, AFTER_S);
+  else if (x.mode === 'hum') it.after = posNum(x.after ?? x.dur, HUM_REVEAL_S);   // `start` = the reveal clip (after the guess)
   else {
     it.dur = posNum(x.dur, SING_S);
     const l = x.lrclib;
@@ -195,6 +211,43 @@ export function ties(rs) {
 }
 export function auctionPts(secs) { return secs <= 2 ? AU_PTS_FAST : AU_PTS; }
 
+// «Напой»: one turn per team, teams in order; fewer hum songs than teams -> the songs there are
+export function humTurns(rs, ctx = {}, blk = rs.blocks.find((b) => b.mode === 'hum')) {
+  if (!blk) return 0;
+  const len = blk.to - blk.from + 1;
+  const n = Array.isArray(ctx.teams) ? ctx.teams.length : 0;
+  return n ? Math.min(len, n) : len;
+}
+// the team whose turn it is (null outside the block or without teams)
+export function humTeamOf(rs, ctx = {}) {
+  const it = current(rs);
+  const blk = rs.blocks[rs.b];
+  if (!it || it.mode !== 'hum' || !blk || blk.mode !== 'hum') return null;
+  const t = (Array.isArray(ctx.teams) ? ctx.teams : [])[rs.i - blk.from];
+  return t ? t.id : null;
+}
+export function humQid(rs) { const it = current(rs); return it ? `${it.id}.${rs.nonce || ''}.hum.${rs.win}` : null; }
+// hum songs past the number of turns are not played: position / total as the players see them
+function skippedHum(rs, ctx) { const b = rs.blocks.find((x) => x.mode === 'hum'); return b ? b.to - b.from + 1 - humTurns(rs, ctx, b) : 0; }
+export function shownTotal(rs, ctx = {}) { return rs.items.length - skippedHum(rs, ctx); }
+function shownIndex(rs, ctx) {
+  const b = rs.blocks.find((x) => x.mode === 'hum');
+  return rs.i + 1 - (b && rs.i > b.to ? skippedHum(rs, ctx) : 0);
+}
+function blockLen(rs, ctx, blk) { return blk.mode === 'hum' ? humTurns(rs, ctx, blk) : blk.to - blk.from + 1; }
+
+// Video on the TV (music-visual): 'full' — the song's video fills the TV behind the answer card;
+// 'dim' — dimmed behind the lyrics («Поём все»); 'off' — hidden (it often shows the title, so never before the answer).
+// render shows it only once the play of this answer really started (a failed player keeps the plain card).
+const VIDEO_MODES = ['chorus', 'line', 'auction', 'hum'];
+export function videoMode(rs) {
+  const it = rs ? current(rs) : null;
+  if (!it) return 'off';
+  if (rs.phase === 'reveal' && VIDEO_MODES.includes(it.mode)) return 'full';
+  if (rs.phase === 'sing' && it.mode === 'singalong') return 'dim';
+  return 'off';
+}
+
 // Clip for js/host/music.js. alt = which recording to start from; later ones stay automatic fallbacks.
 // altStarts {id: sec} (an upload where the song starts later) shifts the start of that recording.
 export function clipOf(item, alt = 0, start = item.start, dur = CHORUS_DUR_S) {
@@ -243,6 +296,7 @@ function startItem(rs, i, now) {
   if (it.mode === 'chorus') return playCmd({ ...base, phase: 'play' }, it.start, CHORUS_MAX_MS / 1000 + 1);
   if (it.mode === 'line') return playCmd({ ...base, phase: 'play' }, it.start, it.stopAt - it.start);
   if (it.mode === 'auction') return cmd({ ...base, phase: 'bid', deadline: now + BID_MS }, { op: 'fade' });
+  if (it.mode === 'hum') return cmd({ ...base, phase: 'hum' }, { op: 'fade' });   // waits for the hummer: Space starts 30 s
   return playCmd({ ...base, phase: 'sing' }, it.start, it.dur);
 }
 
@@ -274,6 +328,7 @@ export function pracWinner(rs) {
 function reveal(rs, now, verdict) {
   const it = current(rs);
   const r = { ...rs, phase: 'reveal', at: now, phaseAt: now, verdict: verdict || rs.verdict, playedMs: played(rs, now), runFrom: null };
+  if (it.mode === 'hum') return playCmd(r, it.start, it.after || HUM_REVEAL_S);   // nothing played yet: the song now, with its video
   if (it.mode === 'line') return rs.natural ? cmd(r, { op: 'more', sec: it.resume }) : playCmd(r, it.stopAt, it.resume);
   return cmd(r, { op: 'more', sec: it.after || AFTER_S });
 }
@@ -338,9 +393,19 @@ function next(rs, now, ctx) {
     case 'bids': return { rs: playCmd({ ...rs, phase: 'auPlay', at: now, phaseAt: now, playAt: now, natural: false, playedMs: 0, runFrom: null }, it.start, rs.secs), score: [] };
     case 'auPlay': return { rs: cmd(auStop(rs, now, false), { op: 'pause' }), score: [] };
     case 'auSteal': return { rs: reveal(rs, now, rs.verdict || 'wrong'), score: [] };
-    case 'reveal': case 'sing': return { rs: enter(rs, rs.i + 1, now), score: [] };
+    case 'hum': return { rs: { ...rs, phase: 'humGo', at: now, phaseAt: now, deadline: now + HUM_MS }, score: [] };  // the hummer is ready
+    case 'humGo': return NONE(rs);                                // a verdict is needed: Enter / N (or the time runs out)
+    case 'humSteal': return { rs: reveal(rs, now, 'none'), score: [] };   // nobody shouted the right answer
+    case 'reveal': case 'sing': return { rs: enter(rs, nextIndex(rs, ctx), now), score: [] };
     default: return NONE(rs);
   }
+}
+// after a song: the next one; after the last «Напой» turn (one per team) the next block
+function nextIndex(rs, ctx) {
+  const it = current(rs);
+  const blk = rs.blocks[rs.b];
+  if (it && it.mode === 'hum' && blk && blk.mode === 'hum' && rs.i - blk.from + 1 >= humTurns(rs, ctx, blk)) return blk.to + 1;
+  return rs.i + 1;
 }
 
 function right(rs, now, ctx) {
@@ -359,12 +424,20 @@ function right(rs, now, ctx) {
     const r = give({ ...rs, awarded: [...rs.awarded, rs.first] }, rs.first, LINE_PTS);
     return { rs: reveal(r, now, 'right'), score: [{ team: rs.first, pts: LINE_PTS, note: note(rs) }] };
   }
-  // Enter elsewhere = Space, except while a song plays or bids are open (a lost buzz must not skip the song)
-  if (rs.phase === 'play' || rs.phase === 'bid' || rs.phase === 'bprac' || rs.phase === 'buzz' || rs.phase === 'lbuzz' || rs.phase === 'auAnswer' || (rs.phase === 'auPlay')) return NONE(rs);
+  if (rs.phase === 'humGo') {
+    // «Напой»: the own team guessed within 30 s
+    const team = humTeamOf(rs, ctx);
+    if (!team) return { rs: reveal(rs, now, 'right'), score: [] };
+    return { rs: reveal(give(rs, team, HUM_PTS), now, 'right'), score: [{ team, pts: HUM_PTS, note: note(rs, ' · напели') }] };
+  }
+  // Enter elsewhere = Space, except while a song plays or bids are open (a lost buzz must not skip the song);
+  // «Напой»: Space starts the 30 s, Enter is only «угадали» (never «нет ответа» in the steal phase)
+  if (['play', 'bid', 'bprac', 'buzz', 'lbuzz', 'auAnswer', 'auPlay', 'hum', 'humSteal'].includes(rs.phase)) return NONE(rs);
   return next(rs, now, ctx);
 }
 
 function wrong(rs, now, ctx) {
+  if (rs.phase === 'humGo') return { rs: { ...rs, phase: 'humSteal', at: now, phaseAt: now, verdict: 'wrong' }, score: [] };
   if (rs.phase === 'lbuzz' && rs.first) {
     const locked = [...rs.locked, rs.first];
     const ids = teamIds(ctx);
@@ -398,6 +471,11 @@ function teamAct(rs, team, now, ctx) {
     return team !== rs.first && !rs.locked.includes(team) ? { rs: { ...rs, first: team }, score: [] } : NONE(rs); // another team sings
   }
   if (it.mode === 'line' && (rs.phase === 'play' || rs.phase === 'cont' || rs.phase === 'reveal')) return toggle(rs, team, LINE_PTS);
+  if (it.mode === 'hum' && team !== humTeamOf(rs, ctx)) {
+    // the first other team that shouted the right answer: +1 and the answer; on the answer screen the same digit takes it back
+    if (rs.phase === 'humSteal') { const r = toggle(rs, team, STEAL_PTS); return { rs: reveal(r.rs, now, 'steal'), score: r.score }; }
+    if (rs.phase === 'reveal' && rs.verdict !== 'right') return toggle(rs, team, STEAL_PTS);
+  }
   if (it.mode === 'auction') {
     if (rs.phase === 'bid' && ctx.live) {
       if (rs.liveTeam === team && rs.liveN == null) return { rs: { ...rs, liveTeam: null }, score: [] };
@@ -455,7 +533,7 @@ function spare(rs, now) {
     const r = replay({ ...rs, alt: (rs.alt || 0) + 1, failed: null }, now);
     if (r.rs !== rs) return r;
   }
-  if (!['play', 'cont', 'bid', 'bids', 'auPlay', 'auAnswer', 'sing'].includes(rs.phase)) return NONE(rs);
+  if (!['play', 'cont', 'bid', 'bids', 'auPlay', 'auAnswer', 'sing', 'hum'].includes(rs.phase)) return NONE(rs);   // hum: before the 30 s only
   const k = rs.spares.findIndex((s) => s.mode === it.mode);
   if (k < 0) return NONE(rs);
   const items = rs.items.slice();
@@ -508,6 +586,7 @@ function tick(rs, now, ctx) {
   }
   if (rs.phase === 'bid' && !ctx.live && now >= rs.deadline) return { rs: closeBids(rs, now, ctx), score: [] };
   if (rs.phase === 'auPlay' && played(rs, now) >= rs.secs * 1000 + STOP_SLACK_MS) return { rs: auStop(rs, now, true), score: [] };
+  if (rs.phase === 'humGo' && now >= rs.deadline) return { rs: { ...rs, phase: 'humSteal', at: now, phaseAt: now, verdict: 'time' }, score: [] };
   return NONE(rs);
 }
 
@@ -534,7 +613,7 @@ function freeze(rs, why, on, now) {
   if (!any && rs.away != null) {
     const d = Math.max(0, now - rs.away);
     const r = { ...rs, away: null, awayBy: by, phaseAt: (rs.phaseAt || 0) + d, playAt: (rs.playAt || 0) + d };
-    if (rs.phase === 'bid') r.deadline = rs.deadline + d;
+    if (rs.phase === 'bid' || rs.phase === 'humGo') r.deadline = rs.deadline + d;
     return { rs: r, score: [] };
   }
   return { rs: { ...rs, awayBy: by }, score: [] };
@@ -584,6 +663,7 @@ export function answered(rs) {
   if (!rs) return [];
   if (rs.phase === 'practice') return rs.prac.presses.map((p) => p.team);
   if (rs.phase === 'play' || rs.phase === 'buzz' || rs.phase === 'cont' || rs.phase === 'lbuzz') return rs.presses.map((p) => p.team);
+  if (rs.phase === 'hum' || rs.phase === 'humGo' || rs.phase === 'humSteal') return [];
   if (rs.phase === 'bid') return Object.keys(rs.bids);
   if (rs.phase === 'bprac') return Object.keys((rs.bprac && rs.bprac.bids) || {});
   return [];
@@ -656,6 +736,18 @@ export function phoneFor(rs, ctx = {}, team = null) {
       if (team && team === rs.winner) return wait(rs.phase === 'auAnswer' ? 'Ваш ответ? Говорите вслух!' : `Слушаете вы — ${rs.secs} с. Потом отвечаете вслух`);
       return wait(`Слушают ${teamName(ctx, rs.winner)} — ${rs.secs} с`);
     case 'auSteal': return wait(team && team === rs.winner ? 'Не угадали — отвечают другие' : 'Кто знает? Кричите ответ — +1');
+    case 'hum': case 'humGo': case 'humSteal': {
+      // the song reaches only the humming team's captain: the view carries the item id, captain.js looks the title up
+      // in content/music2.json (never the title here: `phones` and the generic view reach every phone)
+      const ht = humTeamOf(rs, ctx);
+      const nm = teamName(ctx, ht) || 'другая команда';
+      if (rs.phase === 'humSteal') return wait(team && team === ht ? 'Не угадали — теперь кричат другие команды' : 'Кто знает песню? Кричите ответ — первый верный +1');
+      if (!live && team && team === ht) {
+        const go = rs.phase === 'humGo';
+        return { view: 'hum', qid: humQid(rs), id: it.id, k: it.k, go, msLeft: go ? Math.max(0, rs.deadline - (ctx.now || 0)) : null };
+      }
+      return wait(rs.phase === 'humGo' ? `Напевает команда ${nm} — слушайте. Пока угадывает только она` : `Напевает команда ${nm} — слушайте`);
+    }
     case 'reveal': {
       const ans = `«${it.title}» — ${it.artist}`;
       const got = team ? rs.got[team] || 0 : 0;
@@ -677,6 +769,8 @@ const RULE_SAY = {
     'Музыка оборвётся — допойте следующую строчку вслух. Спели верно — 1 очко. Все поняли?'],
   auction: ['Тайная ставка: за сколько секунд узнаете песню — 1, 2, 3 или 5. Меньше всех слушает и отвечает. Сначала пробная ставка.',
     'Ставки вслух: за сколько секунд узнаете песню — 1, 2, 3 или 5. Меньше всех слушает и отвечает. Все поняли?'],
+  hum: ['Один из команды смотрит песню на телефоне капитана и напевает без слов. Своя команда угадывает за 30 секунд — 2 очка. Не угадали — другие кричат за 1 очко.',
+    'Я тихо покажу песню одному из команды — он напевает без слов. Своя команда угадывает за 30 секунд — 2 очка. Не угадали — другие кричат за 1 очко.'],
   singalong: ['Последняя песня — без очков. Слова будут на экране, поём все вместе! Готовы?',
     'Последняя песня — без очков. Слова будут на экране, поём все вместе! Готовы?'],
 };
@@ -685,7 +779,7 @@ export function hostLines(rs, ctx = {}) {
   const live = !!ctx.live;
   const blk = rs.blocks[rs.b];
   const nm = (t) => teamName(ctx, t) || 'команда';
-  const pos = blk && it ? ` · ${rs.i - blk.from + 1} из ${blk.to - blk.from + 1}` : '';
+  const pos = blk && it ? ` · ${rs.i - blk.from + 1} из ${blockLen(rs, ctx, blk)}` : '';
   const L = (now, say) => ({ now: String(now).slice(0, 60), say: String(say).slice(0, 160) });
   if (rs.away != null && !['intro', 'end', 'empty'].includes(rs.phase)) {
     return rs.awayBy && !rs.awayBy.screen ? L('⏸ Пауза — раунд стоит', 'Пауза. Продолжим, когда все готовы.') : L('Раунд на паузе — не на экране', 'Вернитесь к раунду — он продолжится с того же места.');
@@ -712,6 +806,9 @@ export function hostLines(rs, ctx = {}) {
     case 'auPlay': return L(rs.winner ? `Слушают ${nm(rs.winner)}` : 'Слушают все', rs.winner ? `${nm(rs.winner)}, слушайте внимательно!` : 'Слушаем все. Знаете — кричите!');
     case 'auAnswer': return L(`Отвечает ${nm(rs.winner)}`, `${nm(rs.winner)}, ваш ответ?`);
     case 'auSteal': return L('Кто знает? +1', 'Кто знает ответ? Кричите — одно очко!');
+    case 'hum': return L(`Напевает ${nm(humTeamOf(rs, ctx))}${pos}`, live ? `${nm(humTeamOf(rs, ctx))}: покажите песню одному игроку — тихо, на пульте. Он напевает без слов. Готовы — старт 30 секунд.` : `${nm(humTeamOf(rs, ctx))}: один игрок смотрит песню на телефоне капитана и напевает без слов. Готовы — старт 30 секунд.`);
+    case 'humGo': return L(`Напевают ${nm(humTeamOf(rs, ctx))} · 30 секунд`, `${nm(humTeamOf(rs, ctx))}, угадывайте! Только мелодия — слова и жесты нельзя. 30 секунд пошли!`);
+    case 'humSteal': return L(`${rs.verdict === 'time' ? 'Время вышло' : 'Не угадали'} — кто знает? +1`, 'Другие команды — кто знает песню? Кричите! Первый верный ответ — 1 очко.');
     case 'reveal': return L('Ответ на экране', 'Вот что это было! Дальше — следующая песня.');
     case 'sing': return L('Поём все!', 'Поём все вместе! Слова на экране.');
     default: return L('Раунд окончен — очки за раунд', 'Раунд окончен! На экране — очки каждой команды за раунд.');
@@ -726,7 +823,7 @@ export function publicHost(rs, ctx = {}) {
   const blk = rs.blocks[rs.b] || null;
   const out = {
     view: 'music2', phase: rs.phase, mode: it ? it.mode : null, block: blk ? blk.title : '',
-    pos: it ? rs.i + 1 : 0, total: rs.items.length, id: it ? it.id : null, k: it ? it.k : null, joker: isJoker(rs),
+    pos: it ? shownIndex(rs, ctx) : 0, total: shownTotal(rs, ctx), id: it ? it.id : null, k: it ? it.k : null, joker: isJoker(rs),
     first: rs.first, locked: rs.locked.slice(), awarded: rs.awarded.slice(), price: rs.buzzPrice,
     presses: (rs.phase === 'practice' ? rs.prac.presses : rs.presses).map((p) => p.team),
     bidded: Object.keys(rs.bids), winner: rs.winner, secs: rs.secs, liveTeam: rs.liveTeam, liveN: rs.liveN,
@@ -736,6 +833,13 @@ export function publicHost(rs, ctx = {}) {
   if (rs.phase === 'bprac' || rs.phase === 'bpshow') out.bidded = Object.keys((rs.bprac && rs.bprac.bids) || {});
   if (rs.phase === 'bpshow') out.bids = Object.fromEntries(Object.entries((rs.bprac && rs.bprac.bids) || {}).map(([t, b]) => [t, b.n]));
   if (rs.phase === 'bid' && !ctx.live) out.msLeft = Math.max(0, rs.deadline - (ctx.now || 0));
+  if (it && it.mode === 'hum') {
+    // «Напой»: whose turn, the 30 s (the remote counts down locally); the song itself only through `id` (remote looks it up)
+    out.humTeam = humTeamOf(rs, ctx);
+    out.turn = rs.i;
+    out.turns = humTurns(rs, ctx);
+    if (rs.phase === 'humGo') out.msLeft = Math.max(0, rs.deadline - (rs.away != null ? rs.away : ctx.now || 0));
+  }
   if (['bids', 'auPlay', 'auAnswer', 'auSteal', 'reveal'].includes(rs.phase) && it && it.mode === 'auction') {
     out.bids = Object.fromEntries(Object.entries(rs.bids).map(([t, b]) => [t, b.n]));
   }
@@ -752,7 +856,7 @@ export function keyHints(rs, ctx = {}) {
     case 'practice': return ['Пробел — первая песня', 'R — тренировка ещё раз', ...(live ? ['1–4 — кто первый'] : [])];
     case 'card': {
       const m = it ? it.mode : null;
-      const what = BUZZ_MODES.includes(m) && !rs.pracDone ? 'тренировка' : m === 'auction' && !rs.bpracDone && !live ? 'пробная ставка' : m === 'singalong' ? 'песня' : 'первая песня';
+      const what = BUZZ_MODES.includes(m) && !rs.pracDone ? 'тренировка' : m === 'auction' && !rs.bpracDone && !live ? 'пробная ставка' : m === 'singalong' ? 'песня' : m === 'hum' ? 'первый ход' : 'первая песня';
       return [`Пробел — ${what}`];
     }
     case 'joker': return ['Пробел — песня'];
@@ -769,7 +873,10 @@ export function keyHints(rs, ctx = {}) {
     case 'bids': return ['Пробел — слушать'];
     case 'auPlay': case 'auAnswer': return ['Enter — верно', 'N — неверно', 'R — ещё раз', ...X];
     case 'auSteal': return ['1–4 — кто угадал (+1)', 'Пробел — ответ'];
-    case 'reveal': return ['Пробел — дальше', ...(it && (it.mode === 'line' || (it.mode === 'auction' && rs.verdict !== 'right')) ? ['1–4 — очко'] : []), 'R — ещё раз'];
+    case 'hum': return ['Пробел — старт 30 с (напевающий готов)', ...(sparesLeft(rs) > 0 ? ['X — другая песня'] : [])];
+    case 'humGo': return ['Enter — угадали (+2)', 'N — не угадали'];
+    case 'humSteal': return ['1–4 — кто крикнул первым (+1)', 'Пробел — никто, ответ'];
+    case 'reveal': return ['Пробел — дальше', ...(it && (it.mode === 'line' || ((it.mode === 'auction' || it.mode === 'hum') && rs.verdict !== 'right')) ? ['1–4 — очко'] : []), 'R — ещё раз'];
     case 'sing': return ['Пробел — итоги раунда', 'R — сначала', ...X];
     default: return [];
   }
@@ -819,23 +926,23 @@ export function lyricsOf(itemId) { const c = LYR[itemId]; return c && c.lines ? 
 
 // ---------------------------------------------------------------- render (browser only)
 const CSS = `
-.m2{--gold:#F2C14E;--ink:#F7F4EC;--mute:#C5CBDC;container-type:inline-size;position:relative;width:100%;height:100%;overflow:hidden;color:var(--ink);line-height:1.15;
-background:radial-gradient(70% 60% at 10% -10%,rgba(242,193,78,.15),transparent 60%),radial-gradient(60% 70% at 110% 115%,rgba(47,128,237,.17),transparent 60%),linear-gradient(180deg,#0C1226 0%,#070A15 100%)}
+.m2{--gold:#F2C14E;--acc:#F2C14E;--ink:#F7F4EC;--mute:#C5CBDC;container-type:inline-size;position:relative;width:100%;height:100%;overflow:hidden;color:var(--ink);line-height:1.15;
+background:radial-gradient(70% 60% at 10% -10%,color-mix(in oklab,var(--acc) 22%,transparent),transparent 60%),radial-gradient(60% 70% at 110% 115%,rgba(47,128,237,.17),transparent 60%),linear-gradient(180deg,#0C1226 0%,#070A15 100%)}
 .m2 *{box-sizing:border-box}
 .m2-w{--u:calc(100cqw / 1920);position:relative;height:100%;display:flex;flex-direction:column;padding:calc(var(--u)*34) calc(var(--u)*72) calc(var(--u)*30)}
 .m2-hd{display:flex;justify-content:space-between;align-items:baseline;font-size:calc(var(--u)*36);color:var(--mute)}
-.m2-kk{color:var(--gold);letter-spacing:.12em;text-transform:uppercase;font-weight:700}
+.m2-kk{color:var(--acc);letter-spacing:.12em;text-transform:uppercase;font-weight:700}
 .m2-main{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:safe center;text-align:center;gap:calc(var(--u)*22)}
 .m2-ft{display:flex;justify-content:center;gap:calc(var(--u)*24);flex-wrap:nowrap;min-height:calc(var(--u)*92);min-width:0}
 .m2-sc{width:100%;display:flex;flex-direction:column;align-items:center;gap:calc(var(--u)*22);animation:m2in .4s cubic-bezier(.2,.8,.2,1) both}
 @keyframes m2in{from{opacity:0;transform:translateY(calc(var(--u)*20)) scale(.985)}to{opacity:1;transform:none}}
-.m2-eb{font-size:calc(var(--u)*40);color:var(--gold);font-weight:700;letter-spacing:.06em}
+.m2-eb{font-size:calc(var(--u)*40);color:var(--acc);font-weight:700;letter-spacing:.06em}
 .m2-h1{margin:0;font-size:calc(var(--u)*150);font-weight:800;line-height:1;letter-spacing:-.01em}
 .m2-h2{margin:0;font-size:calc(var(--u)*96);font-weight:800;line-height:1.05;text-wrap:balance;max-width:calc(var(--u)*1700)}
 .m2-lead{margin:0;font-size:calc(var(--u)*50);color:var(--ink);max-width:calc(var(--u)*1300);text-wrap:balance;line-height:1.25}
 .m2-lead b{color:var(--gold)}
 .m2-mute{color:var(--mute);font-size:calc(var(--u)*40);margin:0}
-.m2-tag{font-size:calc(var(--u)*44);font-weight:700;color:var(--gold)}
+.m2-tag{font-size:calc(var(--u)*44);font-weight:700;color:var(--acc)}
 .m2-tag .jk{color:#1A1405;background:linear-gradient(180deg,#FFE7A0,#F2C14E);border-radius:calc(var(--u)*14);padding:0 calc(var(--u)*16);margin-right:calc(var(--u)*14)}
 .m2-row{display:flex;align-items:center;justify-content:center;gap:calc(var(--u)*80);width:100%}
 .m2-col{display:flex;flex-direction:column;align-items:center;gap:calc(var(--u)*26);max-width:calc(var(--u)*1150)}
@@ -860,7 +967,7 @@ background:radial-gradient(circle at 35% 30%,#FF6B6B,#E21B3C 60%,#A50F28);box-sh
 .m2-oth span{color:var(--mute);font-weight:600;margin-left:calc(var(--u)*12)}
 /* cards */
 .m2-dec{font-size:calc(var(--u)*230);font-weight:800;letter-spacing:-.02em;line-height:1;
-background:linear-gradient(180deg,#FFF3CF 0%,#F2C14E 55%,#C98A1B 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 calc(var(--u)*10) calc(var(--u)*40) rgba(242,193,78,.25))}
+background:linear-gradient(180deg,#FFFFFF 0%,color-mix(in oklab,var(--acc) 65%,#fff) 28%,var(--acc) 60%,color-mix(in oklab,var(--acc) 70%,#000) 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 calc(var(--u)*10) calc(var(--u)*40) color-mix(in oklab,var(--acc) 35%,transparent))}
 .m2-rule{margin:0;font-size:calc(var(--u)*58);font-weight:600;max-width:calc(var(--u)*1500);text-wrap:balance}
 .m2-cbar{width:calc(var(--u)*900);height:calc(var(--u)*10);border-radius:99px;background:#ffffff1f;overflow:hidden;margin-top:calc(var(--u)*20)}
 .m2-cbar b{display:block;height:100%;background:var(--gold);transform-origin:left;animation:m2bar 3000ms linear both}
@@ -870,8 +977,9 @@ background:linear-gradient(180deg,#FFF3CF 0%,#F2C14E 55%,#C98A1B 100%);-webkit-b
 .m2-eqw{position:relative}
 .m2-eq{display:flex;align-items:center;gap:calc(var(--u)*12);height:calc(var(--u)*230);width:calc(var(--u)*1100);margin:0 auto}
 .m2-eq.sm{height:calc(var(--u)*120);width:calc(var(--u)*700)}
-.m2-eq i{flex:1;height:100%;border-radius:999px;background:linear-gradient(180deg,#FFF0C2,#F2C14E 45%,#D9962A 80%,#B8741A);transform:scaleY(.14);animation:m2eq var(--d) ease-in-out var(--dl) infinite alternate}
-@keyframes m2eq{from{transform:scaleY(.12)}to{transform:scaleY(var(--h))}}
+.m2-eq{-webkit-box-reflect:below calc(var(--u)*10) linear-gradient(transparent 62%,rgba(255,255,255,.2))}
+.m2-eq i{flex:1;height:100%;border-radius:999px;background:linear-gradient(180deg,#FFFFFF 0%,color-mix(in oklab,var(--acc) 60%,#fff) 16%,var(--acc) 52%,color-mix(in oklab,var(--acc) 65%,#000) 100%);filter:hue-rotate(var(--hr,0deg)) saturate(1.25);box-shadow:0 0 calc(var(--u)*24) color-mix(in oklab,var(--acc) 45%,transparent);transform:scaleY(.14);animation:m2eq var(--d) cubic-bezier(.45,.05,.55,.95) var(--dl) infinite alternate}
+@keyframes m2eq{0%{transform:scaleY(.1)}35%{transform:scaleY(var(--h))}62%{transform:scaleY(calc(var(--h) * .45))}100%{transform:scaleY(calc(var(--h) * .92))}}
 .m2.is-err .m2-eq i,.m2.is-paused .m2-eq i{animation-play-state:paused;opacity:.25}
 .m2-err{display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:max-content;max-width:100%;font-size:calc(var(--u)*46);font-weight:800;color:#fff;background:#C62828;border-radius:calc(var(--u)*22);padding:calc(var(--u)*12) calc(var(--u)*36);box-shadow:0 0 calc(var(--u)*50) rgba(229,57,53,.45)}
 .m2-err.on{display:block}
@@ -895,9 +1003,9 @@ background:color-mix(in oklab,var(--c) 26%,#0A0F1E);border:calc(var(--u)*6) soli
 .m2-ties .m2-oth{font-size:calc(var(--u)*38)}
 /* line */
 .m2-prev{margin:0;font-size:calc(var(--u)*92);font-weight:800;line-height:1.1;max-width:calc(var(--u)*1650);text-wrap:balance}
-.m2-mic{font-size:calc(var(--u)*110);font-weight:900;color:var(--gold);animation:m2pulse 1.2s ease-in-out infinite}
+.m2-mic{font-size:calc(var(--u)*110);font-weight:900;color:var(--acc);animation:m2pulse 1.2s ease-in-out infinite}
 /* auction */
-.m2-cd{font-size:calc(var(--u)*180);font-weight:900;font-variant-numeric:tabular-nums;line-height:1;color:var(--gold)}
+.m2-cd{font-size:calc(var(--u)*180);font-weight:900;font-variant-numeric:tabular-nums;line-height:1;color:var(--acc)}
 .m2-brs{display:flex;gap:calc(var(--u)*28);justify-content:center;width:100%}
 .m2-brs.n4{gap:calc(var(--u)*20)}
 .m2-br{--c:#888;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:calc(var(--u)*10);min-width:0;flex:0 1 calc(var(--u)*520);box-sizing:border-box;padding:calc(var(--u)*24) calc(var(--u)*30);border-radius:calc(var(--u)*30);border:calc(var(--u)*4) solid color-mix(in oklab,var(--c) 70%,transparent);background:#ffffff0a;animation:m2in .4s both}
@@ -910,13 +1018,13 @@ background:color-mix(in oklab,var(--c) 26%,#0A0F1E);border:calc(var(--u)*6) soli
 .m2-pick{font-size:calc(var(--u)*80);font-weight:900;color:var(--c,var(--gold));max-width:100%;overflow-wrap:anywhere;text-wrap:balance}
 .m2-h2,.m2-oth{overflow-wrap:anywhere}
 /* reveal */
-.m2-was{font-size:calc(var(--u)*46);color:var(--gold);letter-spacing:.04em;font-weight:700}
+.m2-was{font-size:calc(var(--u)*46);color:var(--acc);letter-spacing:.04em;font-weight:700}
 .m2-ttl{font-weight:800;line-height:1.05;max-width:calc(var(--u)*1700);text-wrap:balance}
 .m2-art{font-size:calc(var(--u)*68);font-weight:600;opacity:.92}
 .m2-yr{display:inline-block;font-size:calc(var(--u)*56);font-weight:800;color:#1A1405;background:linear-gradient(180deg,#FFE7A0,#F2C14E);border-radius:calc(var(--u)*20);padding:calc(var(--u)*4) calc(var(--u)*32)}
 .m2-ans{margin:0;font-size:calc(var(--u)*64);font-weight:700;color:var(--gold);max-width:calc(var(--u)*1650);text-wrap:balance}
 /* singalong */
-.m2-sing-t{font-size:calc(var(--u)*110);font-weight:900;color:var(--gold);line-height:1}
+.m2-sing-t{font-size:calc(var(--u)*110);font-weight:900;color:var(--acc);line-height:1}
 .m2-l0{font-size:calc(var(--u)*110);font-weight:800;line-height:1.1;min-height:calc(var(--u)*250);max-width:calc(var(--u)*1750);text-wrap:balance;display:flex;align-items:center;justify-content:center}
 .m2-l1{font-size:calc(var(--u)*56);font-weight:600;color:var(--mute);min-height:calc(var(--u)*70);max-width:calc(var(--u)*1600)}
 .m2-sing-s{font-size:calc(var(--u)*40);color:var(--mute)}
@@ -937,8 +1045,44 @@ border:calc(var(--u)*4) solid color-mix(in oklab,var(--c) 70%,transparent);backg
 .m2-dec.m2-dec-r{font-size:calc(var(--u)*124)}
 .m2-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:calc(var(--u)*14);max-width:calc(var(--u)*1560);text-align:left}
 .m2-steps li{display:flex;align-items:center;gap:calc(var(--u)*26);font-size:calc(var(--u)*45);font-weight:600;line-height:1.2;padding:calc(var(--u)*13) calc(var(--u)*32);border-radius:calc(var(--u)*24);background:#ffffff0d;border:calc(var(--u)*2) solid #ffffff1f;animation:m2in .5s both;text-wrap:pretty}
-.m2-steps li b{flex:none;display:grid;place-items:center;width:calc(var(--u)*72);height:calc(var(--u)*72);border-radius:50%;background:var(--gold);color:#0A0F1E;font-size:calc(var(--u)*42);font-weight:900}
-.m2-next{margin:0;font-size:calc(var(--u)*40);color:var(--gold);font-weight:700}
+.m2-steps li b{flex:none;display:grid;place-items:center;width:calc(var(--u)*72);height:calc(var(--u)*72);border-radius:50%;background:var(--acc);color:#0A0F1E;font-size:calc(var(--u)*42);font-weight:900}
+.m2-next{margin:0;font-size:calc(var(--u)*40);color:var(--acc);font-weight:700}
+/* music-visual: the song's video behind the answer. #music (music.js) is only moved and shown by CSS, never re-created:
+   it fills the TV under #game (made transparent); the round draws a dark scrim and the answer panel over it.
+   1.2× the screen and shifted down: YouTube's captions, bottom bar and logo fall off the screen, and the play/pause
+   icon it shows for the first ~3 s (player centre, 62 % height) sits behind the answer card (real-Chrome walk 08.12) */
+#music{transition:none}
+body.is-round.m2-vid #game{background:transparent}
+body.is-round.m2-vid #music{left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;width:max(120vw,calc(120vh * 16 / 9))!important;height:max(120vh,calc(120vw * 9 / 16))!important;transform:translate(-50%,-40%);opacity:1!important;z-index:1!important;transition:opacity .6s ease}
+body.is-round.m2-vid.m2-vid-dim #music{filter:brightness(.42) saturate(.9)}
+body.is-round.is-paused.m2-vid #music{filter:saturate(.3) brightness(.35)}
+.m2.has-vid{background:linear-gradient(180deg,rgba(4,6,14,.6) 0%,rgba(4,6,14,0) 15%,rgba(4,6,14,0) 38%,rgba(4,6,14,.55) 64%,rgba(4,6,14,.9) 100%)}
+.m2.has-vid.vid-dim{background:rgba(4,6,14,.35)}
+.m2.has-vid .m2-hd{text-shadow:0 calc(var(--u)*3) calc(var(--u)*14) #000,0 0 calc(var(--u)*4) #000}
+.m2.has-vid:not(.vid-dim) .m2-main{justify-content:flex-end}
+.m2-rv{display:flex;flex-direction:column;align-items:center;gap:calc(var(--u)*14);max-width:100%;border-radius:calc(var(--u)*44);transition:transform .5s cubic-bezier(.2,.8,.2,1),background .5s,box-shadow .5s}
+.m2.has-vid .m2-rv{background:rgba(7,10,21,.84);padding:calc(var(--u)*26) calc(var(--u)*64) calc(var(--u)*32);box-shadow:0 0 0 calc(var(--u)*4) color-mix(in oklab,var(--acc) 60%,transparent),0 calc(var(--u)*24) calc(var(--u)*80) rgba(0,0,0,.6);transform:scale(.7);transform-origin:50% 100%}
+.m2.has-vid .m2-chip{background:rgba(7,10,21,.9)}
+.m2.has-vid .m2-chip.on{background:color-mix(in oklab,var(--c) 55%,#0A0F1E)}
+.m2.vid-dim .m2-l0,.m2.vid-dim .m2-l1,.m2.vid-dim .m2-sing-t,.m2.vid-dim .m2-sing-s{text-shadow:0 calc(var(--u)*4) calc(var(--u)*26) #000,0 0 calc(var(--u)*8) #000}
+.m2.vid-dim .m2-l1,.m2.vid-dim .m2-sing-s{color:#E4E8F2}
+.m2-hv{margin:0;font-size:calc(var(--u)*58);font-weight:800;color:var(--c,var(--acc));max-width:calc(var(--u)*1600);overflow-wrap:anywhere;text-wrap:balance}
+/* «Напой» */
+.m2-hum{--c:var(--acc);display:flex;align-items:center;justify-content:center;gap:calc(var(--u)*90);width:100%}
+.m2-hum-l{display:flex;flex-direction:column;align-items:center;gap:calc(var(--u)*20);max-width:calc(var(--u)*1000);min-width:0}
+.m2-hum .m2-bz-n{color:var(--c);text-shadow:0 0 calc(var(--u)*60) color-mix(in oklab,var(--c) 55%,transparent)}
+.m2-ring{--p:1;flex:none;position:relative;isolation:isolate;width:calc(var(--u)*440);height:calc(var(--u)*440);border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:conic-gradient(var(--c) calc(var(--p) * 360deg),#ffffff1a 0);box-shadow:0 0 calc(var(--u)*90) color-mix(in oklab,var(--c) 45%,transparent)}
+.m2-ring::before{content:"";position:absolute;z-index:-1;inset:calc(var(--u)*30);border-radius:50%;background:radial-gradient(circle at 50% 35%,#1A2242,#0A0F1E)}
+.m2-ring b{font-size:calc(var(--u)*190);font-weight:900;line-height:1;font-variant-numeric:tabular-nums;color:#fff}
+.m2-ring small{font-size:calc(var(--u)*34);font-weight:700;color:var(--mute)}
+.m2-ring.go{animation:m2beat 1s ease-in-out infinite}
+.m2-ring.low{--c:#FF4D4D}
+.m2-ring.held{animation:none;opacity:.6}
+@keyframes m2beat{50%{box-shadow:0 0 calc(var(--u)*150) color-mix(in oklab,var(--c) 75%,transparent)}}
+.m2-nts{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:-1}
+.m2-nts i{position:absolute;bottom:-12%;font-style:normal;font-size:calc(var(--u)*90);color:var(--acc);opacity:0;animation:m2nt 5s linear infinite}
+@keyframes m2nt{0%{transform:translateY(0) rotate(-12deg);opacity:0}15%{opacity:.55}100%{transform:translateY(calc(var(--u) * -1000)) rotate(18deg);opacity:0}}
+.m2-main,.m2-ft{position:relative;z-index:1}
 `;
 function ensureCss(doc) {
   if (!doc || doc.getElementById('ngm2-style')) return;
@@ -952,7 +1096,7 @@ const EQ = Array.from({ length: 30 }, (_, i) => {
   const r = Math.abs(Math.sin(i * 12.9898 + 4.1) * 43758.5453) % 1;
   const r2 = Math.abs(Math.sin(i * 78.233 + 1.7) * 12345.678) % 1;
   const mid = 1 - Math.abs(i - 14.5) / 18;
-  return `<i style="--h:${(0.35 + 0.65 * mid * (0.55 + 0.45 * r)).toFixed(2)};--d:${(0.42 + 0.5 * r2).toFixed(2)}s;--dl:-${(r * 0.9).toFixed(2)}s"></i>`;
+  return `<i style="--h:${(0.35 + 0.65 * mid * (0.55 + 0.45 * r)).toFixed(2)};--d:${(0.42 + 0.5 * r2).toFixed(2)}s;--dl:-${(r * 0.9).toFixed(2)}s;--hr:${Math.round((i - 14.5) * 3.2)}deg"></i>`;
 }).join('');
 const eqHtml = (sm) => `<div class="m2-eqw"><div class="m2-eq${sm ? ' sm' : ''}">${EQ}</div><div class="m2-err" data-err></div></div>`;
 
@@ -960,6 +1104,8 @@ const titleSize = (t) => { const n = String(t).length; return n <= 18 ? 150 : n 
 // team names may be up to 18 chars (one word or two): big headings shrink by length, never overflow
 const nlen = (t) => [...String(t || '')].length;
 const nameSize = (t) => { const n = nlen(t); return n <= 9 ? 200 : n <= 12 ? 160 : n <= 15 ? 132 : 112; };   // .m2-bz-n: «X первые!», «слушают X»
+// «Напой» name column is 1000u wide: the longest word must fit in one line (~0.78 em per letter in the screen font)
+const humNameSize = (t) => Math.min(nameSize(t), Math.floor(1000 / (0.78 * Math.max(1, ...String(t || '').split(/\s+/).map((w) => [...w].length)))));
 const firstSize = (t) => { const n = nlen(t); return n <= 8 ? 120 : n <= 12 ? 100 : n <= 15 ? 84 : 72; };    // practice «X — первые!» beside the phone
 const maxLen = (teams) => teams.reduce((m, t) => Math.max(m, nlen(t.name)), 0);
 const chipSize = (teams) => { const L = maxLen(teams); const n = teams.length; return L <= 10 || n <= 2 ? 42 : n >= 4 ? (L <= 13 ? 36 : 30) : (L <= 14 ? 40 : 36); };
@@ -992,10 +1138,11 @@ function orderHtml(presses, teams, firstTeam) {
 <div class="m2-ord">${rest.map((p, k) => `<div class="m2-oth" style="--c:${safeColor(tm(p.team).color)}">${k + 2}. ${esc(tm(p.team).name)}<span>${fmtGap(p.at - lead.at)}</span></div>`).join('')}</div>`;
 }
 
-function blockPos(rs) {
+function blockPos(rs, ctx = {}) {
   const b = rs.blocks[rs.b];
-  return b ? `песня ${rs.i - b.from + 1} из ${b.to - b.from + 1}` : '';
+  return b ? `${b.mode === 'hum' ? 'ход' : 'песня'} ${rs.i - b.from + 1} из ${blockLen(rs, ctx, b)}` : '';
 }
+const NOTES = ['♪', '♫', '♬', '♪', '♩', '♫', '♪', '♬'].map((n, k) => `<i style="left:${6 + k * 12}%;animation-delay:-${(k * 0.67).toFixed(2)}s;animation-duration:${(4.2 + (k % 3) * 0.8).toFixed(1)}s">${n}</i>`).join('');
 
 function sceneHtml(rs, ctx) {
   const teams = Array.isArray(ctx.teams) ? ctx.teams : [];
@@ -1004,7 +1151,7 @@ function sceneHtml(rs, ctx) {
   const tm = (id) => teams.find((t) => t.id === id) || { name: id || '', color: '#888' };
   const blk = rs.blocks[rs.b];
   const jk = isJoker(rs) ? '<span class="jk">🃏 Джокер ×2</span>' : '';
-  const tag = it && blk ? `<div class="m2-tag">${jk}${esc(blk.title)} · ${blockPos(rs)}</div>` : '';
+  const tag = it && blk ? `<div class="m2-tag">${jk}${esc(blk.title)} · ${blockPos(rs, ctx)}</div>` : '';
   switch (rs.phase) {
     case 'empty': return { main: '<h1 class="m2-h2">Песни не загружены</h1><p class="m2-mute">Проверьте content/music2.json</p>' };
     case 'intro':
@@ -1104,12 +1251,35 @@ ${w ? `<p class="m2-lead">Угадаете — +${auctionPts(rs.secs)}. Нет �
     case 'auSteal':
       return { main: `<div class="m2-sc">${tag}<h1 class="m2-h2">${rs.winner ? 'Неверно! ' : ''}Кто знает?</h1><div class="m2-mic">Кричите ответ — +${STEAL_PTS}</div></div>`,
         foot: chips(teams, (t) => ({ on: rs.awarded.includes(t.id), off: t.id === rs.winner, x: rs.awarded.includes(t.id) ? `+${STEAL_PTS}` : '' })) };
+    case 'hum': case 'humGo': {
+      // «Напой»: whose turn + the 30-s ring (filled by the updater; stands still until Space, freezes on pause)
+      const h = tm(humTeamOf(rs, ctx));
+      const go = rs.phase === 'humGo';
+      return { main: `${go ? `<div class="m2-nts" aria-hidden="true">${NOTES}</div>` : ''}<div class="m2-sc">${tag}<div class="m2-hum" style="--c:${safeColor(h.color || ACCENT.hum)}">
+<div class="m2-hum-l"><div class="m2-eb">${go ? 'Напевают — угадывает своя команда' : 'Напевает команда'}</div><div class="m2-bz-n" style="font-size:calc(var(--u)*${humNameSize(h.name)})">${esc(h.name || 'команда')}</div>
+<p class="m2-lead">${go ? 'Только мелодия: мычать и <span style="white-space:nowrap">«на-на-на»</span> можно, <b>слова и жесты — нельзя</b>' : live ? 'Один игрок тихо смотрит песню на пульте ведущего и напевает её <b>без слов</b>' : 'Один игрок смотрит песню на телефоне капитана и напевает её <b>без слов</b>'}</p></div>
+<div class="m2-ring${go ? ' go' : ''}" data-hring style="--p:1"><b data-hcd>${HUM_MS / 1000}</b><small>${go ? 'секунд' : 'ждём старта'}</small></div></div></div>`,
+        foot: chips(teams, (t) => ({ on: t.id === h.id })) };
+    }
+    case 'humSteal': {
+      const ht = humTeamOf(rs, ctx);
+      return { main: `<div class="m2-sc">${tag}<h1 class="m2-h2">${rs.verdict === 'time' ? 'Время вышло!' : 'Не угадали!'} Кто знает?</h1><div class="m2-mic">Кричите ответ — +${STEAL_PTS}</div>
+<p class="m2-lead">Первая команда с верным ответом получает очко</p></div>`,
+        foot: chips(teams, (t) => ({ off: t.id === ht })) };
+    }
     case 'reveal': {
       const got = teams.filter((t) => rs.got[t.id] > 0);
-      return { main: `<div class="m2-sc"><div class="m2-was">${isJoker(rs) ? '🃏 Джокер · ' : ''}Это была</div>
+      let hv = '';
+      if (it.mode === 'hum') {
+        const h = tm(humTeamOf(rs, ctx));
+        if (rs.verdict === 'right') hv = `<p class="m2-hv" style="--c:${safeColor(h.color)}">Угадали ${esc(h.name)} — +${HUM_PTS}</p>`;
+        else if (got.length) hv = `<p class="m2-hv" style="--c:${safeColor(got[0].color)}">${got.length > 1 ? 'Угадали' : 'Перехватили'} ${got.map((t) => esc(t.name)).join(', ')} — +${STEAL_PTS}</p>`;
+        else hv = '<p class="m2-hv" style="--c:#C5CBDC">Никто не угадал</p>';
+      }
+      return { main: `<div class="m2-sc"><div class="m2-rv"><div class="m2-was">${isJoker(rs) ? '🃏 Джокер · ' : ''}Это была</div>
 <div class="m2-ttl" style="font-size:calc(var(--u)*${titleSize(it.title)})">${esc(it.title)}</div><div class="m2-art">${esc(it.artist)}</div>
-${it.year !== '' ? `<div class="m2-yr">${esc(it.year)}</div>` : ''}${it.mode === 'line' && it.answerLine ? `<p class="m2-ans">«${esc(it.answerLine)}»</p>` : ''}</div>`,
-        foot: got.length || it.mode === 'line' || (it.mode === 'auction' && rs.verdict !== 'right')
+${it.year !== '' ? `<div class="m2-yr">${esc(it.year)}</div>` : ''}${it.mode === 'line' && it.answerLine ? `<p class="m2-ans">«${esc(it.answerLine)}»</p>` : ''}${hv}</div></div>`,
+        foot: got.length || it.mode === 'line' || ((it.mode === 'auction' || it.mode === 'hum') && rs.verdict !== 'right')
           ? chips(teams, (t) => ({ on: rs.got[t.id] > 0, x: rs.got[t.id] > 0 ? `+${rs.got[t.id]}` : '' })) : '' };
     }
     case 'sing':
@@ -1125,9 +1295,9 @@ ${it.year !== '' ? `<div class="m2-yr">${esc(it.year)}</div>` : ''}${it.mode ===
   }
 }
 
-function headHtml(rs) {
+function headHtml(rs, ctx = {}) {
   const blk = rs.blocks[rs.b];
-  const prog = rs.i >= 0 && rs.i < rs.items.length && rs.phase !== 'end' ? `${rs.i + 1} / ${rs.items.length}` : '';
+  const prog = rs.i >= 0 && rs.i < rs.items.length && rs.phase !== 'end' ? `${shownIndex(rs, ctx)} / ${shownTotal(rs, ctx)}` : '';
   return `<div class="m2-hd"><span class="m2-kk">Угадай мелодию${blk && rs.phase !== 'end' ? ` · ${esc(blk.title)}` : ''}</span><span>${prog}</span></div>`;
 }
 
@@ -1170,9 +1340,18 @@ function songTime(music, it) {
 
 // Per-root updater (every 150 ms): price bar, countdowns, the red "не играет" line, "fragment over" for
 // line / auction, lyrics. Reads the latest state from el.__m2.
+// the video switch: body classes move #music (CSS above), the root gets the scrim / answer panel layout
+const VID = { root: null };
+function showVideo(body, root, mode) {
+  const on = mode !== 'off';
+  if (body) { body.classList.toggle('m2-vid', on); body.classList.toggle('m2-vid-dim', mode === 'dim'); }
+  if (root) { root.classList.toggle('has-vid', on); root.classList.toggle('vid-dim', mode === 'dim'); }
+  VID.root = on ? root : null;
+}
 function startLive(root, el) {
   const win = root.ownerDocument.defaultView;
-  const st = { sentFail: null, sentStop: null, err: null, lk: null, clockRs: null, clockOn: null, awaySent: false, backRs: null };
+  const st = { sentFail: null, sentStop: null, err: null, lk: null, clockRs: null, clockOn: null, awaySent: false, backRs: null, vid: null };
+  const body = root.ownerDocument.body;
   const upd = () => {
     const m = el.__m2;
     if (!m) return;
@@ -1183,6 +1362,8 @@ function startLive(root, el) {
     const dispatch = (a) => { if (api && typeof api.dispatch === 'function') win.setTimeout(() => api.dispatch(a), 0); };
     // off screen (scoreboard / lobby hide the stage): freeze the round once; el.__m2 is stale until render runs again
     if (!root.getClientRects().length) {
+      if (VID.root === root) showVideo(body, root, 'off');
+      st.vid = null;
       if (!st.awaySent) { st.awaySent = true; dispatch({ type: 'r1/tick', away: true }); }
       return;
     }
@@ -1198,8 +1379,29 @@ function startLive(root, el) {
       const pb = root.querySelector('[data-pb]');
       if (pb) pb.style.width = `${Math.max(0, 100 - (100 * ms) / (2 * PRICE_STEP_MS)).toFixed(1)}%`;
     }
+    // countdowns stand still while the round is frozen (P / scoreboard): the time left counts to `away`
+    const tnow = rs.away != null ? rs.away : now;
     const cd = root.querySelector('[data-cd]');
-    if (cd) { const v = String(Math.max(0, Math.ceil((rs.deadline - now) / 1000))); if (cd.textContent !== v) cd.textContent = v; }
+    if (cd) { const v = String(Math.max(0, Math.ceil((rs.deadline - tnow) / 1000))); if (cd.textContent !== v) cd.textContent = v; }
+    const ring = root.querySelector('[data-hring]');
+    if (ring) {
+      const left = rs.phase === 'humGo' ? Math.max(0, Math.min(HUM_MS, rs.deadline - tnow)) : HUM_MS;
+      ring.style.setProperty('--p', (left / HUM_MS).toFixed(4));
+      const v = String(Math.ceil(left / 1000));
+      const n = ring.querySelector('[data-hcd]');
+      if (n && n.textContent !== v) n.textContent = v;
+      ring.classList.toggle('low', rs.phase === 'humGo' && left <= 5000);
+      ring.classList.toggle('held', rs.away != null);
+    }
+    // the song's video (music-visual): only for the answer / «Поём все», and only once this play really started
+    const vm = videoMode(rs);
+    let vis = 'off';
+    if (vm !== 'off' && music && typeof music.status === 'function' && mus.ptok === rs.ptok) {
+      let s = null;
+      try { s = music.status(); } catch { /* ignore */ }
+      if (s && ['playing', 'paused', 'ended', 'stalled'].includes(s.state)) vis = vm;
+    }
+    if (st.vid !== vis || (vis !== 'off' && VID.root !== root)) { st.vid = vis; showVideo(body, root, vis); }
     const acd = root.querySelector('[data-acd]');
     if (acd && it) {
       let el2 = (now - rs.playAt) / 1000;
@@ -1253,7 +1455,7 @@ function startLive(root, el) {
     }
   };
   upd();
-  const h = win.setInterval(() => { if (!root.isConnected) { win.clearInterval(h); return; } upd(); }, 150);
+  const h = win.setInterval(() => { if (!root.isConnected) { win.clearInterval(h); if (VID.root === root) showVideo(body, null, 'off'); return; } upd(); }, 150);
 }
 
 let prefetched = false;
@@ -1265,7 +1467,9 @@ export function render(el, rs, ctx = {}, api = {}) {
   if (rs.phase === 'sing' && current(rs)) loadLyrics(current(rs));    // retry (LRCLIB was down earlier)
   el.__m2 = { rs, ctx, api };
   const sc = sceneHtml(rs, ctx);
-  const html = `<div class="m2"><div class="m2-w">${headHtml(rs)}<main class="m2-main"><div class="m2-sc">${sc.main}</div></main><footer class="m2-ft">${sc.foot || ''}</footer></div></div>`;
+  const blk = rs.blocks[rs.b];
+  const acc = ACCENT[blk && rs.phase !== 'end' && rs.phase !== 'intro' ? blk.mode : ''] || ACCENT.chorus;
+  const html = `<div class="m2" style="--acc:${acc}"><div class="m2-w">${headHtml(rs, ctx)}<main class="m2-main"><div class="m2-sc">${sc.main}</div></main><footer class="m2-ft">${sc.foot || ''}</footer></div></div>`;
   const root = mount(el, `m2|${rs.phase}|${rs.i}|${hash(html)}`, html);
   if (root) startLive(root, el);
   driveMusic(rs, api);
