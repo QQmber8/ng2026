@@ -40,7 +40,12 @@ function publicTeams(state) {
 }
 
 function roundCtx(state, ctx) {
-  return { now: ctx && typeof ctx.now === 'number' ? ctx.now : 0, teams: publicTeams(state), live: !!state.live };
+  return { now: ctx && typeof ctx.now === 'number' ? ctx.now : 0, teams: publicTeams(state), live: !!state.live, scores: scores(state) };
+}
+
+// Exported so the host shell builds the same ctx for round.render (r5 needs total scores).
+export function roundContext(state, ctx) {
+  return roundCtx(state, ctx);
 }
 
 function hasTeam(state, team) {
@@ -219,10 +224,18 @@ export function hostView(state, ctx) {
 export function publicView(state, ctx) {
   const a = activeRound(state, ctx);
   let phone = null;
+  let phones = null;
   let answered = [];
   if (a && (state.screen === 'round' || state.screen === 'scores')) {
     const rctx = roundCtx(state, ctx);
     phone = safe(() => a.round.publicPhone(a.rs, rctx), null) || null;
+    if (typeof a.round.phoneFor === 'function') {
+      phones = {};
+      for (const t of state.teams || []) {
+        const v = safe(() => a.round.phoneFor(a.rs, rctx, t.id), null);
+        if (v) phones[t.id] = v;
+      }
+    }
     let list = null;
     if (typeof a.round.answered === 'function') list = safe(() => a.round.answered(a.rs, rctx), null);
     else if (phone && Array.isArray(phone.answered)) list = phone.answered;
@@ -238,6 +251,7 @@ export function publicView(state, ctx) {
     roundId: state.roundId || null,
     roundTitle: a ? (a.round.title == null ? null : a.round.title) : null,
     phone,
+    phones,
     answered,
     hostRemote: hostView(state, ctx),
   };
