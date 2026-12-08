@@ -198,6 +198,24 @@ test('host remote: duplicate mid and stale seq are applied once (keyboard + remo
   assert.deepEqual(scores(twice), { t1: 0, t2: 1 });
 });
 
+test('remote/ack: only bumps seq and ctlSeq; stale or repeated ack is dropped', () => {
+  let { s, ctx } = setup();
+  s = reduce(s, { type: 'round/start', id: 'r2' }, ctx);
+  s = reduce(s, answer('t1', 1), ctx);
+  const msg = hostMsg({ type: 'remote/ack' }, s.seq, { mid: 'ACK1' });
+  const a = reduce(s, msg, ctx);
+  assert.notEqual(a, s);
+  assert.equal(a.seq, s.seq + 1);
+  assert.equal(a.ctlSeq, a.seq);
+  const { seq: _1, ctlSeq: _2, ...restA } = a;
+  const { seq: _3, ctlSeq: _4, ...restS } = s;
+  assert.deepEqual(restA, restS, 'nothing else changes');
+  assert.equal(reduce(a, msg, ctx), a, 'same press delivered twice is applied once');
+  const k = reduce(s, { type: 'score/add', team: 't2', pts: 1 }, ctx); // keyboard first
+  assert.equal(reduce(k, hostMsg({ type: 'remote/ack' }, s.seq), ctx), k, 'press older than the last control action is stale');
+  assert.equal(reduce(s, hostMsg({ type: 'remote/ack' }, s.seq, { key: 'wrong' }), ctx), s, 'wrong key ignored');
+});
+
 test('host remote is not made stale by phone answers, hellos or ticks', () => {
   let { s, ctx } = setup();
   s = reduce(s, { type: 'round/start', id: 'r2' }, ctx);

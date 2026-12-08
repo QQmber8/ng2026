@@ -289,8 +289,8 @@ function roundStatus(S, id) {
   if (rs === undefined) return { cls: '', text: 'не начат' };
   let done = false;
   try { done = typeof r.done === 'function' && r.done(rs); } catch { done = false; }
-  const pts = st.scoreLog.filter((e) => e.src === id).length;
-  if (done) return { cls: 'done', text: `✓ сыгран${pts ? ` · очков: ${pts}` : ''}`, started: true };
+  // no point count here: the number of score entries is not the number of points (r4 gave 3 entries = 6 points)
+  if (done) return { cls: 'done', text: '✓ сыгран', started: true };
   return { cls: 'live', text: st.roundId === id ? 'идёт — продолжить' : 'начат — продолжить', started: true };
 }
 
@@ -377,13 +377,16 @@ export function renderTopbar(el, S) {
   const r = S.rounds[st.roundId];
   const sc = scores(st);
   const prev = el.__sc || {};
-  const sig = JSON.stringify([st.roundId, st.teams.map((t) => [t.id, t.name, t.color]), sc, st.live, connInfo(S.net)]);
+  // r5 final standings are revealed from the last place up: hide the totals in the bar until the winner is shown
+  const rs = st.rounds ? st.rounds[st.roundId] : null;
+  const hideSc = st.roundId === 'r5' && st.screen === 'round' && !!rs && rs.phase === 'final' && (rs.shown || 0) < st.teams.length;
+  const sig = JSON.stringify([st.roundId, st.teams.map((t) => [t.id, t.name, t.color]), sc, st.live, connInfo(S.net), hideSc]);
   if (el.__sig === sig) return;
   el.__sig = sig;
   el.__sc = sc;
   const c = connInfo(S.net);
   el.innerHTML = `<span class="ttl">${esc(r ? r.title : '')}</span>
-    <div class="chips">${st.teams.map((t) => `<span class="chip${prev[t.id] !== undefined && prev[t.id] !== sc[t.id] ? ' bump' : ''}" style="--c:${color(t.color)}"><i></i><span class="nm">${esc(t.name)}</span><span class="pt" data-v="${sc[t.id] || 0}">${num(sc[t.id] || 0)}</span></span>`).join('')}</div>
+    <div class="chips"${hideSc ? ' style="visibility:hidden"' : ''}>${st.teams.map((t) => `<span class="chip${prev[t.id] !== undefined && prev[t.id] !== sc[t.id] ? ' bump' : ''}" style="--c:${color(t.color)}"><i></i><span class="nm">${esc(t.name)}</span><span class="pt" data-v="${sc[t.id] || 0}">${num(sc[t.id] || 0)}</span></span>`).join('')}</div>
     ${st.live ? '<span class="pill live" title="живой режим: ответы ставит ведущий">ЖИВОЙ</span>' : ''}
     <span class="conn ${c.cls}" title="${esc(c.text)}"><span class="dot ${c.cls}"></span>${esc(c.cls === 'bad' ? (st.live ? 'нет связи' : 'телефоны не на связи (L)') : c.short)}</span>`;
 }

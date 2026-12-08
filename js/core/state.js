@@ -2,7 +2,10 @@
 // Importable in Node (tests) and in the browser.
 
 const SCREENS = ['start', 'setup', 'teams', 'lobby', 'round', 'scores', 'music-check'];
-const HOST_GLOBAL_ACTIONS = new Set(['screen/go', 'score/add', 'score/undo', 'live/toggle']);
+// 'remote/ack': no-op control action. The host shell sends it for host-remote presses it handles
+// itself (music/pause, music/replay): it bumps seq/ctlSeq so the remote unlocks and a stale or
+// repeated press is dropped by the same ctlSeq rule.
+const HOST_GLOBAL_ACTIONS = new Set(['screen/go', 'score/add', 'score/undo', 'live/toggle', 'remote/ack']);
 const PHONE_KINDS = new Set(['answer', 'bet', 'order', 'number']);
 
 export function initialState({ room, hostKey }) {
@@ -181,6 +184,9 @@ function step(state, action, ctx, seq) {
       break;
     case 'live/toggle':
       next = { ...state, live: !state.live };
+      break;
+    case 'remote/ack':
+      next = { ...state };
       break;
     case 'phone/in':
       return applyPhoneIn(state, action.msg, ctx, seq);

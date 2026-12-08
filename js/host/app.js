@@ -158,7 +158,7 @@ function connect() {
       room: state.room, role: 'host', deviceId: `host-${tabId}`,
       // ?net=off: no brokers at all — rehearse the "phones not connected" / live-mode path
       ...(P.get('net') === 'off' ? { brokers: [] } : {}),
-      onIn: (msg) => dispatch({ type: 'phone/in', msg }),
+      onIn: onPhoneIn,
       onStatus: (s) => {
         net = { ...s, seen: true, brokers: link ? link.status().brokers : [] };
         if (s.connected > 0) publish();
@@ -173,6 +173,19 @@ function connect() {
   linkRoom = state.room;
   if (bc) bc.postMessage({ type: 'claim', room: state.room, tab: tabId });
   publish();
+}
+
+// Host-remote music buttons (music/pause, music/replay) are side effects of this screen, not state.
+// They are acknowledged with a no-op control action (remote/ack in state.js): that bumps seq so the
+// remote unlocks at once, and the same ctlSeq check drops a stale or repeated press.
+const REMOTE_MUSIC = { 'music/pause': ['togglePause', 'Пульт: музыка пауза / дальше'], 'music/replay': ['replay', 'Пульт: музыка повтор'] };
+function onPhoneIn(msg) {
+  const a = msg && msg.kind === 'host' && msg.payload && msg.payload.action;
+  if (!a || typeof a.type !== 'string' || !a.type.startsWith('music/')) { dispatch({ type: 'phone/in', msg }); return; }
+  if (!state || msg.key == null || msg.key !== state.hostKey) return;
+  const acked = dispatch({ type: 'phone/in', msg: { ...msg, payload: { ...msg.payload, action: { type: 'remote/ack' } } } });
+  const m = REMOTE_MUSIC[a.type];
+  if (acked && m) musicCall(m[0], m[1]);
 }
 
 // ---------- start / load ----------
@@ -459,6 +472,7 @@ function onKey(e) {
 window.__ng = {
   get state() { return state; },
   get net() { return net; },
+  get music() { return music; }, // e2e: isPlaying(), currentTime(), usedId, lastError
   scores: () => (state ? scoresNow() : null),
   view: () => (state ? publicView(state, ctx()) : null),
   // on-screen check for e2e: numbers in the top bar / scoreboard vs state
